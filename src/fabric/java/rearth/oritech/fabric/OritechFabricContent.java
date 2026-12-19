@@ -113,6 +113,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("item_pipe"),
             new ItemPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
 
+    public static final Block POWERED_FURNACE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("powered_furnace"),
+            new PoweredFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
             FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
@@ -129,6 +133,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_pipe"),
             FabricBlockEntityTypeBuilder.create(ItemPipeBlockEntity::new, ITEM_PIPE_BLOCK).build());
 
+    public static final BlockEntityType<PoweredFurnaceBlockEntity> POWERED_FURNACE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("powered_furnace"),
+            FabricBlockEntityTypeBuilder.create(PoweredFurnaceBlockEntity::new, POWERED_FURNACE_BLOCK).build());
+
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
             new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
@@ -144,6 +152,10 @@ public final class OritechFabricContent {
     public static final Item ITEM_PIPE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("item_pipe"),
             new BlockItem(ITEM_PIPE_BLOCK, new Item.Properties()));
+
+    public static final Item POWERED_FURNACE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("powered_furnace"),
+            new FabricGeoBlockItem(POWERED_FURNACE_BLOCK, new Item.Properties(), "powered_furnace"));
 
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
@@ -167,6 +179,7 @@ public final class OritechFabricContent {
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
+                        output.accept(POWERED_FURNACE_ITEM);
                     })
                     .build());
 
@@ -186,6 +199,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> ContainerStorage.of(pipe.getAutomationInventory(), side),
                 ITEM_PIPE_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (furnace, side) -> ContainerStorage.of(furnace.getAutomationInventory(), side),
+                POWERED_FURNACE_TYPE);
     }
 
     public static int materialItemCount() {
