@@ -1,0 +1,47 @@
+package rearth.oritech.fabric;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+public final class EnergyPipeBlock extends BaseEntityBlock {
+    public static final MapCodec<EnergyPipeBlock> CODEC = simpleCodec(EnergyPipeBlock::new);
+
+    public EnergyPipeBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new EnergyPipeBlockEntity(pos, state);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide() || type != OritechFabricContent.ENERGY_PIPE_TYPE) return null;
+        return (BlockEntityTicker<T>) (BlockEntityTicker<EnergyPipeBlockEntity>) (world, pos, blockState, entity) -> {
+            if (world instanceof ServerLevel serverLevel) entity.serverTick(serverLevel);
+        };
+    }
+}
