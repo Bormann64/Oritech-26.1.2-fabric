@@ -52,19 +52,6 @@ public final class RefineryBlock extends BaseEntityBlock {
                                        Player player, net.minecraft.world.InteractionHand hand,
                                        BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof RefineryBlockEntity refinery
-                && refinery.insertInput(stack)) {
-            player.sendOverlayMessage(Component.literal("Refinery item input loaded"));
-            return InteractionResult.SUCCESS;
-        }
-        return InteractionResult.PASS;
-    }
-
-    @Override
-    public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                       Player player, net.minecraft.world.InteractionHand hand,
-                                       BlockHitResult hit) {
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel)
                 || !(level.getBlockEntity(pos) instanceof RefineryBlockEntity refinery)) {
             return InteractionResult.PASS;
