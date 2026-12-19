@@ -23,13 +23,13 @@ import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
@@ -38,6 +38,7 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     public static final long MAX_INSERTION_PER_TICK = 512L;
     public static final long ENERGY_PER_TICK = 64L;
     public static final long TANK_CAPACITY = 8L * FluidConstants.BUCKET;
+    public static final long MODULE_TANK_CAPACITY = 4L * FluidConstants.BUCKET;
 
     private static final int INPUT_SLOT = 0;
     private static final int OUTPUT_SLOT = 1;
@@ -49,6 +50,9 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
 
     private final FabricFluidTank inputTank = new FabricFluidTank(TANK_CAPACITY, this::setChanged);
     private final FabricFluidTank outputTank = new FabricFluidTank(TANK_CAPACITY, this::setChanged);
+    private final FabricFluidTank nodeA = new FabricFluidTank(MODULE_TANK_CAPACITY, this::setChanged);
+    private final FabricFluidTank nodeB = new FabricFluidTank(MODULE_TANK_CAPACITY, this::setChanged);
+    private int moduleCount;
 
     private final Storage<FluidVariant> inputPort = new InsertionOnlyStorage<>() {
         @Override
@@ -57,17 +61,9 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
             return accepted ? inputTank.insert(resource, maxAmount, transaction) : 0;
         }
     };
-    private final Storage<FluidVariant> outputPort = new ExtractionOnlyStorage<>() {
-        @Override
-        public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            return outputTank.extract(resource, maxAmount, transaction);
-        }
-
-        @Override
-        public Iterator<StorageView<FluidVariant>> iterator() {
-            return outputTank.iterator();
-        }
-    };
+    private final Storage<FluidVariant> outputPort = extractionPort(outputTank);
+    private final Storage<FluidVariant> nodeAPort = extractionPort(nodeA);
+    private final Storage<FluidVariant> nodeBPort = extractionPort(nodeB);
     private final Storage<FluidVariant> combinedFluidPort =
             new CombinedStorage<>(List.of(inputPort, outputPort));
 
@@ -75,14 +71,19 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     private int progress;
     private String activeRecipe = "";
 
+    private record FluidOutput(FluidVariant variant, long amount) {
+        FluidOutput multiplied(long multiplier) {
+            return new FluidOutput(variant, amount * multiplier);
+        }
+    }
+
     private record Recipe(
             String id,
             FluidVariant inputFluid,
             long inputAmount,
             @Nullable String itemInput,
             @Nullable TagKey<Item> itemInputTag,
-            @Nullable FluidVariant outputFluid,
-            long outputAmount,
+            List<FluidOutput> fluidOutputs,
             @Nullable String itemOutput,
             int itemOutputCount,
             int duration
@@ -97,6 +98,20 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         boolean requiresItem() {
             return itemInput != null || itemInputTag != null;
         }
+    }
+
+    private static Storage<FluidVariant> extractionPort(FabricFluidTank tank) {
+        return new ExtractionOnlyStorage<>() {
+            @Override
+            public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+                return tank.extract(resource, maxAmount, transaction);
+            }
+
+            @Override
+            public Iterator<StorageView<FluidVariant>> iterator() {
+                return tank.iterator();
+            }
+        };
     }
 
     private static FluidVariant fluid(String path) {
@@ -122,45 +137,68 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(namespace, path));
     }
 
-    private static Recipe fluidRecipe(String id, String in, long inAmount,
-                                      String out, long outAmount, int duration) {
+    private static FluidOutput fluidOutput(String fluidId, long amountMb) {
+        return new FluidOutput(fluid(fluidId), mb(amountMb));
+    }
+
+    private static Recipe fluidRecipe(String id, String in, long inAmount, int duration,
+                                      FluidOutput... fluidOutputs) {
         return new Recipe(id, fluid(in), mb(inAmount), null, null,
-                fluid(out), mb(outAmount), null, 0, duration);
+                List.of(fluidOutputs), null, 0, duration);
     }
 
     private static Recipe catalystRecipe(String id, String in, long inAmount,
-                                         String catalyst, String out, long outAmount, int duration) {
+                                         String catalyst, int duration, FluidOutput... fluidOutputs) {
         return new Recipe(id, fluid(in), mb(inAmount), catalyst, null,
-                fluid(out), mb(outAmount), null, 0, duration);
+                List.of(fluidOutputs), null, 0, duration);
     }
 
     private static Recipe sandRecipe(String id, String in, long inAmount,
-                                     String out, long outAmount, String itemOut,
-                                     int itemCount, int duration) {
+                                     String itemOut, int itemCount, int duration,
+                                     FluidOutput... fluidOutputs) {
         return new Recipe(id, fluid(in), mb(inAmount), "minecraft:sand", null,
-                out == null ? null : fluid(out), mb(outAmount), itemOut, itemCount, duration);
+                List.of(fluidOutputs), itemOut, itemCount, duration);
     }
 
     private static Recipe itemTagRecipe(String id, String in, long inAmount,
-                                        String tagPath, String out, long outAmount,
+                                        String tagPath, String fluidOut, long fluidAmount,
                                         String itemOut, int itemCount, int duration) {
+        List<FluidOutput> outputs = fluidOut == null ? List.of() : List.of(fluidOutput(fluidOut, fluidAmount));
         return new Recipe(id, fluid(in), mb(inAmount), null, itemTag("c", tagPath),
-                out == null ? null : fluid(out), mb(outAmount), itemOut, itemCount, duration);
+                outputs, itemOut, itemCount, duration);
     }
 
     private static final List<Recipe> RECIPES = List.of(
-            // Original refinery recipes, using the base machine output rule:
-            // without chamber modules, the first fluid output is doubled.
-            fluidRecipe("oil_base", "still_oil", 1000, "still_heavy_oil", 1000, 50),
-            catalystRecipe("oil_alt", "still_oil", 1000, "clay_catalyst_beads", "still_diesel", 1000, 80),
-            sandRecipe("heavy_oil", "still_heavy_oil", 1000, "still_diesel", 2000, null, 0, 50),
-            catalystRecipe("biodiesel", "still_biofuel", 1000, "clay_catalyst_beads", "still_diesel", 1000, 50),
+            // Original refinery recipe yields. Chamber modules unlock secondary and tertiary outputs.
+            fluidRecipe("oil_base", "still_oil", 1000, 50,
+                    fluidOutput("still_heavy_oil", 500),
+                    fluidOutput("still_naphtha", 250),
+                    fluidOutput("still_sulfuric_acid", 250)),
+            catalystRecipe("oil_alt", "still_oil", 1000, "clay_catalyst_beads", 80,
+                    fluidOutput("still_diesel", 500),
+                    fluidOutput("still_naphtha", 500),
+                    fluidOutput("still_sulfuric_acid", 500)),
+            sandRecipe("heavy_oil", "still_heavy_oil", 1000, null, 0, 50,
+                    fluidOutput("still_diesel", 1000),
+                    fluidOutput("still_naphtha", 250),
+                    fluidOutput("still_sulfuric_acid", 250)),
+            catalystRecipe("biodiesel", "still_biofuel", 1000, "clay_catalyst_beads", 50,
+                    fluidOutput("still_diesel", 500),
+                    fluidOutput("still_naphtha", 200)),
+            fluidRecipe("lava", "minecraft:lava", 1000, 50,
+                    fluidOutput("still_steam", 4000),
+                    fluidOutput("still_sulfuric_acid", 100),
+                    fluidOutput("still_sheol_fire", 200)),
+            catalystRecipe("lava_alt", "minecraft:lava", 1000, "enderic_compound", 80,
+                    fluidOutput("still_sulfuric_acid", 1000),
+                    fluidOutput("still_sheol_fire", 250),
+                    fluidOutput("still_strange_matter", 100)),
 
             new Recipe("carbon_sheet", fluid("still_naphtha"), mb(500),
-                    "carbon_fibre_strands", null, null, 0, "reinforced_carbon_sheet", 1, 150),
-            sandRecipe("silicon_washing", "still_silicon_wash", 1000, null, 0, "silicon", 4, 100),
+                    "carbon_fibre_strands", null, List.of(), "reinforced_carbon_sheet", 1, 150),
+            sandRecipe("silicon_washing", "still_silicon_wash", 1000, "silicon", 4, 100),
             new Recipe("quartz", fluid("still_mineral_slurry"), mb(250),
-                    "clay_catalyst_beads", null, null, 0, "minecraft:quartz", 1, 100),
+                    "clay_catalyst_beads", null, List.of(), "minecraft:quartz", 1, 100),
 
             itemTagRecipe("sheol_iron", "still_sheol_fire", 250, "raw_materials/iron",
                     "minecraft:lava", 200, "iron_clump", 2, 50),
@@ -193,6 +231,27 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         return combinedFluidPort;
     }
 
+    public Storage<FluidVariant> getFluidStorageForModule(BlockPos modulePos) {
+        int yDistance = modulePos.getY() - worldPosition.getY();
+        if (yDistance == 2) return nodeAPort;
+        if (yDistance == 3) return nodeBPort;
+        return null;
+    }
+
+    public long getModuleFluidAmount(BlockPos modulePos) {
+        int yDistance = modulePos.getY() - worldPosition.getY();
+        if (yDistance == 2) return nodeA.amount;
+        if (yDistance == 3) return nodeB.amount;
+        return 0;
+    }
+
+    public String getModuleFluidName(BlockPos modulePos) {
+        int yDistance = modulePos.getY() - worldPosition.getY();
+        FabricFluidTank tank = yDistance == 2 ? nodeA : yDistance == 3 ? nodeB : null;
+        if (tank == null) return "disconnected";
+        return tank.variant.isBlank() ? "empty" : tank.variant.toString();
+    }
+
     public long getInputFluidAmount() {
         return inputTank.amount;
     }
@@ -203,6 +262,10 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
 
     public String getInputFluidName() {
         return inputTank.variant.isBlank() ? "empty" : inputTank.variant.toString();
+    }
+
+    public int getModuleCount() {
+        return moduleCount;
     }
 
     public int getProgress() {
@@ -239,6 +302,8 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public void serverTick(ServerLevel level) {
+        if (level.getGameTime() % 25 == 0) refreshModules(level);
+
         Recipe recipe = findRecipe();
         if (recipe == null || storedEnergy < ENERGY_PER_TICK || !canAcceptOutputs(recipe)) {
             setWorking(false);
@@ -268,6 +333,55 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         }
     }
 
+    private void refreshModules(ServerLevel level) {
+        int count = 0;
+        for (int y = 2; y <= 3; y++) {
+            BlockEntity candidate = level.getBlockEntity(worldPosition.above(y));
+            if (!(candidate instanceof RefineryChamberModuleBlockEntity module) || !module.isAssembled()) break;
+            count++;
+        }
+        if (count != moduleCount) {
+            moduleCount = count;
+            setChanged();
+        }
+    }
+
+    private List<FluidOutput> calculateOutputFluids(Recipe recipe) {
+        List<FluidOutput> outputs = recipe.fluidOutputs();
+        if (outputs.isEmpty()) return List.of();
+        if (outputs.size() == 1) return outputs;
+
+        return switch (moduleCount) {
+            case 0 -> List.of(outputs.getFirst().multiplied(2));
+            case 1 -> List.of(outputs.getFirst(), outputs.get(1).multiplied(2));
+            default -> outputs;
+        };
+    }
+
+    private FabricFluidTank outputTank(int index) {
+        return switch (index) {
+            case 0 -> outputTank;
+            case 1 -> nodeA;
+            case 2 -> nodeB;
+            default -> throw new IllegalArgumentException("Refinery supports at most three fluid outputs");
+        };
+    }
+
+    private boolean findAndCheckFluidOutputs(Recipe recipe) {
+        List<FluidOutput> outputs = calculateOutputFluids(recipe);
+        if (outputs.size() > moduleCount + 1) return false;
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            for (int i = 0; i < outputs.size(); i++) {
+                FluidOutput output = outputs.get(i);
+                if (outputTank(i).insert(output.variant(), output.amount(), transaction) != output.amount()) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private Recipe findRecipe() {
         if (inputTank.isResourceBlank() || inputTank.amount <= 0) return null;
         ItemStack inputItem = inventory.getItem(INPUT_SLOT);
@@ -287,31 +401,30 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     }
 
     private boolean canAcceptOutputs(Recipe recipe) {
-        if (recipe.outputFluid() != null) {
-            try (Transaction transaction = Transaction.openOuter()) {
-                if (outputTank.insert(recipe.outputFluid(), recipe.outputAmount(), transaction) != recipe.outputAmount()) {
-                    return false;
-                }
-            }
-        }
+        if (!findAndCheckFluidOutputs(recipe)) return false;
 
         if (recipe.itemOutput() == null) return true;
         Item outputItem = item(recipe.itemOutput());
         if (outputItem == null || outputItem == net.minecraft.world.item.Items.AIR) return false;
+        int multiplier = recipe.fluidOutputs().size() > 1 && moduleCount == 0 ? 2 : 1;
         ItemStack current = inventory.getItem(OUTPUT_SLOT);
         return current.isEmpty()
                 || ItemStack.isSameItemSameComponents(current, new ItemStack(outputItem))
-                && current.getCount() + recipe.itemOutputCount() <= current.getMaxStackSize();
+                && current.getCount() + recipe.itemOutputCount() * multiplier <= current.getMaxStackSize();
     }
 
     private void completeRecipe(Recipe recipe) {
+        List<FluidOutput> outputs = calculateOutputFluids(recipe);
+        int itemMultiplier = recipe.fluidOutputs().size() > 1 && moduleCount == 0 ? 2 : 1;
+
         try (Transaction transaction = Transaction.openOuter()) {
             long extracted = inputTank.extract(recipe.inputFluid(), recipe.inputAmount(), transaction);
             if (extracted != recipe.inputAmount()) return;
 
-            if (recipe.outputFluid() != null) {
-                long inserted = outputTank.insert(recipe.outputFluid(), recipe.outputAmount(), transaction);
-                if (inserted != recipe.outputAmount()) return;
+            for (int i = 0; i < outputs.size(); i++) {
+                FluidOutput output = outputs.get(i);
+                long inserted = outputTank(i).insert(output.variant(), output.amount(), transaction);
+                if (inserted != output.amount()) return;
             }
 
             transaction.commit();
@@ -325,11 +438,11 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
 
         if (recipe.itemOutput() != null) {
             Item outputItem = item(recipe.itemOutput());
-            ItemStack produced = new ItemStack(outputItem, recipe.itemOutputCount());
+            ItemStack produced = new ItemStack(outputItem, recipe.itemOutputCount() * itemMultiplier);
             ItemStack current = inventory.getItem(OUTPUT_SLOT);
             if (current.isEmpty()) inventory.setItem(OUTPUT_SLOT, produced);
             else {
-                current.grow(recipe.itemOutputCount());
+                current.grow(produced.getCount());
                 inventory.setChanged();
             }
         }
@@ -340,10 +453,13 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         super.saveAdditional(output);
         inputTank.write(output, "InputFluid");
         outputTank.write(output, "OutputFluid");
+        nodeA.write(output, "ModuleFluidA");
+        nodeB.write(output, "ModuleFluidB");
         output.store("InputItem", ItemStack.OPTIONAL_CODEC, inventory.getItem(INPUT_SLOT));
         output.store("OutputItem", ItemStack.OPTIONAL_CODEC, inventory.getItem(OUTPUT_SLOT));
         output.putInt("Progress", progress);
         output.putString("ActiveRecipe", activeRecipe);
+        output.putInt("ModuleCount", moduleCount);
     }
 
     @Override
@@ -351,10 +467,13 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
         super.loadAdditional(input);
         inputTank.read(input, "InputFluid");
         outputTank.read(input, "OutputFluid");
+        nodeA.read(input, "ModuleFluidA");
+        nodeB.read(input, "ModuleFluidB");
         inventory.setItem(INPUT_SLOT, input.read("InputItem", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         inventory.setItem(OUTPUT_SLOT, input.read("OutputItem", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         progress = Math.max(0, input.getIntOr("Progress", 0));
         activeRecipe = input.getStringOr("ActiveRecipe", "");
+        moduleCount = Math.max(0, Math.min(2, input.getIntOr("ModuleCount", 0)));
     }
 
     @Override
@@ -365,9 +484,7 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     }
 
     private final class RefineryInventory extends SimpleContainer implements WorldlyContainer {
-        private RefineryInventory() {
-            super(2);
-        }
+        private RefineryInventory() { super(2); }
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
