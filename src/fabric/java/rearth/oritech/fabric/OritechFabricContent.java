@@ -123,11 +123,11 @@ public final class OritechFabricContent {
 
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
-            new BlockItem(PULVERIZER_BLOCK, new Item.Properties()));
+            new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
 
     public static final Item BASIC_GENERATOR_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("basic_generator"),
-            new BlockItem(BASIC_GENERATOR_BLOCK, new Item.Properties()));
+            new FabricGeoBlockItem(BASIC_GENERATOR_BLOCK, new Item.Properties(), "basic_generator"));
 
     public static final Item ENERGY_PIPE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("energy_pipe"),
