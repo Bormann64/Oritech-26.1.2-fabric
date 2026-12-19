@@ -351,7 +351,7 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
                 FabricOritechRecipes.type("refinery"), recipeInput, serverLevel).orElse(null);
     }
 
-    private static ItemStack createItemOutput(FabricOritechRecipe recipe) {
+    private ItemStack createItemOutput(FabricOritechRecipe recipe) {
         if (recipe.itemResults().isEmpty()) return ItemStack.EMPTY;
         ItemStack result = recipe.itemResults().getFirst().create();
         if (recipe.fluidOutputs().size() > 1 && moduleCount == 0) {

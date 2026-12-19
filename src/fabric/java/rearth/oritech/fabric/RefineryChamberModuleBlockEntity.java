@@ -45,7 +45,7 @@ public final class RefineryChamberModuleBlockEntity extends BlockEntity implemen
     public boolean isActive(BlockState state) { return state.getValue(RefineryChamberModuleBlock.ASSEMBLED); }
 
     public void setOwningRefinery(RefineryBlockEntity refinery) {
-        BlockPos offset = refinery.worldPosition.subtract(worldPosition);
+        BlockPos offset = refinery.getBlockPos().subtract(worldPosition);
         if (!refineryOffset.equals(offset)) {
             refineryOffset = offset;
             setChanged();
@@ -72,7 +72,7 @@ public final class RefineryChamberModuleBlockEntity extends BlockEntity implemen
         if (!isActive()) return null;
         RefineryBlockEntity refinery = getOwningRefinery();
         if (refinery == null) return null;
-        return refinery.getModuleTank(worldPosition.getY() - refinery.worldPosition.getY() - 2);
+        return refinery.getModuleTank(worldPosition.getY() - refinery.getBlockPos().getY() - 2);
     }
 
     public String getStatusLine() {
