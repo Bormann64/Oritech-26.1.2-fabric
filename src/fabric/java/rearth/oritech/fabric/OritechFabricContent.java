@@ -106,6 +106,47 @@ public final class OritechFabricContent {
     public static final TagKey<Block> CUTTER_LEAVES_TAG = TagKey.create(
             Registries.BLOCK, OritechFabric.id("mineable/cutter_leaves"));
 
+    // Blocks required by the original resource-node and oil-spring worldgen JSON.
+    public static final Block STILL_OIL_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("still_oil_block"),
+            new LiquidBlock(Fluids.WATER, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)));
+    public static final Block STILL_FUEL_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("still_fuel_block"),
+            new LiquidBlock(Fluids.WATER, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)));
+
+    private static Block registerResourceNodeBlock(String path) {
+        return Registry.register(BuiltInRegistries.BLOCK, OritechFabric.id(path),
+                new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK)));
+    }
+
+    public static final Block REDSTONE_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("redstone_resource_node");
+    public static final Block LAPIS_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("resource_node_lapis");
+    public static final Block IRON_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("iron_resource_node");
+    public static final Block COAL_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("coal_resource_node");
+    public static final Block GOLD_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("gold_resource_node");
+    public static final Block EMERALD_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("emerald_resource_node");
+    public static final Block DIAMOND_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("diamond_resource_node");
+    public static final Block COPPER_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("copper_resource_node");
+    public static final Block NICKEL_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("nickel_resource_node");
+    public static final Block PLATINUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("platinum_resource_node");
+    public static final Block URANIUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("uranium_resource_node");
+
+    // Compat nodes are registered too because the shared resource_nodes tag lists them.
+    public static final Block ALUMINUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("aluminum_resource_node");
+    public static final Block LEAD_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("lead_resource_node");
+    public static final Block OSMIUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("osmium_resource_node");
+    public static final Block SILVER_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("silver_resource_node");
+    public static final Block TIN_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("tin_resource_node");
+    public static final Block ZINC_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("zinc_resource_node");
+    public static final Block IRIDIUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("iridium_resource_node");
+    public static final Block TUNGSTEN_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("tungsten_resource_node");
+    public static final Block TITANIUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("titanium_resource_node");
+
+    public static final Block URANITE_CRYSTAL_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("uranite_crystal"),
+            new AmethystClusterBlock(11, 6, BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
+                    .lightLevel(state -> 5)));
+
     // Oritech's original natural ore blocks. Their existing blockstates,
     // models and loot tables are kept in the shared resource tree.
     public static final Block NICKEL_ORE_BLOCK = Registry.register(
