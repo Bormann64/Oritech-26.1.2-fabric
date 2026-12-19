@@ -34,6 +34,11 @@ public final class TreeCutterBlockEntity extends FabricPoweredBlockEntity {
 
     private final SimpleContainer inventory = new SimpleContainer(6) {
         @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            return false;
+        }
+
+        @Override
         public void setChanged() {
             TreeCutterBlockEntity.this.setChanged();
         }
