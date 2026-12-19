@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,9 +49,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     }
 
     public void serverTick(ServerLevel level) {
-        ItemStackAccess:
-        {
-            if (!inventory.getItem(0).isEmpty()) {
+        if (!inventory.getItem(0).isEmpty()) {
                 for (Endpoint endpoint : findEndpoints(level)) {
                     if (endpoint.pos().equals(lastSourcePos)) continue;
                     long moved = StorageUtil.move(
@@ -125,7 +124,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.store("Contents", net.minecraft.world.item.ItemStack.OPTIONAL_CODEC, inventory.getItem(0));
+        output.store("Contents", ItemStack.OPTIONAL_CODEC, inventory.getItem(0));
         output.putBoolean("HasLastSource", lastSourcePos != null);
         if (lastSourcePos != null) output.putLong("LastSourcePos", lastSourcePos.asLong());
     }
@@ -134,7 +133,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         inventory.setItem(0, input.read("Contents", net.minecraft.world.item.ItemStack.OPTIONAL_CODEC)
-                .orElse(net.minecraft.world.item.ItemStack.EMPTY));
+                .orElse(ItemStack.EMPTY));
         lastSourcePos = input.getBooleanOr("HasLastSource", false)
                 ? BlockPos.of(input.getLongOr("LastSourcePos", 0L))
                 : null;
