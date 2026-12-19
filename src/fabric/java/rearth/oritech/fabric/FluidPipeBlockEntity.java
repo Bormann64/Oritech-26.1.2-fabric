@@ -37,6 +37,7 @@ public final class FluidPipeBlockEntity extends BlockEntity {
     private BlockPos lastSourcePos;
 
     private record Endpoint(BlockPos pos, Storage<FluidVariant> storage) {}
+    private record EndpointKey(BlockPos pos, Direction face) {}
 
     public FluidPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.FLUID_PIPE_TYPE, pos, state);
@@ -95,22 +96,28 @@ public final class FluidPipeBlockEntity extends BlockEntity {
     private List<Endpoint> findEndpoints(ServerLevel level) {
         ArrayList<Endpoint> endpoints = new ArrayList<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        Set<BlockPos> visited = new HashSet<>();
+        Set<BlockPos> visitedPipes = new HashSet<>();
+        Set<EndpointKey> visitedEndpoints = new HashSet<>();
 
         queue.add(worldPosition);
-        visited.add(worldPosition);
+        visitedPipes.add(worldPosition);
 
-        while (!queue.isEmpty() && visited.size() <= MAX_NETWORK_NODES) {
+        while (!queue.isEmpty() && visitedPipes.size() <= MAX_NETWORK_NODES) {
             BlockPos current = queue.removeFirst();
 
             for (Direction side : Direction.values()) {
                 BlockPos neighborPos = current.relative(side);
-                if (!visited.add(neighborPos)) continue;
-
                 if (level.getBlockEntity(neighborPos) instanceof FluidPipeBlockEntity) {
-                    queue.addLast(neighborPos);
+                    if (visitedPipes.add(neighborPos)) queue.addLast(neighborPos);
                     continue;
                 }
+
+                // A machine can expose different handlers on different faces
+                // (for example Refinery input on top and output elsewhere).
+                // Track each port separately instead of globally marking the
+                // entire block position as visited.
+                EndpointKey key = new EndpointKey(neighborPos, side.getOpposite());
+                if (!visitedEndpoints.add(key)) continue;
 
                 Storage<FluidVariant> storage = FluidStorage.SIDED.find(
                         level, neighborPos, side.getOpposite());
