@@ -33,7 +33,9 @@ sourceSets.main.java.setSrcDirs(['src/fabric/java'])
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
-    implementation "net.fabricmc:fabric-api:${fabric_api_version}"
+
+    // CurseForge hosts the published 26.1.2 Fabric API artifact for clean CI runners.
+    implementation "curse.maven:fabric-api-306612:${fabric_api_curse_file}"
 
     // Required libraries used by Oritech's original model and CTM assets.
     implementation "curse.maven:geckolib-388172:${geckolib_fabric_file}"
