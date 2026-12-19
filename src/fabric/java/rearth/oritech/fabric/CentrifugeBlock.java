@@ -44,6 +44,7 @@ public final class CentrifugeBlock extends BaseEntityBlock {
     public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                        Player player, net.minecraft.world.InteractionHand hand,
                                        BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof CentrifugeBlockEntity centrifuge
                 && centrifuge.insertInput(stack)) {
             player.sendOverlayMessage(Component.literal("Centrifuge input loaded"));
