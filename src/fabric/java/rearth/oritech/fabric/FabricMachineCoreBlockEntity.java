@@ -46,6 +46,8 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
             forge.onCoreBroken(worldPosition);
         } else if (controller instanceof RefineryBlockEntity refinery) {
             refinery.onCoreBroken(worldPosition);
+        } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
+            module.onCoreBroken(worldPosition);
         }
     }
 

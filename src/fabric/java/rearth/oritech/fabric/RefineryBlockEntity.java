@@ -60,6 +60,8 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
 
     private int progress;
     private String activeRecipe = "";
+    private int moduleCount;
+    private long lastModuleScan = Long.MIN_VALUE;
 
     public RefineryBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.REFINERY_TYPE, pos, state, CAPACITY);
@@ -88,6 +90,36 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
             case 1 -> moduleTankB;
             default -> null;
         };
+    }
+
+    public int getModuleCount() {
+        return moduleCount;
+    }
+
+    public void refreshModules(ServerLevel serverLevel) {
+        int previousCount = moduleCount;
+        moduleCount = 0;
+        BlockPos moduleAPos = worldPosition.above(2);
+        if (serverLevel.getBlockEntity(moduleAPos) instanceof RefineryChamberModuleBlockEntity moduleA
+                && moduleA.isActive(serverLevel.getBlockState(moduleAPos))) {
+            moduleA.setOwningRefinery(this);
+            moduleCount = 1;
+            BlockPos moduleBPos = worldPosition.above(3);
+            if (serverLevel.getBlockEntity(moduleBPos) instanceof RefineryChamberModuleBlockEntity moduleB
+                    && moduleB.isActive(serverLevel.getBlockState(moduleBPos))) {
+                moduleB.setOwningRefinery(this);
+                moduleCount = 2;
+            } else if (serverLevel.getBlockEntity(moduleBPos) instanceof RefineryChamberModuleBlockEntity moduleB) {
+                moduleB.clearOwningRefinery();
+            }
+        } else {
+            if (serverLevel.getBlockEntity(moduleAPos) instanceof RefineryChamberModuleBlockEntity moduleA)
+                moduleA.clearOwningRefinery();
+            BlockPos moduleBPos = worldPosition.above(3);
+            if (serverLevel.getBlockEntity(moduleBPos) instanceof RefineryChamberModuleBlockEntity moduleB)
+                moduleB.clearOwningRefinery();
+        }
+        if (previousCount != moduleCount) setChanged();
     }
 
     public FabricFluidTank getFluidStorage(Direction side) {
@@ -239,6 +271,10 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public void serverTick(ServerLevel serverLevel) {
+        if (serverLevel.getGameTime() % 25 == 0 || lastModuleScan == Long.MIN_VALUE) {
+            refreshModules(serverLevel);
+            lastModuleScan = serverLevel.getGameTime();
+        }
         if (!getBlockState().getValue(RefineryBlock.ASSEMBLED)) {
             setWorking(false);
             return;
@@ -318,7 +354,7 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     private static ItemStack createItemOutput(FabricOritechRecipe recipe) {
         if (recipe.itemResults().isEmpty()) return ItemStack.EMPTY;
         ItemStack result = recipe.itemResults().getFirst().create();
-        if (recipe.fluidOutputs().size() > 1) {
+        if (recipe.fluidOutputs().size() > 1 && moduleCount == 0) {
             result.grow(result.getCount());
         }
         return result;
@@ -332,15 +368,47 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
                 && current.getCount() + result.getCount() <= current.getMaxStackSize();
     }
 
+    private record FluidOutput(FabricFluidTank tank, FluidVariant variant, long amount) {}
+
+    private List<FluidOutput> calculateFluidOutputs(FabricOritechRecipe recipe) {
+        List<FabricFluidStackTemplate> templates = recipe.fluidOutputs();
+        if (templates.isEmpty()) return List.of();
+        FabricFluidStackTemplate first = templates.getFirst();
+        if (templates.size() == 1) {
+            return List.of(new FluidOutput(outputFluidTank, first.create(), first.amountDroplets()));
+        }
+        if (moduleCount == 0) {
+            return List.of(new FluidOutput(outputFluidTank, first.create(),
+                    Math.multiplyExact(first.amountDroplets(), 2L)));
+        }
+        if (moduleCount == 1) {
+            FabricFluidStackTemplate second = templates.get(1);
+            return List.of(
+                    new FluidOutput(outputFluidTank, first.create(), first.amountDroplets()),
+                    new FluidOutput(moduleTankA, second.create(), Math.multiplyExact(second.amountDroplets(), 2L))
+            );
+        }
+        if (templates.size() > 3) return List.of();
+        List<FluidOutput> outputs = new ArrayList<>(templates.size());
+        for (int i = 0; i < templates.size(); i++) {
+            FabricFluidStackTemplate template = templates.get(i);
+            FabricFluidTank target = switch (i) {
+                case 0 -> outputFluidTank;
+                case 1 -> moduleTankA;
+                case 2 -> moduleTankB;
+                default -> throw new IllegalStateException("Unexpected Refinery output index " + i);
+            };
+            outputs.add(new FluidOutput(target, template.create(), template.amountDroplets()));
+        }
+        return outputs;
+    }
+
     private boolean canFitFluidOutput(FabricOritechRecipe recipe) {
-        if (recipe.fluidOutputs().isEmpty()) return true;
-        FabricFluidStackTemplate first = recipe.fluidOutputs().getFirst();
-        long amount = recipe.fluidOutputs().size() > 1
-                ? Math.multiplyExact(first.amountDroplets(), 2L)
-                : first.amountDroplets();
-        FluidVariant variant = first.create();
-        if (!outputFluidTank.fluid().isBlank() && !outputFluidTank.fluid().equals(variant)) return false;
-        return outputFluidTank.amount() + amount <= outputFluidTank.capacity();
+        for (FluidOutput output : calculateFluidOutputs(recipe)) {
+            if (!output.tank().fluid().isBlank() && !output.tank().fluid().equals(output.variant())) return false;
+            if (output.tank().amount() + output.amount() > output.tank().capacity()) return false;
+        }
+        return true;
     }
 
     private boolean commitFluidInputsAndOutputs(FabricOritechRecipe recipe) {
@@ -349,21 +417,11 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
                 long required = recipe.fluidInput().get().requiredDroplets();
                 FluidVariant resource = inputFluidTank.fluid();
                 if (resource.isBlank()
-                        || inputFluidTank.extract(resource, required, transaction) != required) {
-                    return false;
-                }
+                        || inputFluidTank.extract(resource, required, transaction) != required) return false;
             }
-
-            if (!recipe.fluidOutputs().isEmpty()) {
-                FabricFluidStackTemplate first = recipe.fluidOutputs().getFirst();
-                long amount = recipe.fluidOutputs().size() > 1
-                        ? Math.multiplyExact(first.amountDroplets(), 2L)
-                        : first.amountDroplets();
-                if (outputFluidTank.insert(first.create(), amount, transaction) != amount) {
-                    return false;
-                }
+            for (FluidOutput output : calculateFluidOutputs(recipe)) {
+                if (output.tank().insert(output.variant(), output.amount(), transaction) != output.amount()) return false;
             }
-
             transaction.commit();
             return true;
         }

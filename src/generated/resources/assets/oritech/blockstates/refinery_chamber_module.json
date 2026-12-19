@@ -1,7 +1,12 @@
 {
   "variants": {
-    "": {
-      "model": "oritech:block/machine_speed_addon"
-    }
+    "facing=north,machine_assembled=false": { "model": "oritech:block/machine_speed_addon" },
+    "facing=north,machine_assembled=true": { "model": "oritech:block/machine_speed_addon" },
+    "facing=south,machine_assembled=false": { "model": "oritech:block/machine_speed_addon", "y": 180 },
+    "facing=south,machine_assembled=true": { "model": "oritech:block/machine_speed_addon", "y": 180 },
+    "facing=west,machine_assembled=false": { "model": "oritech:block/machine_speed_addon", "y": 270 },
+    "facing=west,machine_assembled=true": { "model": "oritech:block/machine_speed_addon", "y": 270 },
+    "facing=east,machine_assembled=false": { "model": "oritech:block/machine_speed_addon", "y": 90 },
+    "facing=east,machine_assembled=true": { "model": "oritech:block/machine_speed_addon", "y": 90 }
   }
 }

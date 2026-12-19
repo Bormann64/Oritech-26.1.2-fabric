@@ -82,6 +82,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             if (controllerState.getBlock() instanceof RefineryBlock refineryBlock) {
                 return refineryBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
             }
+            if (controllerState.getBlock() instanceof RefineryChamberModuleBlock moduleBlock) {
+                return moduleBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
+            }
             return InteractionResult.PASS;
         }
         return InteractionResult.PASS;
@@ -105,6 +108,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             }
             if (controllerState.getBlock() instanceof RefineryBlock refineryBlock) {
                 return refineryBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
+            }
+            if (controllerState.getBlock() instanceof RefineryChamberModuleBlock moduleBlock) {
+                return moduleBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
             }
         }
         return InteractionResult.PASS;
