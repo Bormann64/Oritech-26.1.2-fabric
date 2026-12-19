@@ -7,6 +7,10 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 public final class OritechFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        BlockEntityRenderers.register(OritechFabricContent.ATOMIC_FORGE_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/atomic_forge"))));
+
         BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/basic_generator"))));
