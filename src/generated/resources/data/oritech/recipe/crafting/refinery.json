@@ -2,15 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "i": "minecraft:cauldron",
-    "o": "#c:ingots/steel",
-    "r": "oritech:refinery_chamber_module",
-    "t": "oritech:motor"
+    "s": "oritech:steel_ingot",
+    "t": "oritech:motor",
+    "f": "oritech:fluid_tank",
+    "c": "minecraft:cauldron"
   },
   "pattern": [
     " t ",
-    "rrr",
-    "oio"
+    "sfs",
+    "scs"
   ],
   "result": {
     "id": "oritech:refinery"
