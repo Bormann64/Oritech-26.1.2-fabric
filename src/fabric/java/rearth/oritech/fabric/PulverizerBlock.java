@@ -44,7 +44,7 @@ public final class PulverizerBlock extends BaseEntityBlock {
                                        net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof PulverizerBlockEntity pulverizer) {
             if (pulverizer.insertInput(stack)) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.literal("Input loaded"), true);
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Input loaded"));
                 return InteractionResult.SUCCESS;
             }
         }
