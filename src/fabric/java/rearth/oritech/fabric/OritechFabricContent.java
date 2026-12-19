@@ -92,6 +92,8 @@ public final class OritechFabricContent {
             "heisenberg_compensator",
             "packed_wheat",
             "quartz_dust",
+            "biomass",
+            "fluxite",
             "solid_biofuel",
             "raw_uranium",
             "uranium_gem",
