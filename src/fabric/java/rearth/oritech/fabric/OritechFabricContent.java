@@ -1,7 +1,7 @@
 package rearth.oritech.fabric;
 
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 
 import java.util.List;
@@ -91,7 +91,7 @@ public final class OritechFabricContent {
 
     public static void registerItems() {
         for (String path : MATERIAL_ITEMS) {
-            Registry.register(Registries.ITEM, OritechFabric.id(path), new Item(new Item.Properties()));
+            Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path), new Item(new Item.Properties()));
         }
     }
 
