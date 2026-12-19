@@ -111,6 +111,9 @@ public final class OritechFabricContent {
     public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("endstone_platinum_ore"),
             new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE)));
+    public static final Block DEEPSLATE_URANIUM_ORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_uranium_ore"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE)));
 
     public static final Block PULVERIZER_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
@@ -180,6 +183,9 @@ public final class OritechFabricContent {
     public static final Item ENDSTONE_PLATINUM_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("endstone_platinum_ore"),
             new BlockItem(ENDSTONE_PLATINUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item DEEPSLATE_URANIUM_ORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_uranium_ore"),
+            new BlockItem(DEEPSLATE_URANIUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
 
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
@@ -222,6 +228,7 @@ public final class OritechFabricContent {
                         output.accept(DEEPSLATE_NICKEL_ORE_ITEM);
                         output.accept(DEEPSLATE_PLATINUM_ORE_ITEM);
                         output.accept(ENDSTONE_PLATINUM_ORE_ITEM);
+                        output.accept(DEEPSLATE_URANIUM_ORE_ITEM);
                     })
                     .build());
 
