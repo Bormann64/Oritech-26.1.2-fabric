@@ -133,6 +133,18 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("energy_pipe"),
             new BlockItem(ENERGY_PIPE_BLOCK, new Item.Properties()));
 
+    public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
+            BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
+            CreativeModeTab.builder(CreativeModeTab.Row.TOP, 1)
+                    .title(Component.translatable("itemgroup.oritech.components"))
+                    .icon(() -> new ItemStack(BuiltInRegistries.ITEM.getValue(OritechFabric.id("nickel_ingot"))))
+                    .displayItems((parameters, output) -> {
+                        for (String path : MATERIAL_ITEMS) {
+                            output.accept(BuiltInRegistries.ITEM.getValue(OritechFabric.id(path)));
+                        }
+                    })
+                    .build());
+
     public static final CreativeModeTab MACHINES_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("machine_group"),
             CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
