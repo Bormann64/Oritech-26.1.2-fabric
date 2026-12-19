@@ -53,6 +53,7 @@ public final class PulverizerBlock extends BaseEntityBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (level.getBlockEntity(pos) instanceof PulverizerBlockEntity pulverizer) {
             if (pulverizer.extractOutputs(player)) {
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Pulverizer output collected"));
