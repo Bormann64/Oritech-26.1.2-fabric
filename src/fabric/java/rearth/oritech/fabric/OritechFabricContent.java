@@ -117,6 +117,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("powered_furnace"),
             new PoweredFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block FOUNDRY_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("foundry"),
+            new FoundryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final Block ASSEMBLER_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("assembler"),
+            new AssemblerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
             FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
@@ -137,6 +145,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("powered_furnace"),
             FabricBlockEntityTypeBuilder.create(PoweredFurnaceBlockEntity::new, POWERED_FURNACE_BLOCK).build());
 
+    public static final BlockEntityType<FoundryBlockEntity> FOUNDRY_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("foundry"),
+            FabricBlockEntityTypeBuilder.create(FoundryBlockEntity::new, FOUNDRY_BLOCK).build());
+
+    public static final BlockEntityType<AssemblerBlockEntity> ASSEMBLER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("assembler"),
+            FabricBlockEntityTypeBuilder.create(AssemblerBlockEntity::new, ASSEMBLER_BLOCK).build());
+
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
             new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
@@ -156,6 +172,14 @@ public final class OritechFabricContent {
     public static final Item POWERED_FURNACE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("powered_furnace"),
             new FabricGeoBlockItem(POWERED_FURNACE_BLOCK, new Item.Properties(), "powered_furnace"));
+
+    public static final Item FOUNDRY_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("foundry"),
+            new FabricGeoBlockItem(FOUNDRY_BLOCK, new Item.Properties(), "foundry"));
+
+    public static final Item ASSEMBLER_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("assembler"),
+            new FabricGeoBlockItem(ASSEMBLER_BLOCK, new Item.Properties(), "assembler"));
 
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
@@ -180,6 +204,8 @@ public final class OritechFabricContent {
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
                         output.accept(POWERED_FURNACE_ITEM);
+                        output.accept(FOUNDRY_ITEM);
+                        output.accept(ASSEMBLER_ITEM);
                     })
                     .build());
 
@@ -202,6 +228,12 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (furnace, side) -> ContainerStorage.of(furnace.getAutomationInventory(), side),
                 POWERED_FURNACE_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (foundry, side) -> ContainerStorage.of(foundry.getAutomationInventory(), side),
+                FOUNDRY_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (assembler, side) -> ContainerStorage.of(assembler.getAutomationInventory(), side),
+                ASSEMBLER_TYPE);
     }
 
     public static int materialItemCount() {
