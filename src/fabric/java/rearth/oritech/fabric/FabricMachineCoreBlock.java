@@ -67,8 +67,12 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
         if (state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
                 && core.hasController()
-                && level.getBlockEntity(core.getControllerPos()) instanceof AtomicForgeBlockEntity forge) {
-            forge.onCoreBroken(level);
+                && level.getBlockEntity(core.getControllerPos()) instanceof BlockEntity controller) {
+            if (controller instanceof AtomicForgeBlockEntity forge) {
+                forge.onCoreBroken(level);
+            } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
+                module.onCoreBroken(level);
+            }
         }
     }
 
@@ -77,8 +81,12 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
         if (!level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
                 && core.hasController()
-                && level.getBlockEntity(core.getControllerPos()) instanceof AtomicForgeBlockEntity forge) {
-            forge.onCoreBroken(level);
+                && level.getBlockEntity(core.getControllerPos()) instanceof BlockEntity controller) {
+            if (controller instanceof AtomicForgeBlockEntity forge) {
+                forge.onCoreBroken(level);
+            } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
+                module.onCoreBroken(level);
+            }
         }
         super.destroy(level, pos, state);
     }
