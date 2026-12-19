@@ -43,6 +43,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/refinery"))));
 
+        BlockEntityRenderers.register(OritechFabricContent.INDUSTRIAL_CHILLER_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/industrial_chiller"))));
+
         OritechFabric.LOGGER.info("Registered Oritech Fabric GeckoLib machine renderers.");
     }
 }
