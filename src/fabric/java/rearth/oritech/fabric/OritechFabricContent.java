@@ -89,6 +89,12 @@ public final class OritechFabricContent {
             "flux_gate",
             "advanced_battery",
             "heisenberg_compensator",
+            "super_ai_chip",
+            "unholy_intelligence",
+            "overcharged_crystal",
+            "prometheum_ingot",
+            "dubious_container",
+            "superconductor",
             "packed_wheat",
             "quartz_dust",
             "biomass",
@@ -159,6 +165,23 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_uranium_ore"),
             new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE)));
 
+    private static Block registerMachineCore(String path, int tier) {
+        return Registry.register(BuiltInRegistries.BLOCK, OritechFabric.id(path),
+                new FabricMachineCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion(), tier));
+    }
+
+    public static final Block MACHINE_CORE_1_BLOCK = registerMachineCore("machine_core_1", 1);
+    public static final Block MACHINE_CORE_2_BLOCK = registerMachineCore("machine_core_2", 2);
+    public static final Block MACHINE_CORE_3_BLOCK = registerMachineCore("machine_core_3", 3);
+    public static final Block MACHINE_CORE_4_BLOCK = registerMachineCore("machine_core_4", 4);
+    public static final Block MACHINE_CORE_5_BLOCK = registerMachineCore("machine_core_5", 5);
+    public static final Block MACHINE_CORE_6_BLOCK = registerMachineCore("machine_core_6", 6);
+    public static final Block MACHINE_CORE_7_BLOCK = registerMachineCore("machine_core_7", 7);
+
+    public static final Block ATOMIC_FORGE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("atomic_forge"),
+            new AtomicForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final Block PULVERIZER_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
             new PulverizerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -222,6 +245,16 @@ public final class OritechFabricContent {
     public static final Block PUMP_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pump"),
             new PumpBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final BlockEntityType<FabricMachineCoreBlockEntity> MACHINE_CORE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("machine_core"),
+            FabricBlockEntityTypeBuilder.create(FabricMachineCoreBlockEntity::new,
+                    MACHINE_CORE_1_BLOCK, MACHINE_CORE_2_BLOCK, MACHINE_CORE_3_BLOCK, MACHINE_CORE_4_BLOCK,
+                    MACHINE_CORE_5_BLOCK, MACHINE_CORE_6_BLOCK, MACHINE_CORE_7_BLOCK).build());
+
+    public static final BlockEntityType<AtomicForgeBlockEntity> ATOMIC_FORGE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("atomic_forge"),
+            FabricBlockEntityTypeBuilder.create(AtomicForgeBlockEntity::new, ATOMIC_FORGE_BLOCK).build());
 
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
@@ -331,6 +364,25 @@ public final class OritechFabricContent {
     public static final Item DEEPSLATE_URANIUM_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("deepslate_uranium_ore"),
             new BlockItem(DEEPSLATE_URANIUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+
+    public static final Item MACHINE_CORE_1_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_1"), new BlockItem(MACHINE_CORE_1_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_2_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_2"), new BlockItem(MACHINE_CORE_2_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_3_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_3"), new BlockItem(MACHINE_CORE_3_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_4_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_4"), new BlockItem(MACHINE_CORE_4_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_5_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_5"), new BlockItem(MACHINE_CORE_5_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_6_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_6"), new BlockItem(MACHINE_CORE_6_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_CORE_7_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_7"), new BlockItem(MACHINE_CORE_7_BLOCK, new Item.Properties()));
+
+    public static final Item ATOMIC_FORGE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("atomic_forge"),
+            new FabricGeoBlockItem(ATOMIC_FORGE_BLOCK, new Item.Properties(), "atomic_forge"));
 
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
@@ -458,6 +510,14 @@ public final class OritechFabricContent {
                         output.accept(FRAGMENT_FORGE_ITEM);
                         output.accept(REFINERY_ITEM);
                         output.accept(INDUSTRIAL_CHILLER_ITEM);
+                        output.accept(ATOMIC_FORGE_ITEM);
+                        output.accept(MACHINE_CORE_1_ITEM);
+                        output.accept(MACHINE_CORE_2_ITEM);
+                        output.accept(MACHINE_CORE_3_ITEM);
+                        output.accept(MACHINE_CORE_4_ITEM);
+                        output.accept(MACHINE_CORE_5_ITEM);
+                        output.accept(MACHINE_CORE_6_ITEM);
+                        output.accept(MACHINE_CORE_7_ITEM);
                         output.accept(PUMP_ITEM);
                     })
                     .build());
@@ -469,6 +529,9 @@ public final class OritechFabricContent {
 
         // Hoppers and other Fabric Transfer API consumers can insert fuel/input
         // from the top and extract pulverizer outputs from the bottom.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (atomicForge, side) -> ContainerStorage.of(atomicForge.getAutomationInventory(), side),
+                ATOMIC_FORGE_TYPE);
         ItemStorage.SIDED.registerForBlockEntity(
                 (generator, side) -> ContainerStorage.of(generator.getAutomationInventory(), side),
                 BASIC_GENERATOR_TYPE);
