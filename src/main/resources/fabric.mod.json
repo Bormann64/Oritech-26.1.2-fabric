@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "Oritech",
+  "description": "Industrial technology mod — Fabric port of Oritech 2.x for Minecraft 26.1.2.",
+  "authors": ["Oritech contributors", "Fabric port: Bormann64"],
+  "contact": {
+    "sources": "https://github.com/Bormann64/Oritech-26.1.2-fabric",
+    "issues": "https://github.com/Bormann64/Oritech-26.1.2-fabric/issues"
+  },
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["rearth.oritech.fabric.OritechFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": ">=0.155.5",
+    "geckolib": ">=5.5.3",
+    "athena": ">=4.7.3"
+  }
+}
