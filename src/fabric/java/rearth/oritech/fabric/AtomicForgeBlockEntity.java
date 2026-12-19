@@ -161,7 +161,7 @@ public final class AtomicForgeBlockEntity extends FabricPoweredBlockEntity {
             if (!targetState.isAir() && !targetState.canBeReplaced()) continue;
 
             if (level.setBlockAndUpdate(target, blockItem.getBlock().defaultBlockState())) {
-                heldStack.shrink(1);
+                if (!player.isCreative()) heldStack.shrink(1);
                 return true;
             }
         }
