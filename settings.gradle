@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
     }
 }
 
@@ -10,4 +11,5 @@ plugins {
 
 rootProject.name = 'Oritech'
 
-include 'space-age'
+// Space Age remains in the repository but is deliberately excluded from the
+// first Fabric milestone; its source tree is still NeoForge-specific.
