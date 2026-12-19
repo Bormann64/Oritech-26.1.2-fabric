@@ -98,7 +98,7 @@ public final class PoweredFurnaceBlockEntity extends FabricPoweredBlockEntity {
 
         var recipe = candidate.get().value();
         int duration = Math.max(1, (int) Math.ceil(recipe.cookingTime() / SPEED_MULTIPLIER));
-        return new SmeltingTask(recipe.result.copy(), duration);
+        return new SmeltingTask(recipe.assemble(new SingleRecipeInput(input)), duration);
     }
 
     private boolean canAcceptOutput(ItemStack result) {
