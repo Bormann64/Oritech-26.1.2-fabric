@@ -248,6 +248,16 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("uranite_crystal"),
             new BlockItem(URANITE_CRYSTAL_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
 
+    public static final Item ALUMINUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("aluminum_resource_node", ALUMINUM_RESOURCE_NODE_BLOCK);
+    public static final Item LEAD_RESOURCE_NODE_ITEM = registerResourceNodeItem("lead_resource_node", LEAD_RESOURCE_NODE_BLOCK);
+    public static final Item OSMIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("osmium_resource_node", OSMIUM_RESOURCE_NODE_BLOCK);
+    public static final Item SILVER_RESOURCE_NODE_ITEM = registerResourceNodeItem("silver_resource_node", SILVER_RESOURCE_NODE_BLOCK);
+    public static final Item TIN_RESOURCE_NODE_ITEM = registerResourceNodeItem("tin_resource_node", TIN_RESOURCE_NODE_BLOCK);
+    public static final Item ZINC_RESOURCE_NODE_ITEM = registerResourceNodeItem("zinc_resource_node", ZINC_RESOURCE_NODE_BLOCK);
+    public static final Item IRIDIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("iridium_resource_node", IRIDIUM_RESOURCE_NODE_BLOCK);
+    public static final Item TUNGSTEN_RESOURCE_NODE_ITEM = registerResourceNodeItem("tungsten_resource_node", TUNGSTEN_RESOURCE_NODE_BLOCK);
+    public static final Item TITANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("titanium_resource_node", TITANIUM_RESOURCE_NODE_BLOCK));
+
     public static final Item NICKEL_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
             new BlockItem(NICKEL_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
@@ -310,6 +320,27 @@ public final class OritechFabricContent {
                         output.accept(DEEPSLATE_PLATINUM_ORE_ITEM);
                         output.accept(ENDSTONE_PLATINUM_ORE_ITEM);
                         output.accept(DEEPSLATE_URANIUM_ORE_ITEM);
+                        output.accept(REDSTONE_RESOURCE_NODE_ITEM);
+                        output.accept(LAPIS_RESOURCE_NODE_ITEM);
+                        output.accept(IRON_RESOURCE_NODE_ITEM);
+                        output.accept(COAL_RESOURCE_NODE_ITEM);
+                        output.accept(GOLD_RESOURCE_NODE_ITEM);
+                        output.accept(EMERALD_RESOURCE_NODE_ITEM);
+                        output.accept(DIAMOND_RESOURCE_NODE_ITEM);
+                        output.accept(COPPER_RESOURCE_NODE_ITEM);
+                        output.accept(NICKEL_RESOURCE_NODE_ITEM);
+                        output.accept(PLATINUM_RESOURCE_NODE_ITEM);
+                        output.accept(URANIUM_RESOURCE_NODE_ITEM);
+                        output.accept(ALUMINUM_RESOURCE_NODE_ITEM);
+                        output.accept(LEAD_RESOURCE_NODE_ITEM);
+                        output.accept(OSMIUM_RESOURCE_NODE_ITEM);
+                        output.accept(SILVER_RESOURCE_NODE_ITEM);
+                        output.accept(TIN_RESOURCE_NODE_ITEM);
+                        output.accept(ZINC_RESOURCE_NODE_ITEM);
+                        output.accept(IRIDIUM_RESOURCE_NODE_ITEM);
+                        output.accept(TUNGSTEN_RESOURCE_NODE_ITEM);
+                        output.accept(TITANIUM_RESOURCE_NODE_ITEM);
+                        output.accept(URANITE_CRYSTAL_ITEM);
                     })
                     .build());
 
