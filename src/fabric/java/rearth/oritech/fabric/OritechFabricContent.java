@@ -256,7 +256,7 @@ public final class OritechFabricContent {
     public static final Item ZINC_RESOURCE_NODE_ITEM = registerResourceNodeItem("zinc_resource_node", ZINC_RESOURCE_NODE_BLOCK);
     public static final Item IRIDIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("iridium_resource_node", IRIDIUM_RESOURCE_NODE_BLOCK);
     public static final Item TUNGSTEN_RESOURCE_NODE_ITEM = registerResourceNodeItem("tungsten_resource_node", TUNGSTEN_RESOURCE_NODE_BLOCK);
-    public static final Item TITANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("titanium_resource_node", TITANIUM_RESOURCE_NODE_BLOCK));
+    public static final Item TITANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("titanium_resource_node", TITANIUM_RESOURCE_NODE_BLOCK);
 
     public static final Item NICKEL_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
