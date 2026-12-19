@@ -33,6 +33,7 @@ public final class FabricOritechRecipes {
 
         registerType("foundry");
         registerType("assembler");
+        registerType("pulverizer");
     }
 
     private static void registerType(String path) {
