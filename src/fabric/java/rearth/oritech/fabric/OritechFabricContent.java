@@ -3,6 +3,7 @@ package rearth.oritech.fabric;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -174,6 +175,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("item_pipe"),
             new ItemPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
 
+    public static final Block FLUID_PIPE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("fluid_pipe"),
+            new FluidPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
+
+    public static final Block FLUID_TANK_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("fluid_tank"),
+            new FluidTankBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).strength(3.0f, 6.0f)));
+
     public static final Block POWERED_FURNACE_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("powered_furnace"),
             new PoweredFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -217,6 +226,14 @@ public final class OritechFabricContent {
     public static final BlockEntityType<ItemPipeBlockEntity> ITEM_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_pipe"),
             FabricBlockEntityTypeBuilder.create(ItemPipeBlockEntity::new, ITEM_PIPE_BLOCK).build());
+
+    public static final BlockEntityType<FluidPipeBlockEntity> FLUID_PIPE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fluid_pipe"),
+            FabricBlockEntityTypeBuilder.create(FluidPipeBlockEntity::new, FLUID_PIPE_BLOCK).build());
+
+    public static final BlockEntityType<FluidTankBlockEntity> FLUID_TANK_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fluid_tank"),
+            FabricBlockEntityTypeBuilder.create(FluidTankBlockEntity::new, FLUID_TANK_BLOCK).build());
 
     public static final BlockEntityType<PoweredFurnaceBlockEntity> POWERED_FURNACE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("powered_furnace"),
@@ -307,6 +324,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("item_pipe"),
             new BlockItem(ITEM_PIPE_BLOCK, new Item.Properties()));
 
+    public static final Item FLUID_PIPE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("fluid_pipe"),
+            new BlockItem(FLUID_PIPE_BLOCK, new Item.Properties()));
+
+    public static final Item FLUID_TANK_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("fluid_tank"),
+            new BlockItem(FLUID_TANK_BLOCK, new Item.Properties()));
+
     public static final Item POWERED_FURNACE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("powered_furnace"),
             new FabricGeoBlockItem(POWERED_FURNACE_BLOCK, new Item.Properties(), "powered_furnace"));
@@ -383,6 +408,8 @@ public final class OritechFabricContent {
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
+                        output.accept(FLUID_PIPE_ITEM);
+                        output.accept(FLUID_TANK_ITEM);
                         output.accept(POWERED_FURNACE_ITEM);
                         output.accept(FOUNDRY_ITEM);
                         output.accept(ASSEMBLER_ITEM);
@@ -409,6 +436,13 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> ContainerStorage.of(pipe.getAutomationInventory(), side),
                 ITEM_PIPE_TYPE);
+
+        FluidStorage.SIDED.registerForBlockEntity(
+                (pipe, side) -> pipe.getFluidStorage(),
+                FLUID_PIPE_TYPE);
+        FluidStorage.SIDED.registerForBlockEntity(
+                (tank, side) -> tank.getFluidStorage(),
+                FLUID_TANK_TYPE);
         ItemStorage.SIDED.registerForBlockEntity(
                 (furnace, side) -> ContainerStorage.of(furnace.getAutomationInventory(), side),
                 POWERED_FURNACE_TYPE);
