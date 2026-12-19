@@ -2,37 +2,57 @@ package rearth.oritech.fabric;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-public final class FragmentForgeBlock extends BaseEntityBlock {
+public final class FragmentForgeBlock extends HorizontalDirectionalBlock {
     public static final MapCodec<FragmentForgeBlock> CODEC = simpleCodec(FragmentForgeBlock::new);
+    public static final BooleanProperty ASSEMBLED = BooleanProperty.create("machine_assembled");
 
     public FragmentForgeBlock(Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
+                .setValue(ASSEMBLED, false));
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
+    protected MapCodec<? extends HorizontalDirectionalBlock> codec() { return CODEC; }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(BlockStateProperties.HORIZONTAL_FACING, ASSEMBLED);
+    }
+
+    @Nullable
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, context.getHorizontalDirection().getOpposite())
+                .setValue(ASSEMBLED, false);
     }
 
     @Override
-    public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.INVISIBLE;
-    }
+    public RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
 
     @Nullable
     @Override
@@ -41,14 +61,29 @@ public final class FragmentForgeBlock extends BaseEntityBlock {
     }
 
     @Override
-    public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                       Player player, net.minecraft.world.InteractionHand hand,
-                                       BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                          Player player, net.minecraft.world.InteractionHand hand,
+                                          BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (level instanceof ServerLevel && level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge
-                && forge.insertInput(stack)) {
-            player.sendOverlayMessage(Component.literal("Fragment Forge input loaded"));
-            return InteractionResult.SUCCESS;
+        if (level instanceof ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge) {
+            if (!state.getValue(ASSEMBLED)
+                    && stack.getItem() instanceof BlockItem blockItem
+                    && blockItem.getBlock() instanceof FabricMachineCoreBlock coreBlock) {
+                if (forge.placeNextCore(serverLevel, stack, coreBlock)) {
+                    player.sendOverlayMessage(Component.literal("Fragment Forge core placed"));
+                    return InteractionResult.SUCCESS;
+                }
+                return InteractionResult.PASS;
+            }
+            if (!state.getValue(ASSEMBLED)) {
+                player.sendOverlayMessage(Component.literal("Fragment Forge requires seven machine cores"));
+                return InteractionResult.SUCCESS;
+            }
+            if (forge.insertInput(stack)) {
+                player.sendOverlayMessage(Component.literal("Fragment Forge input loaded"));
+                return InteractionResult.SUCCESS;
+            }
         }
         return InteractionResult.PASS;
     }
@@ -57,7 +92,16 @@ public final class FragmentForgeBlock extends BaseEntityBlock {
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                             Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge) {
+        if (level instanceof ServerLevel serverLevel
+                && level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge) {
+            if (!state.getValue(ASSEMBLED)) {
+                if (forge.assembleMultiblock(serverLevel)) {
+                    player.sendOverlayMessage(Component.literal("Fragment Forge assembled"));
+                } else {
+                    player.sendOverlayMessage(Component.literal("Fragment Forge: missing or invalid machine cores"));
+                }
+                return InteractionResult.SUCCESS;
+            }
             if (forge.extractOutputs(player)) {
                 player.sendOverlayMessage(Component.literal("Fragment Forge products collected"));
             } else {
@@ -69,6 +113,14 @@ public final class FragmentForgeBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge) {
+            forge.onControllerBroken();
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @SuppressWarnings("unchecked")

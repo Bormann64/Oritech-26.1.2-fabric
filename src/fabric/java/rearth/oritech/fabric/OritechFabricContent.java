@@ -207,6 +207,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("bedrock_extractor"),
             new BedrockExtractorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block MACHINE_CORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("machine_core_1"),
+            new FabricMachineCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final Block FRAGMENT_FORGE_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("fragment_forge"),
             new FragmentForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -250,6 +254,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<BedrockExtractorBlockEntity> BEDROCK_EXTRACTOR_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("bedrock_extractor"),
             FabricBlockEntityTypeBuilder.create(BedrockExtractorBlockEntity::new, BEDROCK_EXTRACTOR_BLOCK).build());
+
+    public static final BlockEntityType<FabricMachineCoreBlockEntity> MACHINE_CORE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("machine_core"),
+            FabricBlockEntityTypeBuilder.create(FabricMachineCoreBlockEntity::new, MACHINE_CORE_BLOCK).build());
 
     public static final BlockEntityType<FragmentForgeBlockEntity> FRAGMENT_FORGE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fragment_forge"),
@@ -340,6 +348,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("bedrock_extractor"),
             new FabricGeoBlockItem(BEDROCK_EXTRACTOR_BLOCK, new Item.Properties(), "bedrock_extractor"));
 
+    public static final Item MACHINE_CORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_1"),
+            new BlockItem(MACHINE_CORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+
     public static final Item FRAGMENT_FORGE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("fragment_forge"),
             new FabricGeoBlockItem(FRAGMENT_FORGE_BLOCK, new Item.Properties(), "fragment_forge"));
@@ -399,6 +411,7 @@ public final class OritechFabricContent {
                         output.accept(CENTRIFUGE_ITEM);
                         output.accept(BEDROCK_EXTRACTOR_ITEM);
                         output.accept(FRAGMENT_FORGE_ITEM);
+                        output.accept(MACHINE_CORE_ITEM);
                     })
                     .build());
 
