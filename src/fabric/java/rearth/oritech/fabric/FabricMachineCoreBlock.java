@@ -58,13 +58,13 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide() && state.getValue(USED)
+    public void destroy(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
+        if (!level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
                 && core.hasController()
                 && level.getBlockEntity(core.getControllerPos()) instanceof AtomicForgeBlockEntity forge) {
             forge.onCoreBroken(level);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        super.destroy(level, pos, state);
     }
 }
