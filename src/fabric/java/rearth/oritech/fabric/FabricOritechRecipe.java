@@ -63,7 +63,7 @@ public record FabricOritechRecipe(
                 : findMatchingInputSlots(itemInputs, input.itemStacks()) != null;
         if (!itemsMatch) return false;
         return fluidInput.isEmpty()
-                || input.fluidAmount() >= fluidInput.get().amount()
+                || input.fluidAmount() >= fluidInput.get().requiredDroplets()
                 && fluidInput.get().test(input.fluidVariant());
     }
 

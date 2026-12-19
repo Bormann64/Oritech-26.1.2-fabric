@@ -26,6 +26,10 @@ public record FabricFluidStackTemplate(Identifier id, long amount) {
         }
     }
 
+    public long amountDroplets() {
+        return Math.multiplyExact(amount, FabricSizedFluidIngredient.DROPLETS_PER_MILLIBUCKET);
+    }
+
     public FluidVariant create() {
         Fluid fluid = BuiltInRegistries.FLUID.getValue(id);
         if (fluid == null) {

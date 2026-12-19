@@ -15,6 +15,8 @@ public final class OritechFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Custom fluids must exist before recipe JSON and their liquid blocks are initialized.
+        OritechFabricFluids.initialize();
         // Recipe types and serializers must exist before datapack recipes are loaded.
         FabricOritechRecipes.register();
         OritechFabricContent.registerItems();

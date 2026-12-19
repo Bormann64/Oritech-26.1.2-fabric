@@ -14,6 +14,8 @@ import net.minecraft.world.level.material.Fluid;
  * { "amount": 1000, "ingredient": "#c:oil" } or a direct fluid identifier.
  */
 public record FabricSizedFluidIngredient(String ingredient, long amount) {
+    /** Fabric Transfer uses 81,000 droplets per 1,000 mB bucket. */
+    public static final long DROPLETS_PER_MILLIBUCKET = 81L;
     public static final Codec<FabricSizedFluidIngredient> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
                     Codec.STRING.fieldOf("ingredient").forGetter(FabricSizedFluidIngredient::ingredient),
@@ -30,6 +32,10 @@ public record FabricSizedFluidIngredient(String ingredient, long amount) {
         }
         String id = ingredient.startsWith("#") ? ingredient.substring(1) : ingredient;
         Identifier.parse(id);
+    }
+
+    public long requiredDroplets() {
+        return Math.multiplyExact(amount, DROPLETS_PER_MILLIBUCKET);
     }
 
     public boolean test(FluidVariant variant) {
