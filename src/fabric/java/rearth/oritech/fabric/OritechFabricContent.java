@@ -242,6 +242,9 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("industrial_chiller"),
             new IndustrialChillerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block PUMP_TRUNK_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("pump_trunk"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).noOcclusion()));
     public static final Block PUMP_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pump"),
             new PumpBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
