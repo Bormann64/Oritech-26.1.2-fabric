@@ -3,7 +3,7 @@ package rearth.oritech.fabric;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.item.ItemStack;
@@ -18,16 +18,19 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Fabric-native representation of Oritech's original item recipe JSON format.
  *
  * The JSON keys intentionally match Oritech's upstream data:
- * itemInputs, itemResults and time.
+ * itemInputs, itemResults, fluidInput, fluidOutputs and time.
  */
 public record FabricOritechRecipe(
         List<Ingredient> itemInputs,
         List<ItemStackTemplate> itemResults,
+        Optional<FabricSizedFluidIngredient> fluidInput,
+        List<FabricFluidStackTemplate> fluidOutputs,
         int time,
         RecipeType<FabricOritechRecipe> recipeType
 ) implements Recipe<FabricOritechRecipeInput> {
@@ -35,6 +38,8 @@ public record FabricOritechRecipe(
     public FabricOritechRecipe {
         itemInputs = List.copyOf(itemInputs);
         itemResults = List.copyOf(itemResults);
+        fluidInput = fluidInput == null ? Optional.empty() : fluidInput;
+        fluidOutputs = List.copyOf(fluidOutputs);
         if (time < 1) {
             throw new IllegalArgumentException("Oritech recipe time must be at least one tick");
         }
@@ -44,8 +49,11 @@ public record FabricOritechRecipe(
         return RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Ingredient.CODEC.listOf().fieldOf("itemInputs").forGetter(FabricOritechRecipe::itemInputs),
                 ItemStackTemplate.CODEC.listOf().fieldOf("itemResults").forGetter(FabricOritechRecipe::itemResults),
+                FabricSizedFluidIngredient.CODEC.optionalFieldOf("fluidInput").forGetter(FabricOritechRecipe::fluidInput),
+                FabricFluidStackTemplate.CODEC.listOf().optionalFieldOf("fluidOutputs", List.of()).forGetter(FabricOritechRecipe::fluidOutputs),
                 Codec.INT.optionalFieldOf("time", 60).forGetter(FabricOritechRecipe::time)
-        ).apply(instance, (inputs, results, time) -> new FabricOritechRecipe(inputs, results, time, type)));
+        ).apply(instance, (inputs, results, fluidInput, fluidOutputs, time) ->
+                new FabricOritechRecipe(inputs, results, fluidInput, fluidOutputs, time, type)));
     }
 
     @Override
@@ -53,7 +61,9 @@ public record FabricOritechRecipe(
         if (itemInputs.isEmpty()) {
             return input.isEmpty();
         }
-        return findMatchingInputSlots(itemInputs, input.itemStacks()) != null;
+        if (findMatchingInputSlots(itemInputs, input.itemStacks()) == null) return false;
+        return fluidInput.isEmpty() || input.fluidAmount() >= fluidInput.get().amount()
+                && fluidInput.get().test(input.fluidVariant());
     }
 
     @Override
