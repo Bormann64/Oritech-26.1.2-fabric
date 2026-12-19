@@ -107,12 +107,11 @@ public final class AtomicForgeBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide()
-                && level.getBlockEntity(pos) instanceof AtomicForgeBlockEntity forge) {
+    public void destroy(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AtomicForgeBlockEntity forge) {
             forge.releaseCores(level);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        super.destroy(level, pos, state);
     }
 
     @SuppressWarnings("unchecked")
