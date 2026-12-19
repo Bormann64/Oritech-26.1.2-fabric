@@ -11,6 +11,7 @@ base {
 }
 
 repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
     maven { url = 'https://www.cursemaven.com' }
     maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
     maven { url = 'https://maven.teamresourceful.com/repository/maven-public/' }
@@ -34,8 +35,9 @@ dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
 
-    // CurseForge hosts the published 26.1.2 Fabric API artifact for clean CI runners.
-    implementation "curse.maven:fabric-api-306612:${fabric_api_curse_file}"
+    // Correct Fabric Maven coordinates: the aggregate API JAR declares its
+    // individual API modules (Transfer, Biome, Recipe Sync, etc.) transitively.
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
     // Required libraries used by Oritech's original model and CTM assets.
     implementation "curse.maven:geckolib-388172:${geckolib_fabric_file}"
