@@ -9,11 +9,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -38,7 +38,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     };
     private BlockPos lastSourcePos;
 
-    private record Endpoint(BlockPos pos, Direction side, Storage<ItemVariant> storage) {}
+    private record Endpoint(BlockPos pos, Storage<ItemVariant> storage) {}
 
     public ItemPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.ITEM_PIPE_TYPE, pos, state);
@@ -50,43 +50,44 @@ public final class ItemPipeBlockEntity extends BlockEntity {
 
     public void serverTick(ServerLevel level) {
         if (!inventory.getItem(0).isEmpty()) {
-                for (Endpoint endpoint : findEndpoints(level)) {
-                    if (endpoint.pos().equals(lastSourcePos)) continue;
-                    long moved = StorageUtil.move(
-                            ContainerStorage.of(inventory, null),
-                            endpoint.storage(),
-                            variant -> true,
-                            TRANSFER_PER_TICK,
-                            null);
-                    if (moved > 0) {
-                        if (inventory.getItem(0).isEmpty()) lastSourcePos = null;
-                        inventory.setChanged();
-                        return;
-                    }
-                }
-                break ItemStackAccess;
-            }
-
-            // The buffer is empty: pull from a directly adjacent inventory.
-            // Pipe segments themselves are skipped; they have their own buffers.
-            for (Direction side : Direction.values()) {
-                BlockPos sourcePos = worldPosition.relative(side);
-                if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
-
-                Storage<ItemVariant> source = ItemStorage.SIDED.find(level, sourcePos, side.getOpposite());
-                if (source == null) continue;
+            Storage<ItemVariant> ownStorage = ContainerStorage.of(inventory, null);
+            for (Endpoint endpoint : findEndpoints(level)) {
+                if (endpoint.pos().equals(lastSourcePos)) continue;
 
                 long moved = StorageUtil.move(
-                        source,
-                        ContainerStorage.of(inventory, null),
+                        ownStorage,
+                        endpoint.storage(),
                         variant -> true,
                         TRANSFER_PER_TICK,
                         null);
                 if (moved > 0) {
-                    lastSourcePos = sourcePos.immutable();
+                    if (inventory.getItem(0).isEmpty()) lastSourcePos = null;
                     inventory.setChanged();
                     return;
                 }
+            }
+            return;
+        }
+
+        // The buffer is empty: pull from a directly adjacent inventory.
+        // Pipe segments themselves are skipped; they have their own buffers.
+        for (Direction side : Direction.values()) {
+            BlockPos sourcePos = worldPosition.relative(side);
+            if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
+
+            Storage<ItemVariant> source = ItemStorage.SIDED.find(level, sourcePos, side.getOpposite());
+            if (source == null) continue;
+
+            long moved = StorageUtil.move(
+                    source,
+                    ContainerStorage.of(inventory, null),
+                    variant -> true,
+                    TRANSFER_PER_TICK,
+                    null);
+            if (moved > 0) {
+                lastSourcePos = sourcePos.immutable();
+                inventory.setChanged();
+                return;
             }
         }
     }
@@ -113,7 +114,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
 
                 Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, neighborPos, side.getOpposite());
                 if (storage != null) {
-                    endpoints.add(new Endpoint(neighborPos, side.getOpposite(), storage));
+                    endpoints.add(new Endpoint(neighborPos, storage));
                 }
             }
         }
@@ -132,8 +133,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        inventory.setItem(0, input.read("Contents", net.minecraft.world.item.ItemStack.OPTIONAL_CODEC)
-                .orElse(ItemStack.EMPTY));
+        inventory.setItem(0, input.read("Contents", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY));
         lastSourcePos = input.getBooleanOr("HasLastSource", false)
                 ? BlockPos.of(input.getLongOr("LastSourcePos", 0L))
                 : null;
