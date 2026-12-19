@@ -34,6 +34,12 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
         super(OritechFabricContent.PULVERIZER_TYPE, pos, state, CAPACITY);
     }
 
+    @Override
+    public long receiveEnergy(long maxReceive) {
+        // Original Oritech pulverizer configuration: maximum insertion 32 * 8 RF/t.
+        return super.receiveEnergy(Math.min(maxReceive, 256L));
+    }
+
     public boolean insertInput(ItemStack heldStack) {
         if (heldStack.isEmpty() || recipeFor(heldStack.getItem()) == null) return false;
         ItemStack current = inventory.getItem(INPUT_SLOT);
