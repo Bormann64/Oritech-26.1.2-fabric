@@ -121,7 +121,8 @@ public abstract class FabricMultiblockGeneratorBlockEntity extends FabricPowered
             return;
         }
 
-        if (level.getBestNeighborSignal(worldPosition) == 0 && storedEnergy < energyCapacity) {
+        boolean disabledByRedstone = level.getBestNeighborSignal(worldPosition) > 0;
+        if (!disabledByRedstone && storedEnergy < energyCapacity) {
             if (burnTime <= 0) {
                 int duration = consumeFuel(level);
                 if (duration > 0) {
@@ -138,8 +139,8 @@ public abstract class FabricMultiblockGeneratorBlockEntity extends FabricPowered
             }
         }
 
-        exportEnergy(level);
-        setWorking(burnTime > 0);
+        if (!disabledByRedstone) exportEnergy(level);
+        setWorking(!disabledByRedstone && burnTime > 0);
     }
 
     private void exportEnergy(ServerLevel level) {
