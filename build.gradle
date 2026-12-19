@@ -75,9 +75,11 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 
+def licenseArchiveSuffix = mod_id
+
 jar {
     from("LICENSE.md") {
-        rename { "${it}_${base.archivesName.get()}" }
+        rename { "LICENSE_${licenseArchiveSuffix}.md" }
     }
 }
 
