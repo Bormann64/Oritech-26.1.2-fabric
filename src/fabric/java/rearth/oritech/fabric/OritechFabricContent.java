@@ -1,18 +1,24 @@
 package rearth.oritech.fabric;
 
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.List;
 
 public final class OritechFabricContent {
     private OritechFabricContent() {}
 
-    // Initial Fabric-native migration: 73 plain material/component items declared with
-    // DeferredRegister.registerSimpleItem in the upstream 26.1 source.
-    // They do not depend on NeoForge behaviour and are the first content
-    // group migrated to Fabric's native registry API.
     private static final List<String> MATERIAL_ITEMS = List.of(
             "nickel_ingot",
             "raw_nickel",
@@ -88,6 +94,41 @@ public final class OritechFabricContent {
             "small_plutonium_dust",
             "plutonium_dust"
     );
+
+    public static final Block PULVERIZER_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
+            new PulverizerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final Block BASIC_GENERATOR_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("basic_generator"),
+            new BasicGeneratorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
+            FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
+
+    public static final BlockEntityType<BasicGeneratorBlockEntity> BASIC_GENERATOR_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("basic_generator"),
+            FabricBlockEntityTypeBuilder.create(BasicGeneratorBlockEntity::new, BASIC_GENERATOR_BLOCK).build());
+
+    public static final Item PULVERIZER_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
+            new BlockItem(PULVERIZER_BLOCK, new Item.Properties()));
+
+    public static final Item BASIC_GENERATOR_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("basic_generator"),
+            new BlockItem(BASIC_GENERATOR_BLOCK, new Item.Properties()));
+
+    public static final CreativeModeTab MACHINES_TAB = Registry.register(
+            BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("machine_group"),
+            CreativeModeTab.builder()
+                    .title(Component.translatable("itemgroup.oritech.machines"))
+                    .icon(() -> new ItemStack(PULVERIZER_ITEM))
+                    .displayItems((parameters, output) -> {
+                        output.accept(PULVERIZER_ITEM);
+                        output.accept(BASIC_GENERATOR_ITEM);
+                    })
+                    .build());
 
     public static void registerItems() {
         for (String path : MATERIAL_ITEMS) {
