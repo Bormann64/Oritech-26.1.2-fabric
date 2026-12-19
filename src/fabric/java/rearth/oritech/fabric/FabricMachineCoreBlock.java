@@ -64,30 +64,21 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
     }
 
     private static void notifyController(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
-        if (state.getValue(USED)
-                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
-                && core.hasController()
-                && level.getBlockEntity(core.getControllerPos()) instanceof BlockEntity controller) {
-            if (controller instanceof AtomicForgeBlockEntity forge) {
-                forge.onCoreBroken(level);
-            } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
-                module.onCoreBroken(level);
-            }
+        if (!state.getValue(USED)
+                || !(level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core)
+                || !core.hasController()) return;
+
+        BlockEntity controller = level.getBlockEntity(core.getControllerPos());
+        if (controller instanceof AtomicForgeBlockEntity forge) {
+            forge.onCoreBroken(level);
+        } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
+            module.onCoreBroken(level);
         }
     }
 
     @Override
     public void destroy(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
-        if (!level.isClientSide() && state.getValue(USED)
-                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
-                && core.hasController()
-                && level.getBlockEntity(core.getControllerPos()) instanceof BlockEntity controller) {
-            if (controller instanceof AtomicForgeBlockEntity forge) {
-                forge.onCoreBroken(level);
-            } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
-                module.onCoreBroken(level);
-            }
-        }
+        if (!level.isClientSide()) notifyController(level, pos, state);
         super.destroy(level, pos, state);
     }
 }
