@@ -9,7 +9,7 @@ import java.util.List;
 public final class OritechFabricContent {
     private OritechFabricContent() {}
 
-    // These are the 73 plain material/component items declared with
+    // Initial Fabric-native migration: 73 plain material/component items declared with
     // DeferredRegister.registerSimpleItem in the upstream 26.1 source.
     // They do not depend on NeoForge behaviour and are the first content
     // group migrated to Fabric's native registry API.
