@@ -2,7 +2,10 @@ package rearth.oritech.fabric;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Player;
@@ -41,7 +44,7 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public boolean insertInput(ItemStack heldStack) {
-        if (heldStack.isEmpty() || recipeFor(heldStack.getItem()) == null) return false;
+        if (heldStack.isEmpty() || recipeFor(heldStack) == null) return false;
         ItemStack current = inventory.getItem(INPUT_SLOT);
         if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, heldStack)) return false;
         if (current.isEmpty()) inventory.setItem(INPUT_SLOT, heldStack.copyWithCount(1));
@@ -71,7 +74,7 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
 
     public void serverTick(ServerLevel level) {
         ItemStack input = inventory.getItem(INPUT_SLOT);
-        Recipe recipe = input.isEmpty() ? null : recipeFor(input.getItem());
+        Recipe recipe = input.isEmpty() ? null : recipeFor(input);
         if (recipe == null || storedEnergy < ENERGY_PER_TICK
                 || !canInsert(inventory.getItem(PRIMARY_OUTPUT_SLOT), recipe.primary(), recipe.primaryCount())
                 || (recipe.secondary() != null
@@ -117,22 +120,48 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
         return result;
     }
 
-    private static Recipe recipeFor(Item item) {
-        // Ore recipes: one ore block -> two raw materials.
-        if (item == Items.IRON_ORE || item == Items.DEEPSLATE_IRON_ORE)
-            return new Recipe(Items.RAW_IRON, 2, null, 0);
-        if (item == Items.COPPER_ORE || item == Items.DEEPSLATE_COPPER_ORE)
-            return new Recipe(Items.RAW_COPPER, 2, null, 0);
-        if (item == Items.GOLD_ORE || item == Items.DEEPSLATE_GOLD_ORE || item == Items.NETHER_GOLD_ORE)
-            return new Recipe(Items.RAW_GOLD, 2, null, 0);
+    private static Recipe recipeFor(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        Item input = stack.getItem();
 
-        // Raw-material recipes: one dust plus three small dust.
-        if (item == Items.RAW_IRON) return new Recipe(item("iron_dust"), 1, item("small_iron_dust"), 3);
-        if (item == Items.RAW_COPPER) return new Recipe(item("copper_dust"), 1, item("small_copper_dust"), 3);
-        if (item == Items.RAW_GOLD) return new Recipe(item("gold_dust"), 1, item("small_gold_dust"), 3);
-        if (item == item("raw_nickel")) return new Recipe(item("nickel_dust"), 1, item("small_nickel_dust"), 3);
-        if (item == item("raw_platinum")) return new Recipe(item("platinum_dust"), 1, item("small_platinum_dust"), 3);
+        // Ore blocks -> two raw materials, matching Oritech's ore processing recipes.
+        if (isTag(stack, "minecraft", "iron_ores")) return new Recipe(Items.RAW_IRON, 2, null, 0);
+        if (isTag(stack, "minecraft", "copper_ores")) return new Recipe(Items.RAW_COPPER, 2, null, 0);
+        if (isTag(stack, "minecraft", "gold_ores")) return new Recipe(Items.RAW_GOLD, 2, null, 0);
+        if (isTag(stack, "c", "ores/nickel")) return new Recipe(item("raw_nickel"), 2, null, 0);
+        if (isTag(stack, "c", "ores/platinum")) return new Recipe(item("raw_platinum"), 2, null, 0);
+
+        // Raw ores -> one full dust and three small dusts.
+        if (input == Items.RAW_IRON) return new Recipe(item("iron_dust"), 1, item("small_iron_dust"), 3);
+        if (input == Items.RAW_COPPER) return new Recipe(item("copper_dust"), 1, item("small_copper_dust"), 3);
+        if (input == Items.RAW_GOLD) return new Recipe(item("gold_dust"), 1, item("small_gold_dust"), 3);
+        if (input == item("raw_nickel")) return new Recipe(item("nickel_dust"), 1, item("small_nickel_dust"), 3);
+        if (input == item("raw_platinum")) return new Recipe(item("platinum_dust"), 1, item("small_platinum_dust"), 3);
+        if (input == item("raw_uranium")) return new Recipe(item("uranium_dust"), 1, item("small_uranium_dust"), 3);
+
+        // Ingots -> dust; nuggets -> small dust.
+        if (isTag(stack, "c", "ingots/iron")) return new Recipe(item("iron_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/copper")) return new Recipe(item("copper_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/gold")) return new Recipe(item("gold_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/nickel")) return new Recipe(item("nickel_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/platinum")) return new Recipe(item("platinum_dust"), 1, null, 0);
+        if (isTag(stack, "c", "nuggets/iron")) return new Recipe(item("small_iron_dust"), 1, null, 0);
+        if (isTag(stack, "c", "nuggets/copper")) return new Recipe(item("small_copper_dust"), 1, null, 0);
+        if (isTag(stack, "c", "nuggets/gold")) return new Recipe(item("small_gold_dust"), 1, null, 0);
+        if (isTag(stack, "c", "nuggets/nickel")) return new Recipe(item("small_nickel_dust"), 1, null, 0);
+        if (isTag(stack, "c", "nuggets/platinum")) return new Recipe(item("small_platinum_dust"), 1, null, 0);
+
+        // Biomatter and common fuel recipes.
+        if (isTag(stack, "oritech", "biomatter")) return new Recipe(item("biomass"), 1, null, 0);
+        if (input == item("packed_wheat") || input == Items.HAY_BLOCK)
+            return new Recipe(item("biomass"), 16, null, 0);
+        if (isTag(stack, "minecraft", "coals")) return new Recipe(item("coal_dust"), 1, null, 0);
+
         return null;
+    }
+
+    private static boolean isTag(ItemStack stack, String namespace, String path) {
+        return stack.is(TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(namespace, path)));
     }
 
     private static Item item(String path) {
@@ -184,7 +213,7 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot == INPUT_SLOT && recipeFor(stack.getItem()) != null;
+            return slot == INPUT_SLOT && recipeFor(stack) != null;
         }
 
         @Override
