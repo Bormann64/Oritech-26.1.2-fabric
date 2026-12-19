@@ -121,7 +121,7 @@ public final class OritechFabricContent {
 
     public static final CreativeModeTab MACHINES_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("machine_group"),
-            CreativeModeTab.builder()
+            CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                     .title(Component.translatable("itemgroup.oritech.machines"))
                     .icon(() -> new ItemStack(PULVERIZER_ITEM))
                     .displayItems((parameters, output) -> {
