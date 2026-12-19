@@ -57,7 +57,7 @@ public final class PulverizerBlock extends BaseEntityBlock {
             if (pulverizer.extractOutputs(player)) {
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Pulverizer output collected"));
             } else {
-                player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
                         "Oritech Pulverizer · " + pulverizer.getStoredEnergy() + "/" + pulverizer.getEnergyCapacity() +
                         " RF · progress " + pulverizer.getProgress() + "/" + PulverizerBlockEntity.RECIPE_TIME));
             }
