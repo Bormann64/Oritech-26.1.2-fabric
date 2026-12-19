@@ -26,7 +26,7 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
     protected boolean working;
 
     private final AnimationController<FabricPoweredBlockEntity> animationController =
-            new AnimationController<>(this, "machine", 0,
+            new AnimationController<>("machine", 0,
                     state -> state.setAndContinue(isWorking() ? WORKING : IDLE));
 
     protected FabricPoweredBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, long energyCapacity) {
