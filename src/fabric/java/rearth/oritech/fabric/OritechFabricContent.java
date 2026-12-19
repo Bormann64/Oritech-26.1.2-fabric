@@ -199,6 +199,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("tree_cutter"),
             new TreeCutterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block CENTRIFUGE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("centrifuge"),
+            new CentrifugeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
             FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
@@ -230,6 +234,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<TreeCutterBlockEntity> TREE_CUTTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("tree_cutter"),
             FabricBlockEntityTypeBuilder.create(TreeCutterBlockEntity::new, TREE_CUTTER_BLOCK).build());
+
+    public static final BlockEntityType<CentrifugeBlockEntity> CENTRIFUGE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("centrifuge"),
+            FabricBlockEntityTypeBuilder.create(CentrifugeBlockEntity::new, CENTRIFUGE_BLOCK).build());
 
     private static Item registerResourceNodeItem(String path, Block block) {
         return Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path),
@@ -308,6 +316,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("tree_cutter"),
             new FabricGeoBlockItem(TREE_CUTTER_BLOCK, new Item.Properties(), "tree_cutter"));
 
+    public static final Item CENTRIFUGE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("centrifuge"),
+            new FabricGeoBlockItem(CENTRIFUGE_BLOCK, new Item.Properties(), "centrifuge"));
+
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
             CreativeModeTab.builder(CreativeModeTab.Row.TOP, 1)
@@ -360,6 +372,7 @@ public final class OritechFabricContent {
                         output.accept(FOUNDRY_ITEM);
                         output.accept(ASSEMBLER_ITEM);
                         output.accept(TREE_CUTTER_ITEM);
+                        output.accept(CENTRIFUGE_ITEM);
                     })
                     .build());
 
@@ -391,6 +404,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (cutter, side) -> ContainerStorage.of(cutter.getAutomationInventory(), side),
                 TREE_CUTTER_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (centrifuge, side) -> ContainerStorage.of(centrifuge.getAutomationInventory(), side),
+                CENTRIFUGE_TYPE);
     }
 
     public static int materialItemCount() {
