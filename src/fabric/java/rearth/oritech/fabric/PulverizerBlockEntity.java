@@ -137,7 +137,19 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
         if (input == Items.RAW_GOLD) return new Recipe(item("gold_dust"), 1, item("small_gold_dust"), 3);
         if (input == item("raw_nickel")) return new Recipe(item("nickel_dust"), 1, item("small_nickel_dust"), 3);
         if (input == item("raw_platinum")) return new Recipe(item("platinum_dust"), 1, item("small_platinum_dust"), 3);
-        if (input == item("raw_uranium")) return new Recipe(item("uranium_dust"), 1, item("small_uranium_dust"), 3);
+        if (input == item("raw_uranium")) return new Recipe(item("uranium_dust"), 2, null, 0);
+
+        // Special Oritech materials -> their matching dusts.
+        if (input == item("adamant_ingot")) return new Recipe(item("adamant_dust"), 1, null, 0);
+        if (input == item("biosteel_ingot")) return new Recipe(item("biosteel_dust"), 1, null, 0);
+        if (input == item("duratium_ingot")) return new Recipe(item("duratium_dust"), 1, null, 0);
+        if (input == item("energite_ingot")) return new Recipe(item("energite_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/electrum")) return new Recipe(item("electrum_dust"), 1, null, 0);
+        if (isTag(stack, "c", "ingots/steel")) return new Recipe(item("steel_dust"), 1, null, 0);
+
+        // Uranium crystal and deepslate ore can be processed directly.
+        if (input == item("deepslate_uranium_ore")) return new Recipe(item("raw_uranium"), 2, null, 0);
+        if (input == item("uranite_crystal")) return new Recipe(item("raw_uranium"), 4, null, 0);
 
         // Ingots -> dust; nuggets -> small dust.
         if (isTag(stack, "c", "ingots/iron")) return new Recipe(item("iron_dust"), 1, null, 0);
