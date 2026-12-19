@@ -94,6 +94,8 @@ public final class AtomicForgeBlockEntity extends FabricPoweredBlockEntity {
                     tag("ingots/platinum"), exact("reinforced_carbon_sheet"), exact("reinforced_carbon_sheet")),
             recipe("prometheum_ingot", 240, output("prometheum_ingot"),
                     exact("heisenberg_compensator"), exact("overcharged_crystal"), exact("overcharged_crystal")),
+            recipe("reinforced_deepslate", 100, output("minecraft:reinforced_deepslate"),
+                    exact("minecraft:deepslate"), exact("duratium_ingot"), exact("duratium_ingot")),
             recipe("uranium_gem_from_raw", 5, output("uranium_gem"),
                     tag("dusts/copper"), tag("raw_materials/uranium"), tag("raw_materials/uranium")),
             recipe("uranium_gem_from_dust", 5, output("uranium_gem"),
