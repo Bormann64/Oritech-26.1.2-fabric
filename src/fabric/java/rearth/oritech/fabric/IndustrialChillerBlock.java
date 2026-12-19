@@ -1,6 +1,12 @@
 package rearth.oritech.fabric;
 
 import com.mojang.serialization.MapCodec;
+import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -37,6 +43,30 @@ public final class IndustrialChillerBlock extends BaseEntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new IndustrialChillerBlockEntity(pos, state);
+    }
+
+    @Override
+    public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                       Player player, net.minecraft.world.InteractionHand hand,
+                                       BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(level instanceof ServerLevel)
+                || !(level.getBlockEntity(pos) instanceof IndustrialChillerBlockEntity chiller)) {
+            return InteractionResult.PASS;
+        }
+
+        ContainerItemContext context = ContainerItemContext.forPlayerInteraction(player, hand);
+        Storage<FluidVariant> itemStorage = context.find(FluidStorage.ITEM);
+        if (itemStorage == null || !itemStorage.supportsExtraction()) return InteractionResult.PASS;
+
+        long moved = StorageUtil.move(itemStorage, chiller.getFluidInputStorage(),
+                variant -> true, FluidConstants.BUCKET, null);
+        if (moved > 0) {
+            player.sendOverlayMessage(Component.literal("Industrial Chiller fluid input: " + moved + " droplets"));
+            return InteractionResult.SUCCESS;
+        }
+        player.sendOverlayMessage(Component.literal("Chiller accepts water, lava or Oritech steam"));
+        return InteractionResult.SUCCESS;
     }
 
     @Override
