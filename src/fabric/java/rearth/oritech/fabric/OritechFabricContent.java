@@ -97,6 +97,21 @@ public final class OritechFabricContent {
             "plutonium_dust"
     );
 
+    // Oritech's original natural ore blocks. Their existing blockstates,
+    // models and loot tables are kept in the shared resource tree.
+    public static final Block NICKEL_ORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("nickel_ore"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE)));
+    public static final Block DEEPSLATE_NICKEL_ORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_nickel_ore"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_IRON_ORE)));
+    public static final Block DEEPSLATE_PLATINUM_ORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_platinum_ore"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE)));
+    public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("endstone_platinum_ore"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE)));
+
     public static final Block PULVERIZER_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
             new PulverizerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
