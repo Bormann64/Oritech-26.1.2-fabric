@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "oritech:block/machine_speed_addon"
+    },
+    "facing=south": {
+      "model": "oritech:block/machine_speed_addon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "oritech:block/machine_speed_addon",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "oritech:block/machine_speed_addon",
+      "y": 90
     }
   }
 }
