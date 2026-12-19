@@ -191,7 +191,12 @@ public final class PumpBlockEntity extends FabricPoweredBlockEntity {
             }
 
             BlockState blockState = level.getBlockState(below);
+            if (blockState.is(OritechFabricContent.PUMP_TRUNK_BLOCK)) {
+                cursor = below;
+                continue;
+            }
             if (!blockState.canBeReplaced()) return;
+            level.setBlockAndUpdate(below, OritechFabricContent.PUMP_TRUNK_BLOCK.defaultBlockState());
             cursor = below;
             if (cursor.getY() <= level.getMinY()) return;
         }
