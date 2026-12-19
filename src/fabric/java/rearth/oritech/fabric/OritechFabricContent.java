@@ -168,6 +168,19 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("assembler"),
             FabricBlockEntityTypeBuilder.create(AssemblerBlockEntity::new, ASSEMBLER_BLOCK).build());
 
+    public static final Item NICKEL_ORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
+            new BlockItem(NICKEL_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item DEEPSLATE_NICKEL_ORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_nickel_ore"),
+            new BlockItem(DEEPSLATE_NICKEL_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item DEEPSLATE_PLATINUM_ORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_platinum_ore"),
+            new BlockItem(DEEPSLATE_PLATINUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item ENDSTONE_PLATINUM_ORE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("endstone_platinum_ore"),
+            new BlockItem(ENDSTONE_PLATINUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
             new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
@@ -205,6 +218,10 @@ public final class OritechFabricContent {
                         for (String path : MATERIAL_ITEMS) {
                             output.accept(BuiltInRegistries.ITEM.getValue(OritechFabric.id(path)));
                         }
+                        output.accept(NICKEL_ORE_ITEM);
+                        output.accept(DEEPSLATE_NICKEL_ORE_ITEM);
+                        output.accept(DEEPSLATE_PLATINUM_ORE_ITEM);
+                        output.accept(ENDSTONE_PLATINUM_ORE_ITEM);
                     })
                     .build());
 
