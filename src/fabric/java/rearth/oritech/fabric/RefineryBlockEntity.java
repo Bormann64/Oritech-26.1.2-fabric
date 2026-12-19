@@ -159,7 +159,8 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
             new Recipe("carbon_sheet", fluid("still_naphtha"), mb(500),
                     "carbon_fibre_strands", null, null, 0, "reinforced_carbon_sheet", 1, 150),
             sandRecipe("silicon_washing", "still_silicon_wash", 1000, null, 0, "silicon", 4, 100),
-            catalystRecipe("quartz", "still_mineral_slurry", 250, "clay_catalyst_beads", null, 0, 100),
+            new Recipe("quartz", fluid("still_mineral_slurry"), mb(250),
+                    "clay_catalyst_beads", null, null, 0, "minecraft:quartz", 1, 100),
 
             itemTagRecipe("sheol_iron", "still_sheol_fire", 250, "raw_materials/iron",
                     "minecraft:lava", 200, "iron_clump", 2, 50),
