@@ -43,7 +43,7 @@ public final class LavaGeneratorBlock extends FabricGeneratorBlock {
         if (containerStorage == null || !containerStorage.supportsExtraction()) return false;
 
         long moved = StorageUtil.move(containerStorage, generator.getFluidStorage(),
-                variant -> variant.isOf(net.minecraft.world.level.material.Fluids.LAVA)
+                variant -> variant.equals(FluidVariant.of(net.minecraft.world.level.material.Fluids.LAVA))
                         || variant.equals(FluidVariant.of(OritechFabricFluids.get("still_sheol_fire"))),
                 FluidConstants.BUCKET, null);
         return moved > 0;
