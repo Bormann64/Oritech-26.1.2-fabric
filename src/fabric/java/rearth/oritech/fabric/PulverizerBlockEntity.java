@@ -60,14 +60,18 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
         Recipe recipe = input.isEmpty() ? null : recipeFor(input.getItem());
         if (recipe == null || storedEnergy < ENERGY_PER_TICK || !canInsert(primaryOutput, recipe.primary(), recipe.primaryCount())
                 || (recipe.secondary() != null && !canInsert(secondaryOutput, recipe.secondary(), recipe.secondaryCount()))) {
-            working = false;
-            if (progress != 0 && recipe == null) progress = 0;
+            setWorking(false);
+            if (progress != 0 && recipe == null) {
+                progress = 0;
+                setChanged();
+            }
             return;
         }
 
         storedEnergy -= ENERGY_PER_TICK;
         progress++;
-        working = true;
+        setWorking(true);
+        setChanged();
 
         if (progress >= RECIPE_TIME) {
             input.shrink(1);
