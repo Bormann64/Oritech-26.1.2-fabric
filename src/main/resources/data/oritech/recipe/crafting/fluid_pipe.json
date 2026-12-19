@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "s": "oritech:steel_ingot",
+    "g": "minecraft:glass"
+  },
+  "pattern": [
+    " s ",
+    "sgs",
+    " s "
+  ],
+  "result": {
+    "id": "oritech:fluid_pipe",
+    "count": 8
+  }
+}
