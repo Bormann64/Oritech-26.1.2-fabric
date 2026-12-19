@@ -56,7 +56,7 @@ public final class CentrifugeBlockEntity extends FabricPoweredBlockEntity {
             recipe("nickel_clump", tag("clumps/nickel"), "nickel_gem", 1, "small_platinum_dust", 2, 50),
             recipe("platinum_clump", tag("clumps/platinum"), "platinum_gem", 1, "fluxite", 1, 75),
             recipe("carbon_fibre", tag("dusts/coal"), "carbon_fibre_strands", 1, null, 0, 25),
-            recipe("enderic_compound", null, "sculk", "enderic_compound", 1, null, 0, 200),
+            recipe("enderic_compound", null, "minecraft:sculk", "enderic_compound", 1, null, 0, 200),
             recipe("uranium_from_redstone", tag("dusts/redstone"), "small_uranium_dust", 1, null, 0, 50)
     );
 
@@ -80,7 +80,10 @@ public final class CentrifugeBlockEntity extends FabricPoweredBlockEntity {
     }
 
     private static Item item(String path) {
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(OritechFabric.id(path));
+        Identifier id = path.contains(":")
+                ? Identifier.fromNamespaceAndPath(path.substring(0, path.indexOf(':')), path.substring(path.indexOf(':') + 1))
+                : OritechFabric.id(path);
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id);
     }
 
     @Override
