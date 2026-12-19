@@ -50,10 +50,17 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
                 recipe("adamant", tags("c:gems/diamond", "c:ingots/nickel"), "oritech:adamant_ingot", 1, 50),
                 recipe("biosteel", exact("oritech:raw_biopolymer", "c:ingots/iron"), "oritech:biosteel_ingot", 1, 50),
                 recipe("duratium", tags("c:ingots/platinum", "c:ingots/netherite"), "oritech:duratium_ingot", 1, 50),
-                recipe("netherite", exact("minecraft:netherite_scrap", "c:ingots/gold"), "minecraft:netherite_ingot", 1, 50)
+                recipe("netherite", exact("minecraft:netherite_scrap", "c:ingots/gold"), "minecraft:netherite_ingot", 1, 50),
+                recipe("iron_gem", exact("oritech:iron_gem", "oritech:iron_gem"), "minecraft:iron_ingot", 3, 50),
+                recipe("copper_gem", exact("oritech:copper_gem", "oritech:copper_gem"), "minecraft:copper_ingot", 3, 50),
+                recipe("gold_gem", exact("oritech:gold_gem", "oritech:gold_gem"), "minecraft:gold_ingot", 3, 50),
+                recipe("nickel_gem", exact("oritech:nickel_gem", "oritech:nickel_gem"), "oritech:nickel_ingot", 3, 50),
+                recipe("platinum_gem", exact("oritech:platinum_gem", "oritech:platinum_gem"), "oritech:platinum_ingot", 3, 50)
         )),
         ASSEMBLER(4, List.of(
                 recipe("motor", tags("c:ingots/nickel", "c:ingots/steel", "oritech:magnetic_coil", "oritech:magnetic_coil"), "oritech:motor", 2, 24),
+                recipe("magnetic_coil", tags("c:ingots/steel", "c:ingots/nickel", "c:ingots/nickel", "c:ingots/copper"), "oritech:magnetic_coil", 6, 24),
+                recipe("clay_catalyst_beads", tags("minecraft:clay_balls", "minecraft:clay_balls", "minecraft:sand", "minecraft:redstone"), "oritech:clay_catalyst_beads", 32, 48),
                 recipe("battery", tags("c:plates/plastic", "c:ingots/electrum", "c:ingots/electrum", "c:ingots/steel"), "oritech:basic_battery", 1, 24),
                 recipe("processing_unit", tags("c:plates/plastic", "c:carbon_fibre", "c:ingots/electrum", "c:dusts/redstone"), "oritech:processing_unit", 1, 48),
                 recipe("enderic_lens", tags("c:ingots/adamant", "c:carbon_fibre", "oritech:enderic_compound", "oritech:enderic_compound"), "oritech:enderic_lens", 1, 72),
