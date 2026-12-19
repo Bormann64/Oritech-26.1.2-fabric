@@ -12,7 +12,8 @@
   "license": "CC0-1.0",
   "environment": "*",
   "entrypoints": {
-    "main": ["rearth.oritech.fabric.OritechFabric"]
+    "main": ["rearth.oritech.fabric.OritechFabric"],
+    "client": ["rearth.oritech.fabric.OritechFabricClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
