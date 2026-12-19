@@ -1,6 +1,7 @@
 package rearth.oritech.fabric;
 
 import com.geckolib.animatable.manager.AnimatableManager;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.ExtractionOnlyStorage;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidConstants;
@@ -48,6 +49,17 @@ public final class PumpBlockEntity extends FabricPoweredBlockEntity {
     private static final RawAnimation WORKING_ANIMATION = RawAnimation.begin().thenLoop("working");
 
     private final FabricFluidTank fluidTank = new FabricFluidTank(FLUID_CAPACITY, this::setChanged);
+    private final Storage<FluidVariant> outputPort = new ExtractionOnlyStorage<>() {
+        @Override
+        public long extract(FluidVariant resource, long maxAmount, TransactionContext transaction) {
+            return fluidTank.extract(resource, maxAmount, transaction);
+        }
+
+        @Override
+        public java.util.Iterator<net.fabricmc.fabric.api.transfer.v1.storage.StorageView<FluidVariant>> iterator() {
+            return fluidTank.iterator();
+        }
+    };
     private final Deque<BlockPos> searchFrontier = new ArrayDeque<>();
     private final Deque<BlockPos> pendingLiquidPositions = new ArrayDeque<>();
     private final Set<Long> checkedPositions = new HashSet<>();
@@ -67,7 +79,7 @@ public final class PumpBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public Storage<FluidVariant> getFluidStorage() {
-        return fluidTank;
+        return outputPort;
     }
 
     public long getStoredFluidAmount() {
@@ -242,7 +254,7 @@ public final class PumpBlockEntity extends FabricPoweredBlockEntity {
             pending.addChild().store("pos", BlockPos.CODEC, pos);
         }
 
-        output.store("CheckedPositions", net.minecraft.util.ExtraCodecs.LONG.listOf(), new ArrayList<>(checkedPositions));
+        output.store("CheckedPositions", com.mojang.serialization.Codec.LONG.listOf(), new ArrayList<>(checkedPositions));
     }
 
     @Override
@@ -263,7 +275,7 @@ public final class PumpBlockEntity extends FabricPoweredBlockEntity {
                 entry.read("pos", BlockPos.CODEC).ifPresent(pendingLiquidPositions::addLast));
 
         checkedPositions.clear();
-        input.read("CheckedPositions", net.minecraft.util.ExtraCodecs.LONG.listOf())
+        input.read("CheckedPositions", com.mojang.serialization.Codec.LONG.listOf())
                 .ifPresent(checkedPositions::addAll);
     }
 
