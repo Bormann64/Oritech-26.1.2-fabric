@@ -39,6 +39,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/bedrock_extractor"))));
 
+        BlockEntityRenderers.register(OritechFabricContent.REFINERY_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/refinery"))));
+
         OritechFabric.LOGGER.info("Registered Oritech Fabric GeckoLib machine renderers.");
     }
 }
