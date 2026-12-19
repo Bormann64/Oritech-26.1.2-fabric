@@ -14,9 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.AmethystClusterBlock;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -108,14 +106,7 @@ public final class OritechFabricContent {
     public static final TagKey<Block> CUTTER_LEAVES_TAG = TagKey.create(
             Registries.BLOCK, OritechFabric.id("mineable/cutter_leaves"));
 
-    // Blocks required by the original resource-node and oil-spring worldgen JSON.
-    public static final Block STILL_OIL_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("still_oil_block"),
-            new LiquidBlock(Fluids.WATER, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)));
-    public static final Block STILL_FUEL_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("still_fuel_block"),
-            new LiquidBlock(Fluids.WATER, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)));
-
+    // Oritech fluid blocks are registered by OritechFabricFluids.
     private static Block registerResourceNodeBlock(String path) {
         return Registry.register(BuiltInRegistries.BLOCK, OritechFabric.id(path),
                 new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK)));
