@@ -47,6 +47,7 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
         FOUNDRY(2, List.of(
                 recipe("steel", tags("c:ingots/iron", "c:dusts/coal"), "oritech:steel_ingot", 1, 16),
                 recipe("electrum", tags("c:ingots/gold", "c:dusts/redstone"), "oritech:electrum_ingot", 1, 50),
+                recipe("energite", exact("c:ingots/nickel", "oritech:fluxite"), "oritech:energite_ingot", 1, 50),
                 recipe("adamant", tags("c:gems/diamond", "c:ingots/nickel"), "oritech:adamant_ingot", 1, 50),
                 recipe("biosteel", exact("oritech:raw_biopolymer", "c:ingots/iron"), "oritech:biosteel_ingot", 1, 50),
                 recipe("duratium", tags("c:ingots/platinum", "c:ingots/netherite"), "oritech:duratium_ingot", 1, 50),
@@ -60,9 +61,10 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
         ASSEMBLER(4, List.of(
                 recipe("motor", tags("c:ingots/nickel", "c:ingots/steel", "oritech:magnetic_coil", "oritech:magnetic_coil"), "oritech:motor", 2, 24),
                 recipe("magnetic_coil", tags("c:ingots/steel", "c:ingots/nickel", "c:ingots/nickel", "c:ingots/copper"), "oritech:magnetic_coil", 6, 24),
-                recipe("clay_catalyst_beads", tags("minecraft:clay_balls", "minecraft:clay_balls", "minecraft:sand", "minecraft:redstone"), "oritech:clay_catalyst_beads", 32, 48),
+                recipe("clay_catalyst_beads", tags("minecraft:clay_ball", "minecraft:clay_ball", "minecraft:sand", "minecraft:redstone"), "oritech:clay_catalyst_beads", 32, 48),
                 recipe("battery", tags("c:plates/plastic", "c:ingots/electrum", "c:ingots/electrum", "c:ingots/steel"), "oritech:basic_battery", 1, 24),
                 recipe("processing_unit", tags("c:plates/plastic", "c:carbon_fibre", "c:ingots/electrum", "c:dusts/redstone"), "oritech:processing_unit", 1, 48),
+                recipe("flux_gate", tags("oritech:processing_unit", "oritech:fluxite", "oritech:fluxite", "c:ingots/platinum"), "oritech:flux_gate", 1, 72),
                 recipe("enderic_lens", tags("c:ingots/adamant", "c:carbon_fibre", "oritech:enderic_compound", "oritech:enderic_compound"), "oritech:enderic_lens", 1, 72),
                 recipe("solid_biofuel", tags("c:fuels/bio", "c:fuels/bio", "c:fuels/bio", "minecraft:planks"), "oritech:solid_biofuel", 1, 48),
                 recipe("ion_thruster", tags("oritech:reinforced_carbon_sheet", "oritech:reinforced_carbon_sheet", "oritech:advanced_battery", "oritech:flux_gate"), "oritech:ion_thruster", 2, 120)
@@ -271,7 +273,8 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
         String namespace = separator < 0 ? "minecraft" : id.substring(0, separator);
         String path = separator < 0 ? id : id.substring(separator + 1);
         if (namespace.equals("minecraft") || namespace.equals("c") || namespace.equals("oritech")) {
-            if (namespace.equals("c") || namespace.equals("minecraft") && path.contains("/")) {
+            if (namespace.equals("c") || namespace.equals("minecraft")
+                    && (path.contains("/") || path.equals("planks"))) {
                 return new IngredientSpec(null, TagKey.create(Registries.ITEM,
                         Identifier.fromNamespaceAndPath(namespace, path)));
             }
