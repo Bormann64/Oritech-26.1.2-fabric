@@ -15,12 +15,19 @@ import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 
 public final class FabricMachineCoreBlock extends BaseEntityBlock {
-    public static final MapCodec<FabricMachineCoreBlock> CODEC = simpleCodec(FabricMachineCoreBlock::new);
+    public static final MapCodec<FabricMachineCoreBlock> CODEC = simpleCodec(properties -> new FabricMachineCoreBlock(properties, 1));
     public static final BooleanProperty USED = BooleanProperty.create("core_used");
 
-    public FabricMachineCoreBlock(Properties properties) {
+    private final int tier;
+
+    public FabricMachineCoreBlock(Properties properties, int tier) {
         super(properties);
+        this.tier = Math.max(1, tier);
         registerDefaultState(defaultBlockState().setValue(USED, false));
+    }
+
+    public int getTier() {
+        return tier;
     }
 
     @Override
