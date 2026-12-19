@@ -59,6 +59,20 @@ processResources {
 
 tasks.withType(ProcessResources).configureEach {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // The original NeoForge recipe serializers are not available on Fabric yet.
+    // Keep vanilla crafting/smelting recipes, and omit machine recipe JSON trees
+    // until their Fabric RecipeType/RecipeSerializer adapters are ported. The
+    // currently ported Generator, Pulverizer, Powered Furnace, Foundry and
+    // Assembler use the Fabric machine recipe implementations.
+    [
+        'assembler', 'atomicforge', 'biogen', 'centrifuge', 'deepdrill',
+        'foundry', 'fragment_forge', 'fuelgen', 'industrial_chiller',
+        'laser', 'lavagen', 'particle', 'pulverizer', 'reactorgen',
+        'refinery', 'steamgen'
+    ].each { machineRecipeDir ->
+        exclude "data/oritech/recipe/${machineRecipeDir}/**"
+    }
 }
 
 tasks.withType(Jar).configureEach {
