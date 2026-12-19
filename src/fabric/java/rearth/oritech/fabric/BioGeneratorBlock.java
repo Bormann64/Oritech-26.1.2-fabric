@@ -28,11 +28,10 @@ public final class BioGeneratorBlock extends FabricGeneratorBlock {
     }
 
     @Override
-    protected boolean insertInput(ServerLevel level, ItemStack stack, Player player,
+    protected boolean insertInput(ServerLevel level, BlockPos pos, ItemStack stack, Player player,
                                   net.minecraft.world.InteractionHand hand) {
-        return level.getBlockEntity(player.blockPosition()) instanceof BioGeneratorBlockEntity ignored
-                ? false
-                : false;
+        return level.getBlockEntity(pos) instanceof BioGeneratorBlockEntity generator
+                && generator.insertFuel(stack);
     }
 
     @Nullable
@@ -41,10 +40,5 @@ public final class BioGeneratorBlock extends FabricGeneratorBlock {
         return new BioGeneratorBlockEntity(pos, state);
     }
 
-    @Override
-    protected boolean insertInputAt(ServerLevel level, BlockPos pos, ItemStack stack,
-                                    Player player, net.minecraft.world.InteractionHand hand) {
-        return level.getBlockEntity(pos) instanceof BioGeneratorBlockEntity generator
-                && generator.insertFuel(stack);
-    }
+
 }
