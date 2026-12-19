@@ -64,12 +64,11 @@ processResources {
 tasks.withType(ProcessResources).configureEach {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
-    // Foundry and Assembler now use Fabric-native, data-driven Oritech recipe
-    // serializers. Keep the remaining machine recipe trees excluded until their
-    // individual Fabric recipe/ fluid adapters have been ported.
+    // These machine recipe trees remain excluded until their individual
+    // Fabric processing and (where applicable) fluid adapters are ported.
     [
         'atomicforge', 'biogen', 'centrifuge', 'deepdrill',
-        'fragment_forge', 'fuelgen', 'industrial_chiller',
+        'fuelgen', 'industrial_chiller',
         'laser', 'lavagen', 'particle',
         'reactorgen', 'refinery', 'steamgen'
     ].each { machineRecipeDir ->

@@ -15,9 +15,7 @@ import java.util.Objects;
 
 /**
  * Fabric registry adapters for the existing Oritech recipe type identifiers.
- *
- * Foundry and Assembler are enabled first. Other upstream recipe types will be
- * added as their machine adapters (including fluid ingredients) are completed.
+ * Machine types are enabled as their Fabric processing adapters are ported.
  */
 public final class FabricOritechRecipes {
     private static final Map<String, RecipeType<FabricOritechRecipe>> TYPES = new HashMap<>();
@@ -34,6 +32,7 @@ public final class FabricOritechRecipes {
         registerType("foundry");
         registerType("assembler");
         registerType("pulverizer");
+        registerType("fragment_forge");
     }
 
     private static void registerType(String path) {
@@ -58,7 +57,6 @@ public final class FabricOritechRecipes {
         TYPES.put(path, type);
         SERIALIZERS.put(type, serializer);
 
-        // Keep machine recipes available to client-side recipe viewers such as EMI.
         RecipeSynchronization.synchronizeRecipeSerializer(serializer);
     }
 

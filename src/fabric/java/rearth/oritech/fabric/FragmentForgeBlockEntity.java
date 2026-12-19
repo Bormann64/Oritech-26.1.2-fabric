@@ -5,31 +5,36 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     public static final long CAPACITY = 50_000L;
     public static final long MAX_INSERTION_PER_TICK = 2_048L;
     public static final long ENERGY_PER_TICK = 256L;
+    private static final int DEFAULT_RECIPE_TIME = 60;
 
     private static final int INPUT_SLOT = 0;
-    private static final int FIRST_OUTPUT_SLOT = 1;
+    private static final int PRIMARY_OUTPUT_SLOT = 1;
+    private static final int SECONDARY_OUTPUT_SLOT = 2;
     private static final int[] INPUT_SLOTS = {INPUT_SLOT};
-    private static final int[] OUTPUT_SLOTS = {1, 2, 3};
+    private static final int[] OUTPUT_SLOTS = {
+            PRIMARY_OUTPUT_SLOT, SECONDARY_OUTPUT_SLOT, 3
+    };
+
     private static final RawAnimation IDLE_ANIMATION = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WORKING_ANIMATION = RawAnimation.begin().thenLoop("working");
 
@@ -37,76 +42,8 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     private int progress;
     private String activeRecipe = "";
 
-    private record Output(String itemId, int count) {}
-    private record Recipe(String id, TagKey<Item> inputTag, String exactInput,
-                          List<Output> outputs, int duration) {
-        boolean matches(ItemStack stack) {
-            if (stack.isEmpty()) return false;
-            if (inputTag != null) return stack.is(inputTag);
-            return stack.getItem() == item(exactInput);
-        }
-    }
-
-    private static final List<Recipe> RECIPES = List.of(
-            recipe("iron_ore", tag("minecraft", "iron_ores"), out("minecraft:raw_iron", 2), out("raw_nickel", 1), 30),
-            recipe("copper_ore", tag("minecraft", "copper_ores"), out("minecraft:raw_copper", 2), out("minecraft:raw_gold", 1), 30),
-            recipe("gold_ore", tag("minecraft", "gold_ores"), out("minecraft:raw_gold", 2), out("minecraft:raw_copper", 1), 30),
-            recipe("nickel_ore", tag("c", "ores/nickel"), out("raw_nickel", 2), out("raw_platinum", 1), 30),
-            recipe("platinum_ore", tag("c", "ores/platinum"), out("raw_platinum", 2), out("fluxite", 1), 45),
-
-            recipe("iron_raw", tag("c", "raw_materials/iron"), out("iron_clump", 1), out("small_iron_clump", 3), out("small_nickel_clump", 3), 30),
-            recipe("copper_raw", tag("c", "raw_materials/copper"), out("copper_clump", 1), out("small_copper_clump", 3), out("small_gold_clump", 3), 30),
-            recipe("gold_raw", tag("c", "raw_materials/gold"), out("gold_clump", 1), out("small_gold_clump", 3), out("small_copper_clump", 3), 30),
-            recipe("nickel_raw", tag("c", "raw_materials/nickel"), out("nickel_clump", 1), out("small_nickel_clump", 3), out("small_platinum_clump", 2), 30),
-            recipe("platinum_raw", tag("c", "raw_materials/platinum"), out("platinum_clump", 1), out("small_platinum_clump", 3), out("fluxite", 1), 45),
-
-            recipe("coal_ore", tag("minecraft", "coal_ores"), out("minecraft:coal", 3), 30),
-            recipe("diamond_ore", tag("minecraft", "diamond_ores"), out("minecraft:diamond", 2), 30),
-            recipe("emerald_ore", tag("minecraft", "emerald_ores"), out("minecraft:emerald", 2), 30),
-            recipe("lapis_ore", tag("minecraft", "lapis_ores"), out("minecraft:lapis_lazuli", 6), 30),
-            recipe("redstone_ore", tag("minecraft", "redstone_ores"), out("minecraft:redstone", 12), 30),
-            recipe("quartz_ore", null, "minecraft:nether_quartz_ore", List.of(out("minecraft:quartz", 3)), 30),
-            recipe("end_stone", null, "minecraft:end_stone", List.of(out("enderic_compound", 1)), 30),
-            recipe("uranium_ore", null, "deepslate_uranium_ore", List.of(out("raw_uranium", 3), out("small_plutonium_dust", 1)), 30),
-            recipe("uranite_crystal", null, "uranite_crystal", List.of(out("raw_uranium", 5), out("small_plutonium_dust", 1)), 30)
-    );
-
     public FragmentForgeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.FRAGMENT_FORGE_TYPE, pos, state, CAPACITY);
-    }
-
-    private static Output out(String itemId, int count) {
-        return new Output(itemId, count);
-    }
-
-    private static Recipe recipe(String id, TagKey<Item> inputTag, Output first, int duration) {
-        return new Recipe(id, inputTag, null, List.of(first), duration);
-    }
-
-    private static Recipe recipe(String id, TagKey<Item> inputTag, Output first, Output second, int duration) {
-        return new Recipe(id, inputTag, null, List.of(first, second), duration);
-    }
-
-    private static Recipe recipe(String id, TagKey<Item> inputTag, Output first, Output second,
-                                 Output third, int duration) {
-        return new Recipe(id, inputTag, null, List.of(first, second, third), duration);
-    }
-
-    private static Recipe recipe(String id, TagKey<Item> inputTag, String exactInput,
-                                 List<Output> outputs, int duration) {
-        return new Recipe(id, inputTag, exactInput, outputs, duration);
-    }
-
-    private static TagKey<Item> tag(String namespace, String path) {
-        return TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(namespace, path));
-    }
-
-    private static Item item(String itemId) {
-        Identifier identifier = itemId.contains(":")
-                ? Identifier.fromNamespaceAndPath(itemId.substring(0, itemId.indexOf(':')),
-                        itemId.substring(itemId.indexOf(':') + 1))
-                : OritechFabric.id(itemId);
-        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(identifier);
     }
 
     @Override
@@ -123,22 +60,41 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public int getProgressDuration() {
-        Recipe recipe = findRecipe();
-        return recipe == null ? 30 : recipe.duration();
+        if (level instanceof ServerLevel serverLevel) {
+            RecipeHolder<FabricOritechRecipe> holder = findRecipe(serverLevel, inventory.getItem(INPUT_SLOT));
+            if (holder != null) return holder.value().time();
+        }
+        return DEFAULT_RECIPE_TIME;
     }
 
-    public boolean insertInput(ItemStack stack) {
-        if (stack.isEmpty() || findRecipe(stack) == null) return false;
+    public boolean insertInput(ItemStack heldStack) {
+        if (!canAddInput(heldStack)) return false;
+
         ItemStack current = inventory.getItem(INPUT_SLOT);
-        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, stack)) return false;
-        if (current.isEmpty()) inventory.setItem(INPUT_SLOT, stack.copyWithCount(1));
-        else if (current.getCount() < current.getMaxStackSize()) {
+        if (current.isEmpty()) {
+            inventory.setItem(INPUT_SLOT, heldStack.copyWithCount(1));
+        } else {
             current.grow(1);
             inventory.setChanged();
-        } else return false;
-        stack.shrink(1);
+        }
+
+        heldStack.shrink(1);
         setChanged();
         return true;
+    }
+
+    private boolean canAddInput(ItemStack incoming) {
+        if (incoming.isEmpty() || !(level instanceof ServerLevel serverLevel)) return false;
+
+        ItemStack current = inventory.getItem(INPUT_SLOT);
+        if (!current.isEmpty() && !ItemStack.isSameItemSameComponents(current, incoming)) return false;
+        if (!current.isEmpty() && current.getCount() + incoming.getCount() > current.getMaxStackSize()) {
+            return false;
+        }
+
+        ItemStack combined = current.isEmpty() ? incoming.copy() : current.copy();
+        if (!current.isEmpty()) combined.grow(incoming.getCount());
+        return findRecipe(serverLevel, combined) != null;
     }
 
     public boolean extractOutputs(Player player) {
@@ -153,11 +109,11 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         return extracted;
     }
 
-    public void serverTick(ServerLevel level) {
-        Recipe recipe = findRecipe();
-        if (recipe == null || storedEnergy < ENERGY_PER_TICK || !canFitOutputs(recipe)) {
+    public void serverTick(ServerLevel serverLevel) {
+        RecipeHolder<FabricOritechRecipe> holder = findRecipe(serverLevel, inventory.getItem(INPUT_SLOT));
+        if (holder == null || storedEnergy < ENERGY_PER_TICK) {
             setWorking(false);
-            if (recipe == null && progress != 0) {
+            if (holder == null && progress != 0) {
                 progress = 0;
                 activeRecipe = "";
                 setChanged();
@@ -165,8 +121,23 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
             return;
         }
 
-        if (!activeRecipe.equals(recipe.id())) {
-            activeRecipe = recipe.id();
+        FabricOritechRecipe recipe = holder.value();
+        int[] matchedSlots = FabricOritechRecipe.findMatchingInputSlots(
+                recipe.itemInputs(), List.of(inventory.getItem(INPUT_SLOT)));
+        if (matchedSlots == null || matchedSlots.length == 0) {
+            setWorking(false);
+            return;
+        }
+
+        List<ItemStack> outputs = createOutputs(recipe);
+        if (outputs == null || !canFitOutputs(outputs)) {
+            setWorking(false);
+            return;
+        }
+
+        String recipeId = holder.id().toString();
+        if (!activeRecipe.equals(recipeId)) {
+            activeRecipe = recipeId;
             progress = 0;
         }
 
@@ -175,55 +146,99 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         setWorking(true);
         setChanged();
 
-        if (progress >= recipe.duration()) {
+        if (progress >= recipe.time()) {
             ItemStack input = inventory.getItem(INPUT_SLOT);
-            input.shrink(1);
+            input.shrink(matchedSlots.length);
             if (input.isEmpty()) inventory.setItem(INPUT_SLOT, ItemStack.EMPTY);
 
-            for (int i = 0; i < recipe.outputs().size(); i++) {
-                Output output = recipe.outputs().get(i);
-                Item outputItem = item(output.itemId());
-                if (outputItem == null || outputItem == net.minecraft.world.item.Items.AIR) continue;
-                ItemStack produced = new ItemStack(outputItem, output.count());
-                int slot = FIRST_OUTPUT_SLOT + i;
-                inventory.setItem(slot, merge(inventory.getItem(slot), produced));
+            for (int index = 0; index < outputs.size(); index++) {
+                int outputSlot = OUTPUT_SLOTS[index];
+                inventory.setItem(outputSlot, merge(inventory.getItem(outputSlot), outputs.get(index)));
             }
 
             progress = 0;
             activeRecipe = "";
+            combineSmallDusts(serverLevel);
             setChanged();
         }
     }
 
-    private Recipe findRecipe() {
-        return findRecipe(inventory.getItem(INPUT_SLOT));
+    private RecipeHolder<FabricOritechRecipe> findRecipe(ServerLevel serverLevel, ItemStack input) {
+        if (input.isEmpty()) return null;
+
+        FabricOritechRecipeInput recipeInput = new FabricOritechRecipeInput(List.of(input));
+        var candidate = serverLevel.recipeAccess().getRecipeFor(
+                FabricOritechRecipes.type("fragment_forge"), recipeInput, serverLevel);
+        if (candidate.isEmpty()) return null;
+
+        FabricOritechRecipe recipe = candidate.get().value();
+        int[] matchedSlots = FabricOritechRecipe.findMatchingInputSlots(recipe.itemInputs(), List.of(input));
+        if (matchedSlots == null || matchedSlots.length > input.getCount()) return null;
+        return candidate.get();
     }
 
-    private static Recipe findRecipe(ItemStack input) {
-        for (Recipe recipe : RECIPES) {
-            if (recipe.matches(input)) return recipe;
+    private static List<ItemStack> createOutputs(FabricOritechRecipe recipe) {
+        if (recipe.itemResults().isEmpty() || recipe.itemResults().size() > OUTPUT_SLOTS.length) {
+            return null;
         }
-        return null;
+
+        List<ItemStack> outputs = recipe.itemResults().stream()
+                .map(template -> template.create())
+                .toList();
+        if (outputs.stream().anyMatch(ItemStack::isEmpty)) return null;
+        return outputs;
     }
 
-    private boolean canFitOutputs(Recipe recipe) {
-        for (int i = 0; i < recipe.outputs().size(); i++) {
-            Output output = recipe.outputs().get(i);
-            Item item = item(output.itemId());
-            if (item == null || item == net.minecraft.world.item.Items.AIR) return false;
-            ItemStack current = inventory.getItem(FIRST_OUTPUT_SLOT + i);
+    private boolean canFitOutputs(List<ItemStack> outputs) {
+        for (int index = 0; index < outputs.size(); index++) {
+            ItemStack current = inventory.getItem(OUTPUT_SLOTS[index]);
+            ItemStack result = outputs.get(index);
             if (!current.isEmpty()
-                    && (current.getItem() != item || current.getCount() + output.count() > current.getMaxStackSize())) {
+                    && (!ItemStack.isSameItemSameComponents(current, result)
+                    || current.getCount() + result.getCount() > current.getMaxStackSize())) {
                 return false;
             }
         }
         return true;
     }
 
-    private static ItemStack merge(ItemStack current, ItemStack produced) {
-        if (current.isEmpty()) return produced.copy();
+    /**
+     * The original Fragment Forge also combines nine matching small byproducts
+     * from its second output slot through the normal 3x3 crafting recipe system.
+     */
+    private void combineSmallDusts(ServerLevel serverLevel) {
+        ItemStack smallDust = inventory.getItem(SECONDARY_OUTPUT_SLOT);
+        if (smallDust.isEmpty() || smallDust.getCount() < 9) return;
+
+        List<ItemStack> grid = new ArrayList<>(9);
+        for (int index = 0; index < 9; index++) {
+            grid.add(smallDust.copyWithCount(1));
+        }
+
+        CraftingInput craftingInput = CraftingInput.of(3, 3, grid);
+        var recipeCandidate = serverLevel.recipeAccess().getRecipeFor(
+                RecipeType.CRAFTING, craftingInput, serverLevel);
+        if (recipeCandidate.isEmpty()) return;
+
+        ItemStack crafted = recipeCandidate.get().value().assemble(craftingInput);
+        if (crafted.isEmpty() || !canAccept(PRIMARY_OUTPUT_SLOT, crafted)) return;
+
+        smallDust.shrink(9);
+        if (smallDust.isEmpty()) inventory.setItem(SECONDARY_OUTPUT_SLOT, ItemStack.EMPTY);
+        inventory.setItem(PRIMARY_OUTPUT_SLOT, merge(inventory.getItem(PRIMARY_OUTPUT_SLOT), crafted));
+    }
+
+    private boolean canAccept(int slot, ItemStack incoming) {
+        ItemStack current = inventory.getItem(slot);
+        return current.isEmpty()
+                || ItemStack.isSameItemSameComponents(current, incoming)
+                && current.getCount() + incoming.getCount() <= current.getMaxStackSize();
+    }
+
+    private static ItemStack merge(ItemStack current, ItemStack incoming) {
+        if (current.isEmpty()) return incoming.copy();
         ItemStack merged = current.copy();
-        merged.grow(produced.getCount());
+        merged.grow(incoming.getCount());
         return merged;
     }
 
@@ -231,7 +246,9 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("Input", ItemStack.OPTIONAL_CODEC, inventory.getItem(INPUT_SLOT));
-        for (int slot : OUTPUT_SLOTS) output.store("Output" + slot, ItemStack.OPTIONAL_CODEC, inventory.getItem(slot));
+        for (int slot : OUTPUT_SLOTS) {
+            output.store("Output" + slot, ItemStack.OPTIONAL_CODEC, inventory.getItem(slot));
+        }
         output.putInt("Progress", progress);
         output.putString("ActiveRecipe", activeRecipe);
     }
@@ -255,11 +272,13 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     }
 
     private final class MachineInventory extends SimpleContainer implements WorldlyContainer {
-        private MachineInventory() { super(4); }
+        private MachineInventory() {
+            super(4);
+        }
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot == INPUT_SLOT && findRecipe(stack) != null;
+            return slot == INPUT_SLOT && canAddInput(stack);
         }
 
         @Override
@@ -274,7 +293,8 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
 
         @Override
         public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
-            return side == Direction.DOWN && slot >= FIRST_OUTPUT_SLOT && slot <= 3;
+            return side == Direction.DOWN
+                    && (slot == PRIMARY_OUTPUT_SLOT || slot == SECONDARY_OUTPUT_SLOT || slot == 3);
         }
 
         @Override
