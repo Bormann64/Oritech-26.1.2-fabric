@@ -16,7 +16,7 @@ public final class OritechFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         OritechFabricContent.registerItems();
-        LOGGER.info("Oritech 2.x Fabric bootstrap initialized. Migrated material item registrations: {}",
+        LOGGER.info("Oritech Fabric initialized: {} material items, generator and pulverizer registered.",
                 OritechFabricContent.materialItemCount());
     }
 }
