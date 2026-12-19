@@ -47,18 +47,14 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     private static final RawAnimation IDLE_ANIMATION = RawAnimation.begin().thenLoop("idle");
     private static final RawAnimation WORKING_ANIMATION = RawAnimation.begin().thenLoop("working");
 
-    private final FabricFluidTank inputTank = new FabricFluidTank(TANK_CAPACITY, this::setChanged) {
-        @Override
-        protected boolean canInsert(FluidVariant variant) {
-            return RECIPES.stream().anyMatch(recipe -> recipe.inputFluid().equals(variant));
-        }
-    };
+    private final FabricFluidTank inputTank = new FabricFluidTank(TANK_CAPACITY, this::setChanged);
     private final FabricFluidTank outputTank = new FabricFluidTank(TANK_CAPACITY, this::setChanged);
 
     private final Storage<FluidVariant> inputPort = new InsertionOnlyStorage<>() {
         @Override
         public long insert(FluidVariant resource, long maxAmount, TransactionContext transaction) {
-            return inputTank.insert(resource, maxAmount, transaction);
+            boolean accepted = RECIPES.stream().anyMatch(recipe -> recipe.inputFluid().equals(resource));
+            return accepted ? inputTank.insert(resource, maxAmount, transaction) : 0;
         }
     };
     private final Storage<FluidVariant> outputPort = new ExtractionOnlyStorage<>() {
@@ -205,7 +201,7 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
     }
 
     public String getInputFluidName() {
-        return inputTank.variant.isBlank() ? "empty" : inputTank.variant.getFluid().getFluidType().toString();
+        return inputTank.variant.isBlank() ? "empty" : inputTank.variant.toString();
     }
 
     public int getProgress() {
