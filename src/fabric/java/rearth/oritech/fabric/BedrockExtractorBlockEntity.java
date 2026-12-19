@@ -75,12 +75,18 @@ public final class BedrockExtractorBlockEntity extends FabricPoweredBlockEntity 
     }
 
     public void serverTick(ServerLevel level) {
-        if (targetOutputs.isEmpty() || level.getGameTime() - lastScanTick >= TARGET_SCAN_INTERVAL) {
+        if (targetOutputs.isEmpty() || lastScanTick == Long.MIN_VALUE
+                || level.getGameTime() - lastScanTick >= TARGET_SCAN_INTERVAL) {
             scanResourceNodes(level);
         }
 
         ItemStack output = inventory.getItem(0);
-        if (!canAcceptOutput(output) || targetOutputs.isEmpty() || storedEnergy < ENERGY_PER_STEP) {
+        List<Item> compatibleTargets = targetOutputs.stream()
+                .filter(candidate -> output.isEmpty()
+                        || output.getItem() == candidate
+                        && output.getCount() < output.getMaxStackSize())
+                .toList();
+        if (compatibleTargets.isEmpty() || storedEnergy < ENERGY_PER_STEP) {
             setWorking(false);
             return;
         }
@@ -91,12 +97,11 @@ public final class BedrockExtractorBlockEntity extends FabricPoweredBlockEntity 
         setChanged();
 
         if (progress >= STEPS_PER_ORE) {
-            Item selected = targetOutputs.get(level.getRandom().nextInt(targetOutputs.size()));
+            Item selected = compatibleTargets.get(level.getRandom().nextInt(compatibleTargets.size()));
             ItemStack produced = new ItemStack(selected);
             if (output.isEmpty()) {
                 inventory.setItem(0, produced);
-            } else if (ItemStack.isSameItemSameComponents(output, produced)
-                    && output.getCount() < output.getMaxStackSize()) {
+            } else {
                 output.grow(1);
             }
             progress = 0;
