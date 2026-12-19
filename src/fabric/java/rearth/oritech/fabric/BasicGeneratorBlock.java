@@ -44,7 +44,7 @@ public final class BasicGeneratorBlock extends BaseEntityBlock {
                                        net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
         if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof BasicGeneratorBlockEntity generator) {
             if (generator.insertFuel(serverLevel, stack)) {
-                player.displayClientMessage(net.minecraft.network.chat.Component.literal("Fuel added"), true);
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Fuel added"));
                 return InteractionResult.SUCCESS;
             }
         }
