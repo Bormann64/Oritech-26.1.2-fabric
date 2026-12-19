@@ -22,5 +22,10 @@ public final class OritechFabricWorldgen {
                 BiomeSelectors.foundInOverworld(),
                 GenerationStep.Decoration.UNDERGROUND_ORES,
                 ResourceKey.create(Registries.PLACED_FEATURE, OritechFabric.id("ore_platinum")));
+
+        BiomeModifications.addFeature(
+                BiomeSelectors.foundInOverworld(),
+                GenerationStep.Decoration.UNDERGROUND_ORES,
+                ResourceKey.create(Registries.PLACED_FEATURE, OritechFabric.id("ore_uranium")));
     }
 }
