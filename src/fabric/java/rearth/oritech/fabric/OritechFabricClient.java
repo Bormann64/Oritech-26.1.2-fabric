@@ -11,6 +11,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/basic_generator"))));
 
+        BlockEntityRenderers.register(OritechFabricContent.PUMP_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/pump"))));
+
         BlockEntityRenderers.register(OritechFabricContent.PULVERIZER_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/pulverizer"))));
