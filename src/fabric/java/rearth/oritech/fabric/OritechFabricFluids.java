@@ -65,7 +65,7 @@ public final class OritechFabricFluids {
         Registry.register(BuiltInRegistries.FLUID, sourceId, source);
         Registry.register(BuiltInRegistries.FLUID, flowingId, flowing);
 
-        Block fluidBlock = new LiquidBlock((FlowingFluid) source, blockProperties);
+        Block fluidBlock = new OritechLiquidBlock((FlowingFluid) source, blockProperties);
         Registry.register(BuiltInRegistries.BLOCK, blockId, fluidBlock);
 
         Item bucket = new BucketItem(source, new Item.Properties()
