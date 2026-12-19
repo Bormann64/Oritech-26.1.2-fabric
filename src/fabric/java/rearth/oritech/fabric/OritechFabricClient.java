@@ -1,0 +1,20 @@
+package rearth.oritech.fabric;
+
+import com.geckolib.renderer.GeoBlockRenderer;
+import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+
+public final class OritechFabricClient implements ClientModInitializer {
+    @Override
+    public void onInitializeClient() {
+        BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/basic_generator"))));
+
+        BlockEntityRenderers.register(OritechFabricContent.PULVERIZER_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/pulverizer"))));
+
+        OritechFabric.LOGGER.info("Registered Oritech Fabric GeckoLib machine renderers.");
+    }
+}
