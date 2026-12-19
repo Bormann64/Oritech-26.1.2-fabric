@@ -73,6 +73,10 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
             forge.onCoreBroken(level);
         } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
             module.onCoreBroken(level);
+        } else if (controller instanceof BioGeneratorBlockEntity generator) {
+            generator.onCoreBroken(level);
+        } else if (controller instanceof LavaGeneratorBlockEntity generator) {
+            generator.onCoreBroken(level);
         }
     }
 
