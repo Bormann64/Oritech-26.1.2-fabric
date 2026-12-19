@@ -58,11 +58,12 @@ public record FabricOritechRecipe(
 
     @Override
     public boolean matches(FabricOritechRecipeInput input, Level level) {
-        if (itemInputs.isEmpty()) {
-            return input.isEmpty();
-        }
-        if (findMatchingInputSlots(itemInputs, input.itemStacks()) == null) return false;
-        return fluidInput.isEmpty() || input.fluidAmount() >= fluidInput.get().amount()
+        boolean itemsMatch = itemInputs.isEmpty()
+                ? input.itemsEmpty()
+                : findMatchingInputSlots(itemInputs, input.itemStacks()) != null;
+        if (!itemsMatch) return false;
+        return fluidInput.isEmpty()
+                || input.fluidAmount() >= fluidInput.get().amount()
                 && fluidInput.get().test(input.fluidVariant());
     }
 

@@ -14,7 +14,8 @@ import net.minecraft.world.level.material.Fluid;
 public record FabricFluidStackTemplate(Identifier id, long amount) {
     public static final Codec<FabricFluidStackTemplate> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(
-                    Identifier.CODEC.fieldOf("id").forGetter(FabricFluidStackTemplate::id),
+                    Codec.STRING.xmap(Identifier::parse, Identifier::toString)
+                            .fieldOf("id").forGetter(FabricFluidStackTemplate::id),
                     Codec.LONG.fieldOf("amount").forGetter(FabricFluidStackTemplate::amount)
             ).apply(instance, FabricFluidStackTemplate::new)
     );

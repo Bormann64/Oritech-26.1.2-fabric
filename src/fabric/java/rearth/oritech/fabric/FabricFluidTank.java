@@ -39,12 +39,11 @@ public final class FabricFluidTank extends SingleFluidStorage {
         return getResource();
     }
 
-    public void writeTank(net.minecraft.world.level.storage.ValueOutput output, String key) {
-        var child = output.child(key);
-        writeValue(child);
+    public void writeTank(net.minecraft.world.level.storage.ValueOutput output) {
+        writeValue(output);
     }
 
-    public void readTank(net.minecraft.world.level.storage.ValueInput input, String key) {
-        input.child(key).ifPresent(this::readValue);
+    public void readTank(net.minecraft.world.level.storage.ValueInput input) {
+        readValue(input);
     }
 }

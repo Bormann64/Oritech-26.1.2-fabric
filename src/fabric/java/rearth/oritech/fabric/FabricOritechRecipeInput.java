@@ -26,7 +26,7 @@ public record FabricOritechRecipeInput(
     }
 
     public boolean itemsEmpty() {
-        return itemsEmpty();
+        return itemStacks.stream().allMatch(ItemStack::isEmpty);
     }
 
     public boolean fluidEmpty() {
@@ -45,6 +45,6 @@ public record FabricOritechRecipeInput(
 
     @Override
     public boolean isEmpty() {
-        return itemStacks.stream().allMatch(ItemStack::isEmpty);
+        return itemsEmpty();
     }
 }
