@@ -35,7 +35,7 @@ public abstract class FabricGeneratorBlock extends BaseEntityBlock {
 
     protected abstract BlockEntityType<? extends FabricMultiblockGeneratorBlockEntity> generatorType();
 
-    protected abstract boolean insertInput(ServerLevel level, ItemStack stack, Player player,
+    protected abstract boolean insertInput(ServerLevel level, BlockPos pos, ItemStack stack, Player player,
                                            net.minecraft.world.InteractionHand hand);
 
     @Override
@@ -59,7 +59,7 @@ public abstract class FabricGeneratorBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
 
-        if (insertInput(serverLevel, stack, player, hand)) {
+        if (insertInput(serverLevel, pos, stack, player, hand)) {
             player.sendOverlayMessage(Component.literal("Generator fuel/input loaded"));
             return InteractionResult.SUCCESS;
         }
