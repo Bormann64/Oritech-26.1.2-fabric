@@ -70,7 +70,7 @@ tasks.withType(ProcessResources).configureEach {
     [
         'atomicforge', 'biogen', 'centrifuge', 'deepdrill',
         'fragment_forge', 'fuelgen', 'industrial_chiller',
-        'laser', 'lavagen', 'particle', 'pulverizer',
+        'laser', 'lavagen', 'particle',
         'reactorgen', 'refinery', 'steamgen'
     ].each { machineRecipeDir ->
         exclude "data/oritech/recipe/${machineRecipeDir}/**"
