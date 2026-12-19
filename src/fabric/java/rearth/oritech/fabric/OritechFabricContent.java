@@ -215,6 +215,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("fragment_forge"),
             new FragmentForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block REFINERY_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("refinery"),
+            new RefineryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
             FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
@@ -266,6 +270,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<FragmentForgeBlockEntity> FRAGMENT_FORGE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fragment_forge"),
             FabricBlockEntityTypeBuilder.create(FragmentForgeBlockEntity::new, FRAGMENT_FORGE_BLOCK).build());
+
+    public static final BlockEntityType<RefineryBlockEntity> REFINERY_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("refinery"),
+            FabricBlockEntityTypeBuilder.create(RefineryBlockEntity::new, REFINERY_BLOCK).build());
 
     private static Item registerResourceNodeItem(String path, Block block) {
         return Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path),
@@ -364,6 +372,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("fragment_forge"),
             new FabricGeoBlockItem(FRAGMENT_FORGE_BLOCK, new Item.Properties(), "fragment_forge"));
 
+    public static final Item REFINERY_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("refinery"),
+            new FabricGeoBlockItem(REFINERY_BLOCK, new Item.Properties(), "refinery"));
+
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
             CreativeModeTab.builder(CreativeModeTab.Row.TOP, 1)
@@ -420,6 +432,7 @@ public final class OritechFabricContent {
                         output.accept(CENTRIFUGE_ITEM);
                         output.accept(BEDROCK_EXTRACTOR_ITEM);
                         output.accept(FRAGMENT_FORGE_ITEM);
+                        output.accept(REFINERY_ITEM);
                         output.accept(MACHINE_CORE_ITEM);
                         output.accept(MACHINE_YIELD_ADDON_ITEM);
                     })
@@ -462,6 +475,12 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (forge, side) -> ContainerStorage.of(forge.getAutomationInventory(), side),
                 FRAGMENT_FORGE_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (refinery, side) -> ContainerStorage.of(refinery.getAutomationInventory(), side),
+                REFINERY_TYPE);
+        net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerForBlockEntity(
+                RefineryBlockEntity::getFluidStorage,
+                REFINERY_TYPE);
     }
 
     public static int materialItemCount() {

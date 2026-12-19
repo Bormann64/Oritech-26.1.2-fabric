@@ -45,6 +45,6 @@ public record FabricOritechRecipeInput(
 
     @Override
     public boolean isEmpty() {
-        return itemsEmpty();
+        return itemsEmpty() && fluidEmpty();
     }
 }

@@ -41,8 +41,11 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
 
     public void notifyControllerCoreBroken() {
         if (level == null || level.isClientSide()) return;
-        if (level.getBlockEntity(getControllerPos()) instanceof FragmentForgeBlockEntity forge) {
+        BlockEntity controller = level.getBlockEntity(getControllerPos());
+        if (controller instanceof FragmentForgeBlockEntity forge) {
             forge.onCoreBroken(worldPosition);
+        } else if (controller instanceof RefineryBlockEntity refinery) {
+            refinery.onCoreBroken(worldPosition);
         }
     }
 
