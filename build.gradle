@@ -24,22 +24,26 @@ loom {
     }
 }
 
+// The original 860-source NeoForge implementation is kept intact in src/main/java
+// as the reference implementation. Only files explicitly ported to Fabric are
+// compiled from src/fabric/java, preventing NeoForge APIs from leaking into this
+// first Fabric build.
+sourceSets.main.java.setSrcDirs(['src/fabric/java'])
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
-    // Cross-loader libraries used by Oritech's existing renderers and connected textures.
+    // Required libraries used by Oritech's original model and CTM assets.
     modImplementation "curse.maven:geckolib-388172:${geckolib_fabric_file}"
     modImplementation "curse.maven:athena-841890:${athena_fabric_file}"
-
-    // Optional integrations are added only after the core Fabric port is functional.
 }
 
 sourceSets.main.resources {
     srcDir('src/generated/resources')
-    exclude('META-INF/neoforge.mods.toml')
     exclude('META-INF/accesstransformer.cfg')
+    exclude('META-INF/neoforge.mods.toml')
 }
 
 processResources {
