@@ -103,6 +103,7 @@ public final class FragmentForgeBlock extends HorizontalDirectionalBlock impleme
                 }
                 return InteractionResult.SUCCESS;
             }
+            forge.refreshYieldAddons(null);
             if (forge.extractOutputs(player)) {
                 player.sendOverlayMessage(Component.literal("Fragment Forge products collected"));
             } else {
@@ -122,6 +123,16 @@ public final class FragmentForgeBlock extends HorizontalDirectionalBlock impleme
             forge.onControllerBroken();
         }
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
+                                  net.minecraft.world.level.Explosion explosion,
+                                  java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
+        if (level.getBlockEntity(pos) instanceof FragmentForgeBlockEntity forge) {
+            forge.onControllerBroken();
+        }
+        super.onExplosionHit(state, level, pos, explosion, onHit);
     }
 
     @SuppressWarnings("unchecked")

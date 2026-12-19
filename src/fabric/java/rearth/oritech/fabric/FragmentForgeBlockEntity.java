@@ -37,6 +37,13 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     private static final int[] OUTPUT_SLOTS = {
             PRIMARY_OUTPUT_SLOT, SECONDARY_OUTPUT_SLOT, 3
     };
+    private static final List<Vec3i> ADDON_POSITIONS = List.of(
+            new Vec3i(0, 0, 2),
+            new Vec3i(1, 0, 2),
+            new Vec3i(2, 0, 0),
+            new Vec3i(1, 0, -1),
+            new Vec3i(-1, 0, 1)
+    );
     private static final List<Vec3i> CORE_POSITIONS = List.of(
             new Vec3i(0, 1, 0), new Vec3i(0, 0, 1), new Vec3i(0, 1, 1),
             new Vec3i(1, 0, 1), new Vec3i(1, 1, 1), new Vec3i(1, 0, 0),
@@ -48,6 +55,8 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
 
     private final MachineInventory inventory = new MachineInventory();
     private final List<BlockPos> connectedCores = new ArrayList<>();
+    private final List<BlockPos> connectedYieldAddons = new ArrayList<>();
+    private boolean hasByproductAddon;
     private int progress;
     private String activeRecipe = "";
 
@@ -114,8 +123,87 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         }
         serverLevel.setBlockAndUpdate(worldPosition,
                 getBlockState().setValue(FragmentForgeBlock.ASSEMBLED, true));
+        refreshYieldAddons(null);
         setChanged();
         return true;
+    }
+
+    public boolean hasByproductAddon() {
+        return hasByproductAddon;
+    }
+
+    /**
+     * Rebuild the Fragment Forge's fixed addon links using the same five
+     * positions as the original multiblock. The excluded position is used
+     * when an attached addon is being removed.
+     */
+    public void refreshYieldAddons(BlockPos excludedPosition) {
+        if (!(level instanceof ServerLevel serverLevel)) return;
+
+        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        List<BlockPos> found = new ArrayList<>();
+        for (Vec3i offset : ADDON_POSITIONS) {
+            BlockPos addonPos = worldPosition.offset(rotatePosition(offset, facing));
+            if (addonPos.equals(excludedPosition)) continue;
+
+            BlockState addonState = serverLevel.getBlockState(addonPos);
+            if (!(addonState.getBlock() instanceof FabricMachineYieldAddonBlock)
+                    || !(serverLevel.getBlockEntity(addonPos) instanceof FabricMachineYieldAddonBlockEntity addon)) {
+                continue;
+            }
+
+            if (addonState.getValue(FabricMachineYieldAddonBlock.ADDON_USED)
+                    && !addon.getControllerPos().equals(worldPosition)) {
+                continue;
+            }
+
+            found.add(addonPos);
+        }
+
+        for (BlockPos previous : List.copyOf(connectedYieldAddons)) {
+            if (found.contains(previous)) continue;
+            BlockState previousState = serverLevel.getBlockState(previous);
+            if (previousState.getBlock() instanceof FabricMachineYieldAddonBlock
+                    && previousState.getValue(FabricMachineYieldAddonBlock.ADDON_USED)) {
+                serverLevel.setBlockAndUpdate(previous,
+                        previousState.setValue(FabricMachineYieldAddonBlock.ADDON_USED, false));
+            }
+            if (serverLevel.getBlockEntity(previous) instanceof FabricMachineYieldAddonBlockEntity addon) {
+                addon.clearController();
+            }
+        }
+
+        connectedYieldAddons.clear();
+        for (BlockPos addonPos : found) {
+            FabricMachineYieldAddonBlockEntity addon =
+                    (FabricMachineYieldAddonBlockEntity) serverLevel.getBlockEntity(addonPos);
+            addon.setControllerPos(worldPosition);
+            BlockState state = serverLevel.getBlockState(addonPos);
+            if (!state.getValue(FabricMachineYieldAddonBlock.ADDON_USED)) {
+                serverLevel.setBlockAndUpdate(addonPos,
+                        state.setValue(FabricMachineYieldAddonBlock.ADDON_USED, true));
+            }
+            connectedYieldAddons.add(addonPos);
+        }
+
+        hasByproductAddon = !connectedYieldAddons.isEmpty();
+        setChanged();
+    }
+
+    private void disconnectYieldAddons(ServerLevel serverLevel) {
+        for (BlockPos addonPos : List.copyOf(connectedYieldAddons)) {
+            BlockState state = serverLevel.getBlockState(addonPos);
+            if (state.getBlock() instanceof FabricMachineYieldAddonBlock
+                    && state.getValue(FabricMachineYieldAddonBlock.ADDON_USED)) {
+                serverLevel.setBlockAndUpdate(addonPos,
+                        state.setValue(FabricMachineYieldAddonBlock.ADDON_USED, false));
+            }
+            if (serverLevel.getBlockEntity(addonPos) instanceof FabricMachineYieldAddonBlockEntity addon) {
+                addon.clearController();
+            }
+        }
+        connectedYieldAddons.clear();
+        hasByproductAddon = false;
     }
 
     public void onCoreBroken(BlockPos brokenCore) {
@@ -133,6 +221,7 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
     public void onControllerBroken() {
         if (!(level instanceof ServerLevel serverLevel)) return;
         disconnectCores(serverLevel);
+        disconnectYieldAddons(serverLevel);
         setChanged();
     }
 
@@ -226,7 +315,16 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         }
 
         List<ItemStack> outputs = createOutputs(recipe);
-        if (outputs == null || !canFitOutputs(outputs)) {
+        if (outputs == null) {
+            setWorking(false);
+            return;
+        }
+        if (hasByproductAddon) {
+            for (int index = 1; index < outputs.size(); index++) {
+                outputs.get(index).grow(outputs.get(index).getCount());
+            }
+        }
+        if (!canFitOutputs(outputs)) {
             setWorking(false);
             return;
         }
@@ -347,6 +445,11 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         }
         output.putInt("Progress", progress);
         output.putString("ActiveRecipe", activeRecipe);
+        output.putBoolean("HasByproductAddon", hasByproductAddon);
+        var addonList = output.childrenList("ConnectedYieldAddons");
+        for (BlockPos addonPos : connectedYieldAddons) {
+            addonList.addChild().store("pos", BlockPos.CODEC, addonPos.subtract(worldPosition));
+        }
         var cores = output.childrenList("ConnectedCores");
         for (BlockPos corePos : connectedCores) {
             cores.addChild().store("pos", BlockPos.CODEC, corePos.subtract(worldPosition));
@@ -362,6 +465,12 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         }
         progress = Math.max(0, input.getIntOr("Progress", 0));
         activeRecipe = input.getStringOr("ActiveRecipe", "");
+        hasByproductAddon = input.getBooleanOr("HasByproductAddon", false);
+        connectedYieldAddons.clear();
+        for (var addonData : input.childrenListOrEmpty("ConnectedYieldAddons")) {
+            addonData.read("pos", BlockPos.CODEC)
+                    .ifPresent(offset -> connectedYieldAddons.add(worldPosition.offset(offset)));
+        }
         connectedCores.clear();
         for (var coreData : input.childrenListOrEmpty("ConnectedCores")) {
             coreData.read("pos", BlockPos.CODEC)

@@ -207,6 +207,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("bedrock_extractor"),
             new BedrockExtractorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block MACHINE_YIELD_ADDON_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("machine_yield_addon"),
+            new FabricMachineYieldAddonBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final Block MACHINE_CORE_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("machine_core_1"),
             new FabricMachineCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -254,6 +258,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<BedrockExtractorBlockEntity> BEDROCK_EXTRACTOR_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("bedrock_extractor"),
             FabricBlockEntityTypeBuilder.create(BedrockExtractorBlockEntity::new, BEDROCK_EXTRACTOR_BLOCK).build());
+
+    public static final BlockEntityType<FabricMachineYieldAddonBlockEntity> MACHINE_YIELD_ADDON_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("addon"),
+            FabricBlockEntityTypeBuilder.create(FabricMachineYieldAddonBlockEntity::new, MACHINE_YIELD_ADDON_BLOCK).build());
 
     public static final BlockEntityType<FabricMachineCoreBlockEntity> MACHINE_CORE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("machine_core"),
@@ -348,6 +356,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("bedrock_extractor"),
             new FabricGeoBlockItem(BEDROCK_EXTRACTOR_BLOCK, new Item.Properties(), "bedrock_extractor"));
 
+    public static final Item MACHINE_YIELD_ADDON_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("machine_yield_addon"),
+            new BlockItem(MACHINE_YIELD_ADDON_BLOCK, new Item.Properties()));
+
     public static final Item MACHINE_CORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("machine_core_1"),
             new BlockItem(MACHINE_CORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
@@ -412,6 +424,7 @@ public final class OritechFabricContent {
                         output.accept(BEDROCK_EXTRACTOR_ITEM);
                         output.accept(FRAGMENT_FORGE_ITEM);
                         output.accept(MACHINE_CORE_ITEM);
+                        output.accept(MACHINE_YIELD_ADDON_ITEM);
                     })
                     .build());
 
