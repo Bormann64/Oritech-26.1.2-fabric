@@ -36,8 +36,6 @@
       "id": "#enderio:plant_matter_brown",
       "required": false
     },
-    "oritech:soul_flowers",
-    "oritech:banana",
     "minecraft:wheat",
     "minecraft:dried_kelp",
     "minecraft:short_grass",
