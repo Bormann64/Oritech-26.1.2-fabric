@@ -1,7 +1,9 @@
 pluginManagement {
     repositories {
-        gradlePluginPortal()
+        // Fabric's plugin marker artifacts (including the 26.1+ Loom plugin)
+        // are published here; keep this repository before the Plugin Portal.
         maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
     }
 }
 
