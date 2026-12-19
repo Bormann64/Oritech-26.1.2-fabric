@@ -107,6 +107,14 @@ public final class AtomicForgeBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AtomicForgeBlockEntity forge) {
+            forge.releaseCores(level);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
     public void destroy(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AtomicForgeBlockEntity forge) {
             forge.releaseCores(level);
