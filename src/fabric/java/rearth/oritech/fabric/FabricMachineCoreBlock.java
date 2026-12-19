@@ -58,6 +58,21 @@ public final class FabricMachineCoreBlock extends BaseEntityBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide()) notifyController(level, pos, state);
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    private static void notifyController(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
+        if (state.getValue(USED)
+                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
+                && core.hasController()
+                && level.getBlockEntity(core.getControllerPos()) instanceof AtomicForgeBlockEntity forge) {
+            forge.onCoreBroken(level);
+        }
+    }
+
+    @Override
     public void destroy(net.minecraft.world.level.LevelAccessor level, BlockPos pos, BlockState state) {
         if (!level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core
