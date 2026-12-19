@@ -58,25 +58,24 @@ public final class BasicGeneratorBlockEntity extends FabricPoweredBlockEntity {
             setChanged();
         }
 
-        long remaining = Math.min(storedEnergy, MAX_EXTRACTION_PER_TICK);
-        if (remaining > 0) {
-            for (Direction direction : Direction.values()) {
-                var target = level.getBlockEntity(worldPosition.relative(direction));
-                if (target instanceof FabricEnergyReceiver receiver) {
-                    long moved = receiver.receiveEnergy(remaining);
-                    remaining -= moved;
-                    if (remaining <= 0) break;
-                }
-            }
-
-            long extracted = Math.min(storedEnergy, Math.min(MAX_EXTRACTION_PER_TICK, storedEnergy - remaining));
-            if (extracted > 0) {
-                storedEnergy -= extracted;
-                setChanged();
+        long offered = Math.min(storedEnergy, MAX_EXTRACTION_PER_TICK);
+        long remaining = offered;
+        for (Direction direction : Direction.values()) {
+            if (remaining <= 0) break;
+            var target = level.getBlockEntity(worldPosition.relative(direction));
+            if (target instanceof FabricEnergyReceiver receiver) {
+                long moved = Math.max(0, Math.min(remaining, receiver.receiveEnergy(remaining)));
+                remaining -= moved;
             }
         }
 
-        working = burnTime > 0;
+        long extracted = offered - remaining;
+        if (extracted > 0) {
+            storedEnergy -= extracted;
+            setChanged();
+        }
+
+        setWorking(burnTime > 0);
     }
 
     public int getBurnTime() {
