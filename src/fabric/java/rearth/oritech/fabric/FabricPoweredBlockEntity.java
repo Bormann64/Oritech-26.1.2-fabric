@@ -1,0 +1,77 @@
+package rearth.oritech.fabric;
+
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.util.GeckoLibUtil;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+public abstract class FabricPoweredBlockEntity extends BlockEntity implements GeoBlockEntity, FabricEnergyReceiver {
+    protected static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+    protected static final RawAnimation WORKING = RawAnimation.begin().thenLoop("working");
+
+    protected final AnimatableInstanceCache animatableCache = GeckoLibUtil.createInstanceCache(this);
+    protected long storedEnergy;
+    protected final long energyCapacity;
+    protected boolean working;
+
+    private final AnimationController<FabricPoweredBlockEntity> animationController =
+            new AnimationController<>(this, "machine", 0,
+                    state -> state.setAndContinue(isWorking() ? WORKING : IDLE));
+
+    protected FabricPoweredBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, long energyCapacity) {
+        super(type, pos, state);
+        this.energyCapacity = energyCapacity;
+    }
+
+    @Override
+    public long receiveEnergy(long maxReceive) {
+        if (maxReceive <= 0) return 0;
+        long accepted = Math.min(maxReceive, energyCapacity - storedEnergy);
+        if (accepted <= 0) return 0;
+        storedEnergy += accepted;
+        setChanged();
+        return accepted;
+    }
+
+    public long getStoredEnergy() {
+        return storedEnergy;
+    }
+
+    public long getEnergyCapacity() {
+        return energyCapacity;
+    }
+
+    public boolean isWorking() {
+        return working;
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putLong("OritechEnergy", storedEnergy);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        storedEnergy = Math.max(0, Math.min(energyCapacity, input.getLongOr("OritechEnergy", 0L)));
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(animationController);
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return animatableCache;
+    }
+}
