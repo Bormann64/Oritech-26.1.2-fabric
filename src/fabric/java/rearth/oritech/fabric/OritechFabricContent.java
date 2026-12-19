@@ -198,6 +198,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("lava_generator"),
             new LavaGeneratorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block BIO_GENERATOR_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("bio_generator"),
+            new BioGeneratorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
+    public static final Block LAVA_GENERATOR_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("lava_generator"),
+            new LavaGeneratorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final Block ENERGY_PIPE_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("energy_pipe"),
             new EnergyPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
@@ -278,6 +286,14 @@ public final class OritechFabricContent {
     public static final BlockEntityType<BasicGeneratorBlockEntity> BASIC_GENERATOR_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("basic_generator"),
             FabricBlockEntityTypeBuilder.create(BasicGeneratorBlockEntity::new, BASIC_GENERATOR_BLOCK).build());
+
+    public static final BlockEntityType<BioGeneratorBlockEntity> BIO_GENERATOR_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("bio_generator"),
+            FabricBlockEntityTypeBuilder.create(BioGeneratorBlockEntity::new, BIO_GENERATOR_BLOCK).build());
+
+    public static final BlockEntityType<LavaGeneratorBlockEntity> LAVA_GENERATOR_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("lava_generator"),
+            FabricBlockEntityTypeBuilder.create(LavaGeneratorBlockEntity::new, LAVA_GENERATOR_BLOCK).build());
 
     public static final BlockEntityType<BioGeneratorBlockEntity> BIO_GENERATOR_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("bio_generator"),
@@ -428,6 +444,14 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("lava_generator"),
             new FabricGeoBlockItem(LAVA_GENERATOR_BLOCK, new Item.Properties(), "lava_generator"));
 
+    public static final Item BIO_GENERATOR_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("bio_generator"),
+            new FabricGeoBlockItem(BIO_GENERATOR_BLOCK, new Item.Properties(), "bio_generator"));
+
+    public static final Item LAVA_GENERATOR_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("lava_generator"),
+            new FabricGeoBlockItem(LAVA_GENERATOR_BLOCK, new Item.Properties(), "lava_generator"));
+
     public static final Item ENERGY_PIPE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("energy_pipe"),
             new BlockItem(ENERGY_PIPE_BLOCK, new Item.Properties()));
@@ -539,6 +563,8 @@ public final class OritechFabricContent {
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(BIO_GENERATOR_ITEM);
                         output.accept(LAVA_GENERATOR_ITEM);
+                        output.accept(BIO_GENERATOR_ITEM);
+                        output.accept(LAVA_GENERATOR_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
                         output.accept(FLUID_PIPE_ITEM);
@@ -582,6 +608,9 @@ public final class OritechFabricContent {
                 (generator, side) -> ContainerStorage.of(generator.getAutomationInventory(), side),
                 BIO_GENERATOR_TYPE);
         ItemStorage.SIDED.registerForBlockEntity(
+                (generator, side) -> ContainerStorage.of(generator.getAutomationInventory(), side),
+                BIO_GENERATOR_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
                 (pulverizer, side) -> ContainerStorage.of(pulverizer.getAutomationInventory(), side),
                 PULVERIZER_TYPE);
         ItemStorage.SIDED.registerForBlockEntity(
@@ -594,6 +623,9 @@ public final class OritechFabricContent {
         FluidStorage.SIDED.registerForBlockEntity(
                 (tank, side) -> tank.getFluidStorage(),
                 FLUID_TANK_TYPE);
+        FluidStorage.SIDED.registerForBlockEntity(
+                (generator, side) -> generator.getFluidStorage(),
+                LAVA_GENERATOR_TYPE);
         FluidStorage.SIDED.registerForBlockEntity(
                 (generator, side) -> generator.getFluidStorage(),
                 LAVA_GENERATOR_TYPE);
