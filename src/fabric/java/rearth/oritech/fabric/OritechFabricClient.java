@@ -39,6 +39,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/bedrock_extractor"))));
 
+        BlockEntityRenderers.register(OritechFabricContent.FRAGMENT_FORGE_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/fragment_forge"))));
+
         BlockEntityRenderers.register(OritechFabricContent.REFINERY_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/refinery"))));
