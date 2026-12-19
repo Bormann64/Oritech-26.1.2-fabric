@@ -52,6 +52,12 @@ public final class BasicGeneratorBlockEntity extends FabricPoweredBlockEntity {
         return true;
     }
 
+    @Override
+    public long receiveEnergy(long maxReceive) {
+        // Basic generators are sources, not storage sinks.
+        return 0;
+    }
+
     public void serverTick(ServerLevel level) {
         ItemStack fuel = fuelInventory.getItem(0);
         if (storedEnergy < energyCapacity && burnTime <= 0 && !fuel.isEmpty()) {
