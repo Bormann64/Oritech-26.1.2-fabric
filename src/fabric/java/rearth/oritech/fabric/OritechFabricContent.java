@@ -238,6 +238,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("refinery"),
             new RefineryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block REFINERY_CHAMBER_MODULE_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("refinery_chamber_module"),
+            new RefineryChamberModuleBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final Block INDUSTRIAL_CHILLER_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("industrial_chiller"),
             new IndustrialChillerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -314,6 +318,11 @@ public final class OritechFabricContent {
     public static final BlockEntityType<RefineryBlockEntity> REFINERY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("refinery"),
             FabricBlockEntityTypeBuilder.create(RefineryBlockEntity::new, REFINERY_BLOCK).build());
+
+    public static final BlockEntityType<RefineryChamberModuleBlockEntity> REFINERY_CHAMBER_MODULE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("refinery_chamber_module"),
+            FabricBlockEntityTypeBuilder.create(RefineryChamberModuleBlockEntity::new,
+                    REFINERY_CHAMBER_MODULE_BLOCK).build());
 
     public static final BlockEntityType<IndustrialChillerBlockEntity> INDUSTRIAL_CHILLER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("industrial_chiller"),
@@ -443,6 +452,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("refinery"),
             new FabricGeoBlockItem(REFINERY_BLOCK, new Item.Properties(), "refinery"));
 
+    public static final Item REFINERY_CHAMBER_MODULE_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("refinery_chamber_module"),
+            new FabricGeoBlockItem(REFINERY_CHAMBER_MODULE_BLOCK, new Item.Properties(), "refinery_chamber_module"));
+
     public static final Item INDUSTRIAL_CHILLER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("industrial_chiller"),
             new FabricGeoBlockItem(INDUSTRIAL_CHILLER_BLOCK, new Item.Properties(), "industrial_chiller"));
@@ -512,6 +525,7 @@ public final class OritechFabricContent {
                         output.accept(BEDROCK_EXTRACTOR_ITEM);
                         output.accept(FRAGMENT_FORGE_ITEM);
                         output.accept(REFINERY_ITEM);
+                        output.accept(REFINERY_CHAMBER_MODULE_ITEM);
                         output.accept(INDUSTRIAL_CHILLER_ITEM);
                         output.accept(ATOMIC_FORGE_ITEM);
                         output.accept(MACHINE_CORE_1_ITEM);
@@ -554,6 +568,9 @@ public final class OritechFabricContent {
         FluidStorage.SIDED.registerForBlockEntity(
                 (refinery, side) -> refinery.getFluidStorage(side),
                 REFINERY_TYPE);
+        FluidStorage.SIDED.registerForBlockEntity(
+                (module, side) -> module.getFluidStorage(),
+                REFINERY_CHAMBER_MODULE_TYPE);
         FluidStorage.SIDED.registerForBlockEntity(
                 (chiller, side) -> chiller.getFluidInputStorage(),
                 INDUSTRIAL_CHILLER_TYPE);
