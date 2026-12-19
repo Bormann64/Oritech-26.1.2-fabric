@@ -407,6 +407,9 @@ public final class OritechFabricContent {
                         output.accept(TUNGSTEN_RESOURCE_NODE_ITEM);
                         output.accept(TITANIUM_RESOURCE_NODE_ITEM);
                         output.accept(URANITE_CRYSTAL_ITEM);
+                        for (Item bucket : OritechFabricFluids.allBuckets()) {
+                            output.accept(bucket);
+                        }
                     })
                     .build());
 
