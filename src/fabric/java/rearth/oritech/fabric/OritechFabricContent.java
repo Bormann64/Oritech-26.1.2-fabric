@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -97,6 +98,11 @@ public final class OritechFabricContent {
             "plutonium_dust"
     );
 
+    public static final TagKey<Block> CUTTER_LOGS_TAG = TagKey.create(
+            Registries.BLOCK, OritechFabric.id("mineable/cutter_logs"));
+    public static final TagKey<Block> CUTTER_LEAVES_TAG = TagKey.create(
+            Registries.BLOCK, OritechFabric.id("mineable/cutter_leaves"));
+
     // Oritech's original natural ore blocks. Their existing blockstates,
     // models and loot tables are kept in the shared resource tree.
     public static final Block NICKEL_ORE_BLOCK = Registry.register(
@@ -143,6 +149,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("assembler"),
             new AssemblerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block TREE_CUTTER_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("tree_cutter"),
+            new TreeCutterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
             FabricBlockEntityTypeBuilder.create(PulverizerBlockEntity::new, PULVERIZER_BLOCK).build());
@@ -170,6 +180,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<AssemblerBlockEntity> ASSEMBLER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("assembler"),
             FabricBlockEntityTypeBuilder.create(AssemblerBlockEntity::new, ASSEMBLER_BLOCK).build());
+
+    public static final BlockEntityType<TreeCutterBlockEntity> TREE_CUTTER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("tree_cutter"),
+            FabricBlockEntityTypeBuilder.create(TreeCutterBlockEntity::new, TREE_CUTTER_BLOCK).build());
 
     public static final Item NICKEL_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
@@ -215,6 +229,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("assembler"),
             new FabricGeoBlockItem(ASSEMBLER_BLOCK, new Item.Properties(), "assembler"));
 
+    public static final Item TREE_CUTTER_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("tree_cutter"),
+            new FabricGeoBlockItem(TREE_CUTTER_BLOCK, new Item.Properties(), "tree_cutter"));
+
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
             CreativeModeTab.builder(CreativeModeTab.Row.TOP, 1)
@@ -245,6 +263,7 @@ public final class OritechFabricContent {
                         output.accept(POWERED_FURNACE_ITEM);
                         output.accept(FOUNDRY_ITEM);
                         output.accept(ASSEMBLER_ITEM);
+                        output.accept(TREE_CUTTER_ITEM);
                     })
                     .build());
 
@@ -273,6 +292,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (assembler, side) -> ContainerStorage.of(assembler.getAutomationInventory(), side),
                 ASSEMBLER_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (cutter, side) -> ContainerStorage.of(cutter.getAutomationInventory(), side),
+                TREE_CUTTER_TYPE);
     }
 
     public static int materialItemCount() {
