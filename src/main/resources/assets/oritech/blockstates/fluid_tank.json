@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "oritech:block/fluid_tank" }
+  }
+}
