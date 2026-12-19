@@ -1,6 +1,8 @@
 package rearth.oritech.fabric;
 
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -134,6 +136,15 @@ public final class OritechFabricContent {
         for (String path : MATERIAL_ITEMS) {
             Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path), new Item(new Item.Properties()));
         }
+
+        // Hoppers and other Fabric Transfer API consumers can insert fuel/input
+        // from the top and extract pulverizer outputs from the bottom.
+        ItemStorage.SIDED.registerForBlockEntity(
+                (generator, side) -> ContainerStorage.of(generator.getAutomationInventory(), side),
+                BASIC_GENERATOR_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (pulverizer, side) -> ContainerStorage.of(pulverizer.getAutomationInventory(), side),
+                PULVERIZER_TYPE);
     }
 
     public static int materialItemCount() {
