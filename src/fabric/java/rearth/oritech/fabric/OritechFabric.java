@@ -15,6 +15,8 @@ public final class OritechFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Recipe types and serializers must exist before datapack recipes are loaded.
+        FabricOritechRecipes.register();
         OritechFabricContent.registerItems();
         OritechFabricWorldgen.register();
         LOGGER.info("Oritech Fabric initialized: {} materials, machines and worldgen features registered.",
