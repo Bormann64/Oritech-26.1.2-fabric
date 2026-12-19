@@ -15,6 +15,7 @@ public final class OritechFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        OritechFabricFluids.register();
         OritechFabricContent.registerItems();
         OritechFabricWorldgen.register();
         LOGGER.info("Oritech Fabric initialized: {} materials, machines and worldgen features registered.",
