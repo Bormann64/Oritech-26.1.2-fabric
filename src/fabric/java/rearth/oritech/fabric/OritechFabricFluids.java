@@ -102,7 +102,7 @@ public final class OritechFabricFluids {
         return List.copyOf(BUCKETS.values());
     }
 
-    private static final class OritechFluid extends FlowingFluid {
+    private abstract static class OritechFluid extends FlowingFluid {
         private final String path;
 
         private OritechFluid(String path) {
