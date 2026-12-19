@@ -182,6 +182,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.BLOCK, OritechFabric.id("atomic_forge"),
             new AtomicForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
 
+    public static final Block BIOMASS_BLOCK = Registry.register(
+            BuiltInRegistries.BLOCK, OritechFabric.id("biomass_block"),
+            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).sound(net.minecraft.world.level.block.SoundType.MOSS)));
+
     public static final Block PULVERIZER_BLOCK = Registry.register(
             BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
             new PulverizerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
@@ -428,6 +432,10 @@ public final class OritechFabricContent {
             BuiltInRegistries.ITEM, OritechFabric.id("atomic_forge"),
             new FabricGeoBlockItem(ATOMIC_FORGE_BLOCK, new Item.Properties(), "atomic_forge"));
 
+    public static final Item BIOMASS_BLOCK_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("biomass_block"),
+            new BlockItem(BIOMASS_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+
     public static final Item PULVERIZER_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
             new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
@@ -560,6 +568,7 @@ public final class OritechFabricContent {
                     .icon(() -> new ItemStack(PULVERIZER_ITEM))
                     .displayItems((parameters, output) -> {
                         output.accept(PULVERIZER_ITEM);
+                        output.accept(BIOMASS_BLOCK_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(BIO_GENERATOR_ITEM);
                         output.accept(LAVA_GENERATOR_ITEM);
