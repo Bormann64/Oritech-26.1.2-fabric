@@ -1,7 +1,6 @@
 {
   "variants": {
-    "": {
-      "model": "oritech:block/machine_core_3"
-    }
+    "core_used=false": { "model": "oritech:block/machine_core_3" },
+    "core_used=true": { "model": "oritech:block/machine_core_3" }
   }
 }
