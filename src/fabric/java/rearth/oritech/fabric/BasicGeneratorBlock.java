@@ -53,6 +53,7 @@ public final class BasicGeneratorBlock extends BaseEntityBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (level.getBlockEntity(pos) instanceof BasicGeneratorBlockEntity generator) {
             player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
                     "Oritech Basic Generator · " + generator.getStoredEnergy() + "/" + generator.getEnergyCapacity() +
