@@ -14,6 +14,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.AmethystClusterBlock;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
@@ -184,6 +187,25 @@ public final class OritechFabricContent {
     public static final BlockEntityType<TreeCutterBlockEntity> TREE_CUTTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("tree_cutter"),
             FabricBlockEntityTypeBuilder.create(TreeCutterBlockEntity::new, TREE_CUTTER_BLOCK).build());
+
+    private static Item registerResourceNodeItem(String path, Block block) {
+        return Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path),
+                new BlockItem(block, new Item.Properties().useBlockDescriptionPrefix()));
+    }
+    public static final Item REDSTONE_RESOURCE_NODE_ITEM = registerResourceNodeItem("redstone_resource_node", REDSTONE_RESOURCE_NODE_BLOCK);
+    public static final Item LAPIS_RESOURCE_NODE_ITEM = registerResourceNodeItem("resource_node_lapis", LAPIS_RESOURCE_NODE_BLOCK);
+    public static final Item IRON_RESOURCE_NODE_ITEM = registerResourceNodeItem("iron_resource_node", IRON_RESOURCE_NODE_BLOCK);
+    public static final Item COAL_RESOURCE_NODE_ITEM = registerResourceNodeItem("coal_resource_node", COAL_RESOURCE_NODE_BLOCK);
+    public static final Item GOLD_RESOURCE_NODE_ITEM = registerResourceNodeItem("gold_resource_node", GOLD_RESOURCE_NODE_BLOCK);
+    public static final Item EMERALD_RESOURCE_NODE_ITEM = registerResourceNodeItem("emerald_resource_node", EMERALD_RESOURCE_NODE_BLOCK);
+    public static final Item DIAMOND_RESOURCE_NODE_ITEM = registerResourceNodeItem("diamond_resource_node", DIAMOND_RESOURCE_NODE_BLOCK);
+    public static final Item COPPER_RESOURCE_NODE_ITEM = registerResourceNodeItem("copper_resource_node", COPPER_RESOURCE_NODE_BLOCK);
+    public static final Item NICKEL_RESOURCE_NODE_ITEM = registerResourceNodeItem("nickel_resource_node", NICKEL_RESOURCE_NODE_BLOCK);
+    public static final Item PLATINUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("platinum_resource_node", PLATINUM_RESOURCE_NODE_BLOCK);
+    public static final Item URANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("uranium_resource_node", URANIUM_RESOURCE_NODE_BLOCK);
+    public static final Item URANITE_CRYSTAL_ITEM = Registry.register(
+            BuiltInRegistries.ITEM, OritechFabric.id("uranite_crystal"),
+            new BlockItem(URANITE_CRYSTAL_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
 
     public static final Item NICKEL_ORE_ITEM = Registry.register(
             BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
