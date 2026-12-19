@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "s": "oritech:steel_ingot",
+    "g": "minecraft:glass"
+  },
+  "pattern": [
+    "sss",
+    "sgs",
+    "sss"
+  ],
+  "result": {
+    "id": "oritech:fluid_tank"
+  }
+}
