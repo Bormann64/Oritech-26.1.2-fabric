@@ -24,6 +24,7 @@ public final class OritechFabricFluids {
 
     private static boolean registered;
     private static final List<Fluid> REGISTERED_FLUIDS = new ArrayList<>();
+    private static final List<Item> REGISTERED_BUCKETS = new ArrayList<>();
 
     public static void register() {
         if (registered) return;
@@ -71,6 +72,7 @@ public final class OritechFabricFluids {
         Item bucket = new BucketItem(source, new Item.Properties()
                 .craftRemainder(Items.BUCKET).stacksTo(1));
         Registry.register(BuiltInRegistries.ITEM, bucketId, bucket);
+        REGISTERED_BUCKETS.add(bucket);
 
         REGISTERED_FLUIDS.add(source);
         REGISTERED_FLUIDS.add(flowing);
@@ -82,5 +84,9 @@ public final class OritechFabricFluids {
 
     public static Fluid get(String path) {
         return BuiltInRegistries.FLUID.getValue(OritechFabric.id(path));
+    }
+
+    public static List<Item> allBuckets() {
+        return List.copyOf(REGISTERED_BUCKETS);
     }
 }
