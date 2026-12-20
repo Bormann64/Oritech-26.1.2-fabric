@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -260,6 +261,12 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return interfaceVariant ? new EnergyPipeBlockEntity(pos, state) : null;
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
+                                       boolean includeData, Player player) {
+        return new ItemStack(getNormalBlock());
     }
 
     @SuppressWarnings("unchecked")

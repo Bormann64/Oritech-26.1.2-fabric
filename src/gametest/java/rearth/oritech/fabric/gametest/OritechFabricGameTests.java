@@ -1413,8 +1413,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The initial Energy Pipe network must contain exactly one output endpoint");
 
         helper.setBlock(secondTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.assertTrue(helper.getBlockEntity(firstPipePos, EnergyPipeBlockEntity.class) != null
+                        && helper.getBlockEntity(secondPipePos) == null,
+                "Only the machine-facing connection variant may own an energy buffer; ordinary segments remain node-only");
         EnergyPipeNetworkCache.NetworkSnapshot afterAddition =
-                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
         int afterAdditionBuildCount = EnergyPipeNetworkCache.getBuildCount(helper.getLevel());
         helper.assertTrue(afterAddition != initial && afterAddition.targets().size() == 2
                         && afterAdditionBuildCount > firstBuildCount,
@@ -2263,6 +2266,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(energyNetwork == energyShared && superNetwork == superShared,
                 "Each tier must share one snapshot across both ends of its duct-connected network");
+        helper.assertTrue(helper.getBlockEntity(energyDuctPos) == null,
+                "An Energy Pipe duct is a full-block network node and must not own an energy buffer");
+        helper.assertTrue(helper.getBlockEntity(energyDuctPos.west()) == null
+                        && helper.getBlockEntity(energyDuctPos.east()) == null,
+                "Ordinary pipe segments beside the duct must remain buffer-free network nodes");
         helper.assertTrue(energyNetwork.nodes().size() == 3 && energyNetwork.targets().size() == 2
                         && energyNetwork.nodes().contains(helper.absolutePos(energyDuctPos)),
                 "The Energy Pipe network must traverse its full-block duct and discover both machine ports");
