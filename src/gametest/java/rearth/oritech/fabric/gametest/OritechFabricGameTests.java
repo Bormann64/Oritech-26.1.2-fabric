@@ -1231,6 +1231,34 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void existingMachinesExposeTheirOriginalEnergyInsertionLimits(GameTestHelper helper) {
+        BlockPos pumpPos = new BlockPos(2, 2, 2);
+        BlockPos pulverizerPos = pumpPos.east();
+        helper.setBlock(pumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pulverizerPos, OritechFabricContent.PULVERIZER_BLOCK);
+
+        EnergyStorage pumpStorage = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(pumpPos), Direction.WEST);
+        EnergyStorage pulverizerStorage = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(pulverizerPos), Direction.WEST);
+        helper.assertTrue(pumpStorage != null && pulverizerStorage != null,
+                "Pump and Pulverizer must both expose their existing Oritech buffers through the sided Energy API");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(pumpStorage.insert(5_000L, transaction) == PumpBlockEntity.MAX_ENERGY_RECEIVE_PER_TICK,
+                    "The Pump Energy API adapter must preserve its 1,000-per-operation insertion limit");
+            helper.assertTrue(pulverizerStorage.insert(5_000L, transaction) == 256L,
+                    "The Pulverizer Energy API adapter must preserve its 256-per-operation insertion limit");
+            transaction.commit();
+        }
+
+        helper.assertTrue(pumpStorage.getAmount() == PumpBlockEntity.MAX_ENERGY_RECEIVE_PER_TICK
+                        && pulverizerStorage.getAmount() == 256L,
+                "Committed sided API transfers must update the machines' original energy buffers");
+        helper.succeed();
+    }
+
+    @GameTest
     public void energyPipeSharesNetworkCacheAndRotatesTargets(GameTestHelper helper) {
         BlockPos firstPipePos = new BlockPos(2, 2, 2);
         BlockPos secondPipePos = firstPipePos.east();
