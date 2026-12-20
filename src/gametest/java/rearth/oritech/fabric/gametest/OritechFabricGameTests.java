@@ -17,6 +17,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 
 import rearth.oritech.fabric.FabricFluidTank;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
@@ -24,6 +27,7 @@ import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
 import rearth.oritech.fabric.OritechFabric;
@@ -358,6 +362,44 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && refinery.getModuleTank(1).fluid()
                         .equals(FluidVariant.of(OritechFabricFluids.source("sheol_fire"))),
                 "The third recipe output must go into chamber B");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeTransfersBufferedItemsBetweenInventories(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, Blocks.BARREL);
+        helper.setBlock(1, 0, 0, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(2, 0, 0, Blocks.BARREL);
+
+        BarrelBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);
+        BarrelBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(2, 0, 0), BarrelBlockEntity.class);
+        ItemPipeBlockEntity pipe =
+                helper.getBlockEntity(new BlockPos(1, 0, 0), ItemPipeBlockEntity.class);
+        helper.assertTrue(source != null && destination != null && pipe != null,
+                "Both barrels and the item pipe block entity must be created");
+
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
+
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getItem(0).getCount() == 8,
+                "The pipe must extract no more than its 16-item per-tick transfer limit");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 16,
+                "Extracted items must be held in the pipe buffer before delivery");
+
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getItem(0).getCount() == 16,
+                "The pipe must route buffered items to a connected inventory");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Successfully delivered items must leave the pipe buffer");
+
+        pipe.serverTick(helper.getLevel());
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getItem(0).isEmpty(),
+                "The remaining source items must be extracted on a later tick");
+        helper.assertTrue(destination.getItem(0).getCount() == 24,
+                "The full item stack must eventually reach the destination");
         helper.succeed();
     }
 
