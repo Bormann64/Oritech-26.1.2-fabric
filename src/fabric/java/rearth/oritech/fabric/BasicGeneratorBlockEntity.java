@@ -53,6 +53,11 @@ public final class BasicGeneratorBlockEntity extends FabricPoweredBlockEntity {
     }
 
     @Override
+    protected long getMaxEnergyInsertion() {
+        return 0L;
+    }
+
+    @Override
     public long receiveEnergy(long maxReceive) {
         // Basic generators are sources, not storage sinks.
         return 0;
