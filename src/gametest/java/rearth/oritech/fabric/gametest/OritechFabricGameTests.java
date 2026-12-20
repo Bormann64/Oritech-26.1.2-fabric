@@ -6,6 +6,8 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
@@ -66,6 +68,48 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     private static final long BUCKET = 81_000L;
     private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
     private static final FluidVariant LAVA = FluidVariant.of(Fluids.LAVA);
+
+
+    /**
+     * Test-only source that simulates a full extraction, then returns only half
+     * of the amount during the real extraction in the same root transaction.
+     */
+    private static final class MisbehavingFluidSource extends SingleFluidStorage {
+        private int extractionCalls;
+
+        private MisbehavingFluidSource(long initialAmount) {
+            try (Transaction transaction = Transaction.openOuter()) {
+                if (insert(WATER, initialAmount, transaction) != initialAmount) {
+                    throw new IllegalStateException("Could not initialize adversarial fluid source");
+                }
+                transaction.commit();
+            }
+        }
+
+        @Override
+        protected long getCapacity(FluidVariant variant) {
+            return BUCKET * 4L;
+        }
+
+        @Override
+        public long extract(FluidVariant extractedVariant, long maxAmount, TransactionContext transaction) {
+            extractionCalls++;
+            long permittedAmount = extractionCalls == 2 ? maxAmount / 2L : maxAmount;
+            return super.extract(extractedVariant, permittedAmount, transaction);
+        }
+
+        @Override
+        protected void onFinalCommit() {
+        }
+
+        private int extractionCalls() {
+            return extractionCalls;
+        }
+
+        private long amount() {
+            return getAmount();
+        }
+    }
 
     private static int getPipeSideValue(BlockState state, Direction side) {
         return switch (side) {
@@ -1294,6 +1338,88 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Direct source-side routing must not use the legacy segment buffer");
         helper.succeed();
     }
+    @GameTest
+    public void fluidPipeRollsBackTargetInsertsWhenSourceMisreportsExtraction(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos sourcePos = pipePos.west();
+        BlockPos northOutputPos = pipePos.north();
+        BlockPos eastOutputPos = pipePos.east();
+        helper.setBlock(sourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(northOutputPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(eastOutputPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity northOutput = helper.getBlockEntity(northOutputPos, PumpBlockEntity.class);
+        PumpBlockEntity eastOutput = helper.getBlockEntity(eastOutputPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe = helper.getBlockEntity(pipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(northOutput != null && eastOutput != null && pipe != null,
+                "Both output Pumps and the Fluid Pipe interface must exist");
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(pipePos)).getBlock()
+                        instanceof FluidPipeConnectionBlock,
+                "The source pipe must be promoted to its dedicated interface");
+
+        FluidPipeConnectionBlock interfaceBlock =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(pipePos), Direction.WEST),
+                "The west side must be configured as the extraction source");
+
+        long halfTransfer = FluidPipeBlockEntity.TRANSFER_PER_TICK / 2L;
+        long expectedTargetAmount = PumpBlockEntity.FLUID_CAPACITY - halfTransfer;
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(northOutput.getFluidStorage().insert(
+                            WATER, expectedTargetAmount, transaction) == expectedTargetAmount,
+                    "The north output must have exactly half a transfer of free capacity");
+            helper.assertTrue(eastOutput.getFluidStorage().insert(
+                            WATER, expectedTargetAmount, transaction) == expectedTargetAmount,
+                    "The east output must have exactly half a transfer of free capacity");
+            transaction.commit();
+        }
+
+        MisbehavingFluidSource source = new MisbehavingFluidSource(
+                FluidPipeBlockEntity.TRANSFER_PER_TICK);
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2
+                        && network.targets().stream().anyMatch(target -> target.machinePos().equals(helper.absolutePos(northOutputPos)))
+                        && network.targets().stream().anyMatch(target -> target.machinePos().equals(helper.absolutePos(eastOutputPos))),
+                "The source transaction must attempt both partially available output targets");
+
+        long moved;
+        try {
+            Method transferMethod = FluidPipeBlockEntity.class.getDeclaredMethod(
+                    "transferSourceToNetwork",
+                    net.minecraft.server.level.ServerLevel.class,
+                    BlockPos.class,
+                    Storage.class,
+                    List.class,
+                    int.class,
+                    long.class);
+            transferMethod.setAccessible(true);
+            moved = (long) transferMethod.invoke(
+                    pipe,
+                    helper.getLevel(),
+                    helper.absolutePos(sourcePos),
+                    source,
+                    network.targets(),
+                    0,
+                    FluidPipeBlockEntity.TRANSFER_PER_TICK);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not invoke the source-side transaction for its adversarial test", exception);
+        }
+
+        helper.assertTrue(source.extractionCalls() == 2,
+                "The handler must first simulate extraction and then misreport the real extraction");
+        helper.assertTrue(moved == 0L && source.amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "A source mismatch must abort the transaction without consuming any source fluid");
+        helper.assertTrue(northOutput.getFluidStorage().amount() == expectedTargetAmount
+                        && eastOutput.getFluidStorage().amount() == expectedTargetAmount,
+                "All target inserts made before the mismatch must roll back together");
+        helper.assertTrue(pipe.getFluidStorage().amount() == 0L,
+                "A failed source-side transaction must not stage fluid in the pipe buffer");
+        helper.succeed();
+    }
+
     @GameTest
     public void fluidPipeRotatesCachedTargetsBetweenTransferAttempts(GameTestHelper helper) {
         BlockPos pipePos = new BlockPos(2, 2, 2);
