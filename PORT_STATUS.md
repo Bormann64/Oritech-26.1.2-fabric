@@ -4,9 +4,9 @@
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
 **Последняя зелёная проверенная кодовая ревизия:** `51ee37def22f1ff20094a10b2a61fdcccad5c4f5` (Actions #400: success, `BUILD SUCCESSFUL`, 65/65 required GameTests).  
-**Фактический HEAD ветки до этого обновления статуса:** `280a28af9d50ba4158b8eefb1fa30f3ea66ec7ba` (документационные коммиты после кодовой ревизии; сам статус будет следующим документационным commit).  
-**Последняя попытка CI для кода:** commit `56a1524a6d70f35192013ac056c29681504f4a47`, Actions [#407](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50664047220) — failure: сервер запустился, 68 GameTests завершились, 1 required test упал; `bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak` продолжает падать на проверке расходования 15 machine cores, несмотря на добавленный `player.setGameMode(SURVIVAL)`. Последняя зелёная проверка кода остаётся Actions #400 для `51ee37de`.  
-**Важно:** этот документ обновляется отдельным документационным коммитом поверх указанной ревизии. При возобновлении работы всё равно следует проверить фактический HEAD ветки.
+**Фактический HEAD ветки перед этим обновлением статуса:** `db41539a24b09a11774182108af59f1151089589` (кодовый коммит с исправлением тестовой подготовки Big Solar Panel).  
+**Последняя попытка CI для кода:** commit `db41539a24b09a11774182108af59f1151089589`, Actions [#408](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50668491511) — `in_progress`; сборка и итог GameTests ещё не подтверждены. Предыдущий запуск Actions #407 для `56a1524a` завершился failure: 68 GameTests, 1 failed (`bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak` на расходовании 15 machine cores).  
+**Важно:** этот документ обновляется отдельным documentation-only commit поверх указанной кодовой ревизии; workflow не запускается на Markdown-only изменения. При возобновлении работы всё равно следует проверить фактический HEAD ветки и завершение Actions #408.
 
 ## 1. Сборка и автоматические игровые тесты
 
@@ -222,11 +222,13 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Player pose: `ZiplineRenderState` и три client mixins переносят riding state в `AvatarRenderState` и выставляют руки/ноги/корпус в hanging pose. Код и mixin metadata компилируются, но runtime injection не проверен запуском клиента.
 - Actions #400 (`50657174832`) для кодового HEAD `51ee37de` завершился success: `BUILD SUCCESSFUL`, 65/65 required GameTests passed. Важно: это compile + dedicated-server test подтверждение, не доказательство клиентского runtime поведения.
 
-### Блокирующее незавершённое действие перед следующим inventory-pass
+### Блокирующий шаг: подтверждение исправления Big Solar Panel GameTest
 
-- Текущий кодовый блокер — GameTest Big Solar Panel из `OritechFabricGameTests.java`. В commit `56a1524a` mock ServerPlayer дополнительно переводится в Survival через `setGameMode`, но Actions #407 повторно показал то же падение: inventory stack не стал empty после 15 вызовов `placeNextCore`. Поэтому предыдущая гипотеза о Creative game mode не подтвердилась как достаточное исправление.
-- Сборка дошла до запуска dedicated-server GameTests; итог — 68 tests complete, 1 required test failed. Не считать кодовую ревизию `56a1524a` зелёной.
-- **Следующее конкретное действие:** адресно проверить, как `makeMockServerPlayerInLevel()` и `ServerPlayer.setGameMode` обновляют `Abilities.instabuild` в этой версии Minecraft; исправить setup тестового игрока или саму проверку расхода предметов так, чтобы тест соответствовал реальному контракту `placeNextCore`. Затем повторить Actions и добиться зелёного результата. Только после этого продолжить inventory-pass, описанный ниже.
+- Предыдущая попытка `56a1524a` / Actions #407 завершилась failure: dedicated server запустился, завершились 68 GameTests, 1 required test failed — `bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak`, проверка расходования 15 cores.
+- Причина локализована в тестовой подготовке игрока. `BigSolarPanelBlockEntity.placeNextCore` списывает предмет только при `!player.isCreative()`; upstream `MultiblockMachineController.tryPlaceNextCore` использует тот же контракт и main-hand stack. В GameTest одного `setGameMode(SURVIVAL)` оказалось недостаточно: mock player сохранил creative ability flag.
+- В кодовом commit `db41539a24b09a11774182108af59f1151089589` изменён только `src/gametest/java/rearth/oritech/fabric/gametest/OritechFabricGameTests.java`: тест явно выставляет `player.getAbilities().instabuild = false`, проверяет `!player.isCreative()`, помещает 15 cores в main hand и передаёт в `placeNextCore` текущий held stack. Проверка полного списания сохранена и усилена проверкой main-hand stack.
+- Actions [#408](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50668491511) для commit `db41539a` уже создан и находится в `in_progress`. На момент обновления статуса итог сборки и число passed/failed GameTests ещё неизвестны; этот коммит пока не считать зелёным.
+- **Следующее конкретное действие:** проверить завершение Actions #408 и job `build`. При success записать фактический итог GameTests и продолжить inventory-pass ниже; при failure получить только лог проблемного job, определить новую первопричину и исправить отдельным небольшим коммитом.
 
 ### Следующий этап
 
