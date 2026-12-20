@@ -337,7 +337,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         if (createConnection && !isValidConnectionTarget(level, targetPos, side.getOpposite())) return false;
 
         BlockState updated = state.setValue(property(side), createConnection ? 1 : 0);
-        updated = refreshTopology(updated, level, pos, false, null);
+        updated = refreshTopology(updated, level, pos, false, createConnection ? side : null);
         level.setBlockAndUpdate(pos, updated);
         syncAdjacentPipeConnections(level, pos);
         EnergyPipeNetworkCache.invalidate(level);

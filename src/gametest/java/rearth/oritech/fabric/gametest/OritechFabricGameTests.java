@@ -2395,6 +2395,45 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void energyPipeWrenchCanReconnectAPreviouslyDisabledPipeFace(GameTestHelper helper) {
+        BlockPos leftPipePos = new BlockPos(1, 2, 2);
+        BlockPos rightPipePos = leftPipePos.east();
+        BlockPos machinePos = leftPipePos.north();
+
+        helper.setBlock(machinePos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(rightPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(leftPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        BlockState initialLeft = helper.getLevel().getBlockState(helper.absolutePos(leftPipePos));
+        BlockState initialRight = helper.getLevel().getBlockState(helper.absolutePos(rightPipePos));
+        helper.assertTrue(initialLeft.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && initialLeft.getValue(EnergyPipeBlock.EAST) == 1
+                        && initialRight.getValue(EnergyPipeBlock.WEST) == 1,
+                "A newly placed pipe must connect to its same-tier neighbor on both sides");
+
+        EnergyPipeBlock leftInterface = (EnergyPipeBlock) initialLeft.getBlock();
+        helper.assertTrue(leftInterface.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(leftPipePos), Direction.EAST),
+                "The wrench must be able to disconnect one pipe-to-pipe side");
+        BlockState disconnectedLeft = helper.getLevel().getBlockState(helper.absolutePos(leftPipePos));
+        BlockState disconnectedRight = helper.getLevel().getBlockState(helper.absolutePos(rightPipePos));
+        helper.assertTrue(disconnectedLeft.getValue(EnergyPipeBlock.EAST) == 0
+                        && disconnectedRight.getValue(EnergyPipeBlock.WEST) == 0,
+                "Disconnecting one cable face must also disable the neighbor's reciprocal face");
+
+        EnergyPipeBlock currentLeft = (EnergyPipeBlock) disconnectedLeft.getBlock();
+        helper.assertTrue(currentLeft.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(leftPipePos), Direction.EAST),
+                "A compatible same-tier pipe face must be reconnectable through the wrench");
+        BlockState reconnectedLeft = helper.getLevel().getBlockState(helper.absolutePos(leftPipePos));
+        BlockState reconnectedRight = helper.getLevel().getBlockState(helper.absolutePos(rightPipePos));
+        helper.assertTrue(reconnectedLeft.getValue(EnergyPipeBlock.EAST) == 1
+                        && reconnectedRight.getValue(EnergyPipeBlock.WEST) == 1,
+                "Re-enabling one face must force the connection and restore the neighbor's reciprocal state");
+        helper.succeed();
+    }
+
+    @GameTest
     public void superConductorWrenchPreservesTierIsolation(GameTestHelper helper) {
         BlockPos superPos = new BlockPos(2, 2, 2);
         BlockPos energyPos = superPos.east();
