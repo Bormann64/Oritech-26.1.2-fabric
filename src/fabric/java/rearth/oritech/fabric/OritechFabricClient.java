@@ -16,7 +16,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 FabricClientZiplineHandler.setRemoteZiplining(payload.entityId(), payload.active()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 FabricClientZiplineHandler.clearRemoteZipliners());
-        ClientTickEvents.END_CLIENT_TICK.register(client -> FabricClientZiplineHandler.onClientTick());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            FabricClientZiplineHandler.onClientTick();
+            FabricClientZiplineEffects.tick();
+        });
         LevelRenderEvents.END_MAIN.register(FabricActiveCableRenderer::render);
         BlockEntityRenderers.register(OritechFabricContent.ENERGY_TRANSMISSION_POLE_TYPE,
                 FabricEnergyTransmissionPoleCableRenderer::new);

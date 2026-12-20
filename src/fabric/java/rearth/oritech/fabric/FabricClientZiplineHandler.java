@@ -14,6 +14,9 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /** Client-side cable riding movement, ported from the original Oritech zipline controller. */
 public final class FabricClientZiplineHandler {
     public static final float HANG_OFFSET = 1.65F;
@@ -27,6 +30,7 @@ public final class FabricClientZiplineHandler {
     private static final boolean SWITCH_CAMERA = true;
 
     private static boolean active;
+    private static final Set<Integer> REMOTE_ZIPLINING_PLAYERS = new HashSet<>();
     private static Vec3 startPos;
     private static Vec3 endPos;
     private static Vec3 parallelStart;
@@ -51,6 +55,22 @@ public final class FabricClientZiplineHandler {
 
     public static boolean isActive() {
         return active;
+    }
+
+    /** Returns the authoritative local state or the last server-synced state for a remote player. */
+    public static boolean isZiplining(Player player) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.getId() == player.getId()) return active;
+        return REMOTE_ZIPLINING_PLAYERS.contains(player.getId());
+    }
+
+    public static void setRemoteZiplining(int entityId, boolean ziplining) {
+        if (ziplining) REMOTE_ZIPLINING_PLAYERS.add(entityId);
+        else REMOTE_ZIPLINING_PLAYERS.remove(entityId);
+    }
+
+    public static void clearRemoteZipliners() {
+        REMOTE_ZIPLINING_PLAYERS.clear();
     }
 
     public static Vec3 getStartPos() {
