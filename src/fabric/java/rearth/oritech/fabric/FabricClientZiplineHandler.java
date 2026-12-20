@@ -112,7 +112,7 @@ public final class FabricClientZiplineHandler {
         if (!active) return;
 
         Minecraft minecraft = Minecraft.getInstance();
-        Player player = minecraft.player;
+        var player = minecraft.player;
         if (player == null || !player.isAlive()
                 || !(player.getMainHandItem().getItem() instanceof OritechFabricWrench)) {
             dismount(false);
