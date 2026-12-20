@@ -120,7 +120,7 @@ public final class ItemPipeNetworkCache {
 
                 EndpointKey key = new EndpointKey(neighborPos.immutable(), insertedFrom);
                 targets.computeIfAbsent(key, ignored ->
-                        new Target(neighborPos, insertedFrom, current, currentState,
+                        new Target(neighborPos, insertedFrom, current,
                                 neighborState, neighborEntity, storage));
             }
         }

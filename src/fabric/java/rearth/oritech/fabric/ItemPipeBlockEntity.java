@@ -283,7 +283,13 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                 try (Transaction simulation = transaction.openNested()) {
                     available = sourceSlot.extract(resource, machineMoveCapacity, simulation);
                 }
-                if (available <= 0L) continue;
+                if (available < 0L || available > machineMoveCapacity) {
+                    OritechFabric.LOGGER.warn(
+                            "Item Pipe source simulation violated extraction bounds at {}: available {}, requested {}. Pipe: {}",
+                            sourcePos, available, machineMoveCapacity, worldPosition);
+                    return new SourceTransferResult(0L, true);
+                }
+                if (available == 0L) continue;
 
                 long remaining = available;
                 for (ItemPipeNetworkCache.Target target : targets) {
@@ -349,7 +355,13 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                 try (Transaction simulation = transaction.openNested()) {
                     available = source.extract(resource, machineMoveCapacity, simulation);
                 }
-                if (available <= 0L) continue;
+                if (available < 0L || available > machineMoveCapacity) {
+                    OritechFabric.LOGGER.warn(
+                            "Item Pipe aggregate source simulation violated extraction bounds at {}: available {}, requested {}. Pipe: {}",
+                            sourcePos, available, machineMoveCapacity, worldPosition);
+                    return new SourceTransferResult(0L, true);
+                }
+                if (available == 0L) continue;
 
                 long remaining = available;
                 for (ItemPipeNetworkCache.Target target : targets) {
