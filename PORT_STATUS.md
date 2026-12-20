@@ -3,30 +3,30 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последний проверенный коммит с кодом:** `6d8d522d21c65f62f548a6a2949574a43b7bd9c2`  
+**Последний проверенный коммит с кодом:** `b714e30b15386b26371dfde0f979a4df6781a183`  
 **Важно:** этот документ добавляется отдельным документационным коммитом поверх указанной ревизии. Он не заменяет проверку актуального HEAD при возобновлении работы.
 
 ## 1. Сборка и автоматические игровые тесты
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #301 — 50609645914](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50609645914), commit `6d8d522d21c65f62f548a6a2949574a43b7bd9c2`.
+Последний проверенный запуск: [Actions run #307 — 50612352735](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50612352735), commit `b714e30b15386b26371dfde0f979a4df6781a183`.
 
 Результат:
 - workflow завершился со статусом **success**;
 - выполнялась команда `./gradlew build --stacktrace`;
 - в логах присутствуют `compileGametestJava` и реальный запуск `runGameTest`;
 - сервер GameTest сообщил: **`All 10 required tests passed`**;
-- итог сборки: **`BUILD SUCCESSFUL in 41s`**;
-- в логе загрузки datapack остаются три ошибки разбора ресурсов: рецепт `dubious_container` и два Refinery-рецепта `rawsheol/nickel`, `rawsheol/platinum` из-за отсутствующих тегов `c:raw_materials/nickel` и `c:raw_materials/platinum`. Они не сорвали этот GameTest run, но требуют отдельной очистки runtime resource allowlist/регистраций.
+- итог сборки: **`BUILD SUCCESSFUL in 52s`**;
+- загрузка datapack всё ещё выводит ошибки по неперенесённому контенту: recipe serializer `oritech:centrifuge_fluid`/`oritech:centrifuge`, `oritech:dubious_container` и два Refinery-рецепта `rawsheol/nickel`, `rawsheol/platinum` из-за отсутствующих тегов `c:raw_materials/nickel` и `c:raw_materials/platinum`. Они не сорвали этот GameTest run, но остаются отдельными проблемами переноса ресурсов.
 
 Это не только компиляция: серверные игровые тесты действительно запускались в GitHub Actions. При этом текущий охват тестов ограничен перечисленными ниже сценариями.
 
 Артефакты этого запуска:
-- `oritech-fabric-build`, ID `17359286448`, размер 6 345 290 байт, SHA-256 `018d4aa66bd68c4d896c9bea379d14af0ca0ea63b403b72c6bb6500180c3a135`.
-- `oritech-fabric-gametest-diagnostics`, ID `17359122097`, размер 632 866 байт, SHA-256 `8834754103414bdfb66de93e142990f6eed8ec9b85610f28cca6e228fc131bbd`.
+- `oritech-fabric-build`, ID `17359824887`, размер 6 352 518 байт, SHA-256 `acd765ed1aeec3139f36ca65d553d666a6ebc4b2aa639ec48e6e06402509a72a`.
+- `oritech-fabric-gametest-diagnostics`, ID `17360706466`, размер 556 721 байт, SHA-256 `5409c0ffc71cfa773bf6c90a68d5eed2528a89a7cb81eb0003649ecbe8a30e3e`.
 
-Документационный коммит с этим файлом и промтом не меняет Java-код или Gradle-конфигурацию. Фильтр workflow не запускает CI на одни только Markdown-файлы, поэтому результат run #299 относится к коду на `eef02520583d73c909dd6332090f13c68bc30e13`.
+Документационный коммит с этим файлом и промтом не меняет Java-код или Gradle-конфигурацию. Run #307 был запущен на коммите `b714e30b15386b26371dfde0f979a4df6781a183`; текущий статус HEAD может дополнительно содержать только этот документационный коммит.
 
 ## 2. Устройство проекта
 
@@ -93,11 +93,11 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 Пользователь ещё не проводил личный тест в полном модпаке и планирует делать это после переноса всего контента. Не перекладывать текущую отладку на планшет пользователя.
 
-## 6. Инвентаризация переноса на HEAD e7e8379
+## 6. Инвентаризация переноса на HEAD b714e30
 
 Инвентаризация исходников и регистраций проведена по дереву репозитория:
 
-- Оригинальная NeoForge-часть: **509 Java-файлов**; фактически компилируемая Fabric-часть: **60 Java-файлов**; серверные GameTests собраны в одном Java-файле.
+- Оригинальная NeoForge-часть: **509 Java-файлов**; фактически компилируемая Fabric-часть: **61 Java-файл**; серверные GameTests собраны в одном Java-файле.
 - В src/main/resources находится **928 JSON-файлов**, в src/generated/resources — **2027 JSON-файлов**. Наличие ресурса в дереве не означает, что он попадает в Fabric runtime: Gradle-фильтры продолжают действовать.
 - Fabric уже содержит базовые реализации машин, жидкостной подсистемы, Pump/Refinery и трёх worldgen features. Они имеют разный уровень полноты; считать перенос завершённым только по наличию класса нельзя.
 - В текущий runtime recipe allowlist включены только foundry, assembler, pulverizer, fragment_forge, refinery, centrifuge. Отключены деревья atomicforge, biogen, deepdrill, fuelgen, industrial_chiller, laser, lavagen, particle, reactorgen, steamgen.
@@ -106,15 +106,15 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 ### Отдельно: фактическое состояние Item Pipe
 
-- Fabric сейчас регистрирует только базовый item_pipe и его BlockEntity. Реализация хранит промежуточный буфер и переносит предметы через сеть базовых сегментов с лимитом 16 предметов за вызов; поиск конечных хранилищ ограничен 512 узлами.
-- Оригинальная система дополнительно содержит framed/transparent pipe variants, connection blocks, duct, item filter, smart splitter и отдельные interface entities с направлением извлечения, фильтрацией и кешированием путей.
-- Поэтому текущий Fabric-код — только базовая транспортная основа, не эквивалент оригинальной системе. Первый интеграционный GameTest для реального маршрута между двумя инвентарями добавлен в текущем этапе; он не проверяет фильтры, splitter, конфигурацию направлений и сложные топологии.
+- Fabric теперь регистрирует `item_pipe` и `item_pipe_connection`, использующие общую `ItemPipeBlockEntity`. Сегмент получил шесть направленных свойств соединений (`0..2`), вычисление straight-состояния и динамическую форму. При выборе состояния размещения инвентарный сосед превращает сегмент в интерфейсный блок; распознаются Minecraft `Container` и Fabric `ItemStorage`.
+- Серверный GameTest проверяет маршрут из бочки через два сегмента в другую бочку, выбор интерфейсного сегмента и доставку 24 предметов с лимитом 16 за передачу. **10 required tests passed** в Actions run #307.
+- Оригинальная система дополнительно содержит framed/transparent variants, duct, Item Filter, Smart Splitter и полноценные interface entities с переключаемыми extract-side, network cache и визуальным переносом. Эти части ещё не перенесены; текущая BFS-маршрутизация остаётся упрощённой относительно оригинала.
 
 ## 7. Следующий этап разработки
 
-Завершить Item Pipe поэтапно, начиная с оригинальных ItemPipeConnectionBlock / ItemPipeDuctBlock и механики подключения к инвентарям. Затем перенести framed/transparent variants, фильтр и Smart Splitter с их BlockEntity и поведением. Для каждого отдельного куска добавить GameTests на реальное извлечение/вставку и регрессию базового маршрута. Не снимать фильтры ресурсов и recipe trees до появления всех требуемых регистраций и проверок.
+Следующий небольшой шаг — перенести `ItemPipeDuctBlock` как отдельный полноразмерный проходной сегмент: регистрация `item_pipe_duct`, его простой pipe-connect behavior и GameTest маршрута через duct. Не добавлять в этот же этап framed/transparent variants, Item Filter или Smart Splitter. После отдельной проверки duct переходить к настройке направлений извлечения интерфейсных сегментов, затем к вариантам трубы, фильтру и splitter. Не снимать фильтры ресурсов и recipe trees до появления всех требуемых регистраций и проверок.
 
-## 7. Непереговорные правила работы
+## 8. Непереговорные правила работы
 
 - Работать только в `fabric-port/mc-26.1.2-recipes`. Не менять ветку `fabric-port/mc-26.1.2`, upstream или другие ветки без отдельной необходимости.
 - Не переписывать механику упрощённым самодельным вариантом, пока оригинальный алгоритм можно перенести. Оригинал в `src/main/java` — эталон для сравнения.
