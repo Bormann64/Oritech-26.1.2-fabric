@@ -49,6 +49,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.storage.SavedDataStorage;
 
 import rearth.oritech.fabric.FabricFluidTank;
+import rearth.oritech.fabric.FabricZiplineHandler;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
 import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
@@ -3294,6 +3295,41 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(network.getAmount() == 400L,
                 "Energy inserted and extracted through machine-core sided lookup must update the pole's shared buffer");
         helper.succeed();
+    }
+
+    @GameTest
+    public void ziplineLeaseProtectsPlayerFromFallAndAntiFlyingChecks(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        FabricZiplineHandler.clear(player.getUUID());
+
+        player.fallDistance = 8.0F;
+        player.connection.aboveGroundTickCount = 5;
+        FabricZiplineHandler.onPlayerTick(player);
+        helper.assertTrue(player.fallDistance == 8.0F && player.connection.aboveGroundTickCount == 5,
+                "A player without a recent zipline packet must not receive fall or anti-flying protection");
+
+        FabricZiplineHandler.receiveKeepAlive(player);
+        player.fallDistance = 8.0F;
+        player.connection.aboveGroundTickCount = 5;
+        FabricZiplineHandler.onPlayerTick(player);
+        helper.assertTrue(player.fallDistance == 0.0F && player.connection.aboveGroundTickCount == 0,
+                "A live zipline lease must reset fall distance and the server anti-flying counter");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void ziplineLeaseExpiresAfterTwentyTicks(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        FabricZiplineHandler.clear(player.getUUID());
+        FabricZiplineHandler.receiveKeepAlive(player);
+        helper.runAfterDelay(21, () -> {
+            player.fallDistance = 9.0F;
+            player.connection.aboveGroundTickCount = 4;
+            FabricZiplineHandler.onPlayerTick(player);
+            helper.assertTrue(player.fallDistance == 9.0F && player.connection.aboveGroundTickCount == 4,
+                    "A zipline lease must expire after more than twenty ticks without a keepalive packet");
+            helper.succeed();
+        });
     }
 
     private static Object readPrivateField(Object instance, String name) throws ReflectiveOperationException {

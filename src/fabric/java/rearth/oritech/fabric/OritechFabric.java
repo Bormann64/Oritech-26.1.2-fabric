@@ -1,6 +1,9 @@
 package rearth.oritech.fabric;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -18,6 +21,13 @@ public final class OritechFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         OritechFabricConfig.load();
+        PayloadTypeRegistry.playC2S().register(
+                ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ZiplinePlayerUsePayload.TYPE, (payload, context) ->
+                context.server().execute(() -> FabricZiplineHandler.receiveKeepAlive(context.player())));
+        ServerTickEvents.END_WORLD_TICK.register(level -> {
+            for (var player : level.players()) FabricZiplineHandler.onPlayerTick(player);
+        });
         // Runtime network snapshots are rebuilt whenever a chunk enters or leaves the server world.
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> EnergyPipeNetworkCache.invalidate(world));
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> EnergyPipeNetworkCache.invalidate(world));
