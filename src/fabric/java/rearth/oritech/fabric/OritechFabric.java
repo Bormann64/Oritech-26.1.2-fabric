@@ -19,7 +19,7 @@ public final class OritechFabric implements ModInitializer {
     public void onInitialize() {
         OritechFabricConfig.load();
         // Runtime network snapshots are rebuilt whenever a chunk enters or leaves the server world.
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> EnergyPipeNetworkCache.invalidate(world));
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> EnergyPipeNetworkCache.invalidate(world));
         ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> EnergyPipeNetworkCache.invalidate(world));
         // Custom fluids must exist before recipe JSON and their liquid blocks are initialized.
         OritechFabricFluids.initialize();
