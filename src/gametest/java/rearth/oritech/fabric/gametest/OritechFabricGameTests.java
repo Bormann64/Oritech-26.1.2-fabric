@@ -1139,6 +1139,99 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void smartSplitterStorageIsDiscoverableThroughFabricItemStorageForExternalMods(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+
+        Storage<ItemVariant> foundNorth = ItemStorage.SIDED.find(
+                helper.getLevel(), pos, Direction.NORTH);
+        helper.assertTrue(foundNorth instanceof SingleSlotStorage<?>,
+                "Third-party Fabric Transfer API lookups must discover Smart Splitter's horizontal one-slot storage");
+        @SuppressWarnings("unchecked")
+        SingleSlotStorage<ItemVariant> north = (SingleSlotStorage<ItemVariant>) foundNorth;
+        helper.assertTrue(north.getResource().isBlank()
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                                == SmartSplitterBlock.SideMode.OUTPUT,
+                "An external getResource probe on an empty horizontal side must configure it as OUTPUT");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(north.insert(diamonds, 1, transaction) == 0,
+                    "External storage consumers must not insert through a configured OUTPUT side");
+            transaction.commit();
+        }
+
+        Storage<ItemVariant> foundEast = ItemStorage.SIDED.find(
+                helper.getLevel(), pos, Direction.EAST);
+        helper.assertTrue(foundEast instanceof SingleSlotStorage<?>,
+                "External side lookup must also expose the CLOSED EAST storage");
+        @SuppressWarnings("unchecked")
+        SingleSlotStorage<ItemVariant> east = (SingleSlotStorage<ItemVariant>) foundEast;
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(east.insert(diamonds, 2, transaction) == 2,
+                    "An external Fabric Transfer API consumer must be able to insert from a CLOSED side");
+            transaction.commit();
+        }
+        helper.assertTrue(splitter.getStoredStack().getCount() == 2
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.EAST)
+                                == SmartSplitterBlock.SideMode.INPUT,
+                "External root commit must store the items and mark the successful insertion side INPUT");
+
+        Storage<ItemVariant> foundUp = ItemStorage.SIDED.find(
+                helper.getLevel(), pos, Direction.UP);
+        helper.assertTrue(foundUp instanceof SingleSlotStorage<?>,
+                "Unconfigured vertical sides must remain available through the external sided-storage lookup");
+        ItemVariant verticalProbe = ((SingleSlotStorage<ItemVariant>) foundUp).getResource();
+        helper.assertTrue(verticalProbe.equals(diamonds)
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                                == SmartSplitterBlock.SideMode.OUTPUT
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.EAST)
+                                == SmartSplitterBlock.SideMode.INPUT
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.SOUTH)
+                                == SmartSplitterBlock.SideMode.CLOSED
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.WEST)
+                                == SmartSplitterBlock.SideMode.CLOSED,
+                "A vertical external storage probe must expose the stored variant without configuring any horizontal output");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterSupportsSharedPaintCartridgesWithoutChangingSideConfiguration(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        BlockState initial = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                .setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.SOUTH, SmartSplitterBlock.SideMode.INPUT);
+        helper.setBlock(localPos, initial);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(OritechFabricContent.DIAMOND_PAINT_ITEM, 2));
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+
+        InteractionResult painted = OritechFabricContent.DIAMOND_PAINT_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        BlockState paintedState = helper.getLevel().getBlockState(pos);
+        helper.assertTrue(painted == InteractionResult.SUCCESS
+                        && paintedState.getValue(FabricPaintableBlock.COLOR) == FabricPaintableBlock.ColorVariant.DIAMOND
+                        && paintedState.getValue(SmartSplitterBlock.NORTH) == SmartSplitterBlock.SideMode.OUTPUT
+                        && paintedState.getValue(SmartSplitterBlock.SOUTH) == SmartSplitterBlock.SideMode.INPUT
+                        && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1
+                        && helper.getBlockEntity(localPos) == splitter,
+                "A shared color cartridge must recolor Smart Splitter while preserving its BE and directional side configuration");
+
+        InteractionResult sameColor = OritechFabricContent.DIAMOND_PAINT_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(sameColor == InteractionResult.PASS
+                        && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                "Applying the same color again must pass without consuming the remaining cartridge");
+        helper.succeed();
+    }
+
+    @GameTest
     public void smartSplitterHorizontalClicksToggleOutputsAndSneakOrVerticalClicksCycleModes(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
         helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
