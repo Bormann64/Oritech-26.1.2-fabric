@@ -3449,22 +3449,20 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         var lightState = OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK.defaultBlockState();
         var hangingLightState = OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK.defaultBlockState();
-        double lightHeight = OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK
-                .getShape(lightState, level, lightPos, CollisionContext.empty()).bounds().getYsize();
-        double hangingHeight = OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK
-                .getShape(hangingLightState, level, hangingLightPos, CollisionContext.empty()).bounds().getYsize();
+        double lightHeight = lightState
+                .getShape(level, lightPos, CollisionContext.empty()).bounds().getYsize();
+        double hangingHeight = hangingLightState
+                .getShape(level, hangingLightPos, CollisionContext.empty()).bounds().getYsize();
         helper.assertTrue(Math.abs(lightHeight - 2.0 / 16.0) < 1.0E-6
                         && Math.abs(hangingHeight - 12.0 / 16.0) < 1.0E-6,
                 "Industrial wall lights must preserve their original two-pixel and twelve-pixel floor thicknesses");
 
         helper.assertTrue(OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK instanceof net.minecraft.world.level.block.ButtonBlock
-                        && !OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.getShape(
-                                OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.defaultBlockState(),
-                                level, buttonPos, CollisionContext.empty()).isEmpty()
+                        && !OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.defaultBlockState()
+                                .getShape(level, buttonPos, CollisionContext.empty()).isEmpty()
                         && OritechFabricContent.INDUSTRIAL_LEVER_BLOCK instanceof net.minecraft.world.level.block.LeverBlock
-                        && !OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.getShape(
-                                OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.defaultBlockState(),
-                                level, leverPos, CollisionContext.empty()).isEmpty(),
+                        && !OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.defaultBlockState()
+                                .getShape(level, leverPos, CollisionContext.empty()).isEmpty(),
                 "Industrial button and lever must retain vanilla redstone behavior with non-empty custom geometry");
 
         helper.assertTrue(OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.defaultBlockState()
