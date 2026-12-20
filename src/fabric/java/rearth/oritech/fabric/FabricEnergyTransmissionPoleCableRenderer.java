@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -59,7 +58,7 @@ public final class FabricEnergyTransmissionPoleCableRenderer implements
                 Mth.floor(cameraPosition.y),
                 Mth.floor(cameraPosition.z));
         BlockPos ownPos = blockEntity.getBlockPos();
-        long ownDistance = ownPos.distSqr(cameraBlockPos);
+        double ownDistance = ownPos.distSqr(cameraBlockPos);
         Vec3 localOrigin = new Vec3(ownPos.getX(), ownPos.getY(), ownPos.getZ());
 
         for (EnergyTransmissionPoleBlockEntity.ConnectionTarget target : connections) {
@@ -193,11 +192,6 @@ public final class FabricEnergyTransmissionPoleCableRenderer implements
     @Override
     public boolean shouldRenderOffScreen() {
         return true;
-    }
-
-    @Override
-    public AABB getRenderBoundingBox(EnergyTransmissionPoleBlockEntity blockEntity) {
-        return AABB.INFINITE;
     }
 
     public static final class CableRenderState extends BlockEntityRenderState {
