@@ -44,6 +44,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.PressurePlateBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.level.block.EntityBlock;
@@ -303,6 +307,65 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && new ItemStack(OritechFabricContent.NICKEL_PLATING_ITEM).is(platingTag),
                 "Nickel Plating must register and be included in the original plating item tag");
         helper.succeed();
+    }
+
+    @GameTest
+    public void platingVariantsRegisterWithVanillaBlockTypesAndBlockItems(GameTestHelper helper) {
+        assertPlatingVariant(helper, "copper_reinforced_plating_slab",
+                OritechFabricContent.COPPER_REINFORCED_PLATING_SLAB_BLOCK,
+                OritechFabricContent.COPPER_REINFORCED_PLATING_SLAB_ITEM, SlabBlock.class);
+        assertPlatingVariant(helper, "copper_reinforced_plating_stairs",
+                OritechFabricContent.COPPER_REINFORCED_PLATING_STAIRS_BLOCK,
+                OritechFabricContent.COPPER_REINFORCED_PLATING_STAIRS_ITEM, StairBlock.class);
+        assertPlatingVariant(helper, "copper_reinforced_plating_pressure_plate",
+                OritechFabricContent.COPPER_REINFORCED_PLATING_PRESSURE_PLATE_BLOCK,
+                OritechFabricContent.COPPER_REINFORCED_PLATING_PRESSURE_PLATE_ITEM, PressurePlateBlock.class);
+
+        assertPlatingVariant(helper, "iron_plating_slab",
+                OritechFabricContent.IRON_PLATING_SLAB_BLOCK,
+                OritechFabricContent.IRON_PLATING_SLAB_ITEM, SlabBlock.class);
+        assertPlatingVariant(helper, "iron_plating_stairs",
+                OritechFabricContent.IRON_PLATING_STAIRS_BLOCK,
+                OritechFabricContent.IRON_PLATING_STAIRS_ITEM, StairBlock.class);
+        assertPlatingVariant(helper, "iron_plating_pressure_plate",
+                OritechFabricContent.IRON_PLATING_PRESSURE_PLATE_BLOCK,
+                OritechFabricContent.IRON_PLATING_PRESSURE_PLATE_ITEM, PressurePlateBlock.class);
+
+        assertPlatingVariant(helper, "carbon_plating_slab",
+                OritechFabricContent.CARBON_PLATING_SLAB_BLOCK,
+                OritechFabricContent.CARBON_PLATING_SLAB_ITEM, SlabBlock.class);
+        assertPlatingVariant(helper, "carbon_plating_stairs",
+                OritechFabricContent.CARBON_PLATING_STAIRS_BLOCK,
+                OritechFabricContent.CARBON_PLATING_STAIRS_ITEM, StairBlock.class);
+        assertPlatingVariant(helper, "carbon_plating_pressure_plate",
+                OritechFabricContent.CARBON_PLATING_PRESSURE_PLATE_BLOCK,
+                OritechFabricContent.CARBON_PLATING_PRESSURE_PLATE_ITEM, PressurePlateBlock.class);
+
+        assertPlatingVariant(helper, "nickel_plating_slab",
+                OritechFabricContent.NICKEL_PLATING_SLAB_BLOCK,
+                OritechFabricContent.NICKEL_PLATING_SLAB_ITEM, SlabBlock.class);
+        assertPlatingVariant(helper, "nickel_plating_stairs",
+                OritechFabricContent.NICKEL_PLATING_STAIRS_BLOCK,
+                OritechFabricContent.NICKEL_PLATING_STAIRS_ITEM, StairBlock.class);
+        assertPlatingVariant(helper, "nickel_plating_pressure_plate",
+                OritechFabricContent.NICKEL_PLATING_PRESSURE_PLATE_BLOCK,
+                OritechFabricContent.NICKEL_PLATING_PRESSURE_PLATE_ITEM, PressurePlateBlock.class);
+        helper.succeed();
+    }
+
+    private static void assertPlatingVariant(
+            GameTestHelper helper,
+            String path,
+            Block block,
+            net.minecraft.world.item.Item item,
+            Class<? extends Block> expectedBlockType) {
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id(path)) == block
+                        && expectedBlockType.isInstance(block),
+                "Plating variant block must be registered under oritech:" + path
+                        + " with the expected vanilla block type");
+        helper.assertTrue(BuiltInRegistries.ITEM.getValue(OritechFabric.id(path)) == item
+                        && item instanceof net.minecraft.world.item.BlockItem,
+                "Plating variant BlockItem must be registered under oritech:" + path);
     }
 
     @GameTest

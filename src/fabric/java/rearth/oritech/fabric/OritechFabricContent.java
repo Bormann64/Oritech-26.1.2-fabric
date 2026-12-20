@@ -20,6 +20,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.PressurePlateBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.material.Fluids;
@@ -212,6 +215,54 @@ public final class OritechFabricContent {
             "carbon_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
     public static final Block NICKEL_PLATING_BLOCK = registerBlock(
             "nickel_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+
+    public static final Block COPPER_REINFORCED_PLATING_SLAB_BLOCK = registerBlock(
+            "copper_reinforced_plating_slab", SlabBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block COPPER_REINFORCED_PLATING_STAIRS_BLOCK = registerBlock(
+            "copper_reinforced_plating_stairs",
+            properties -> new StairBlock(COPPER_REINFORCED_PLATING_BLOCK.defaultBlockState(), properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block COPPER_REINFORCED_PLATING_PRESSURE_PLATE_BLOCK = registerBlock(
+            "copper_reinforced_plating_pressure_plate",
+            properties -> new PressurePlateBlock(BlockSetType.IRON, properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
+
+    public static final Block IRON_PLATING_SLAB_BLOCK = registerBlock(
+            "iron_plating_slab", SlabBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block IRON_PLATING_STAIRS_BLOCK = registerBlock(
+            "iron_plating_stairs",
+            properties -> new StairBlock(IRON_PLATING_BLOCK.defaultBlockState(), properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block IRON_PLATING_PRESSURE_PLATE_BLOCK = registerBlock(
+            "iron_plating_pressure_plate",
+            properties -> new PressurePlateBlock(BlockSetType.IRON, properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
+
+    public static final Block CARBON_PLATING_SLAB_BLOCK = registerBlock(
+            "carbon_plating_slab", SlabBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block CARBON_PLATING_STAIRS_BLOCK = registerBlock(
+            "carbon_plating_stairs",
+            properties -> new StairBlock(CARBON_PLATING_BLOCK.defaultBlockState(), properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block CARBON_PLATING_PRESSURE_PLATE_BLOCK = registerBlock(
+            "carbon_plating_pressure_plate",
+            properties -> new PressurePlateBlock(BlockSetType.IRON, properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
+
+    public static final Block NICKEL_PLATING_SLAB_BLOCK = registerBlock(
+            "nickel_plating_slab", SlabBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block NICKEL_PLATING_STAIRS_BLOCK = registerBlock(
+            "nickel_plating_stairs",
+            properties -> new StairBlock(NICKEL_PLATING_BLOCK.defaultBlockState(), properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block NICKEL_PLATING_PRESSURE_PLATE_BLOCK = registerBlock(
+            "nickel_plating_pressure_plate",
+            properties -> new PressurePlateBlock(BlockSetType.IRON, properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
 
     public static final Block INDUSTRIAL_LIGHT_BLOCK = registerBlock(
             "industrial_light", properties -> new FabricWallMountedLightBlock(properties, 2),
@@ -460,6 +511,34 @@ public final class OritechFabricContent {
     public static final Item NICKEL_PLATING_ITEM = registerItem("nickel_plating",
             properties -> new BlockItem(NICKEL_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
+    public static final Item COPPER_REINFORCED_PLATING_SLAB_ITEM = registerItem("copper_reinforced_plating_slab",
+            properties -> new BlockItem(COPPER_REINFORCED_PLATING_SLAB_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item COPPER_REINFORCED_PLATING_STAIRS_ITEM = registerItem("copper_reinforced_plating_stairs",
+            properties -> new BlockItem(COPPER_REINFORCED_PLATING_STAIRS_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item COPPER_REINFORCED_PLATING_PRESSURE_PLATE_ITEM = registerItem("copper_reinforced_plating_pressure_plate",
+            properties -> new BlockItem(COPPER_REINFORCED_PLATING_PRESSURE_PLATE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
+    public static final Item IRON_PLATING_SLAB_ITEM = registerItem("iron_plating_slab",
+            properties -> new BlockItem(IRON_PLATING_SLAB_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item IRON_PLATING_STAIRS_ITEM = registerItem("iron_plating_stairs",
+            properties -> new BlockItem(IRON_PLATING_STAIRS_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item IRON_PLATING_PRESSURE_PLATE_ITEM = registerItem("iron_plating_pressure_plate",
+            properties -> new BlockItem(IRON_PLATING_PRESSURE_PLATE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
+    public static final Item CARBON_PLATING_SLAB_ITEM = registerItem("carbon_plating_slab",
+            properties -> new BlockItem(CARBON_PLATING_SLAB_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item CARBON_PLATING_STAIRS_ITEM = registerItem("carbon_plating_stairs",
+            properties -> new BlockItem(CARBON_PLATING_STAIRS_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item CARBON_PLATING_PRESSURE_PLATE_ITEM = registerItem("carbon_plating_pressure_plate",
+            properties -> new BlockItem(CARBON_PLATING_PRESSURE_PLATE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
+    public static final Item NICKEL_PLATING_SLAB_ITEM = registerItem("nickel_plating_slab",
+            properties -> new BlockItem(NICKEL_PLATING_SLAB_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item NICKEL_PLATING_STAIRS_ITEM = registerItem("nickel_plating_stairs",
+            properties -> new BlockItem(NICKEL_PLATING_STAIRS_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item NICKEL_PLATING_PRESSURE_PLATE_ITEM = registerItem("nickel_plating_pressure_plate",
+            properties -> new BlockItem(NICKEL_PLATING_PRESSURE_PLATE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
     public static final Item PULVERIZER_ITEM = registerItem("pulverizer",
             properties -> new FabricGeoBlockItem(PULVERIZER_BLOCK, properties, "pulverizer"), new Item.Properties());
 
@@ -574,9 +653,21 @@ public final class OritechFabricContent {
                         output.accept(TITANIUM_RESOURCE_NODE_ITEM);
                         output.accept(URANITE_CRYSTAL_ITEM);
                         output.accept(COPPER_REINFORCED_PLATING_ITEM);
+                        output.accept(COPPER_REINFORCED_PLATING_SLAB_ITEM);
+                        output.accept(COPPER_REINFORCED_PLATING_STAIRS_ITEM);
+                        output.accept(COPPER_REINFORCED_PLATING_PRESSURE_PLATE_ITEM);
                         output.accept(IRON_PLATING_ITEM);
+                        output.accept(IRON_PLATING_SLAB_ITEM);
+                        output.accept(IRON_PLATING_STAIRS_ITEM);
+                        output.accept(IRON_PLATING_PRESSURE_PLATE_ITEM);
                         output.accept(CARBON_PLATING_ITEM);
+                        output.accept(CARBON_PLATING_SLAB_ITEM);
+                        output.accept(CARBON_PLATING_STAIRS_ITEM);
+                        output.accept(CARBON_PLATING_PRESSURE_PLATE_ITEM);
                         output.accept(NICKEL_PLATING_ITEM);
+                        output.accept(NICKEL_PLATING_SLAB_ITEM);
+                        output.accept(NICKEL_PLATING_STAIRS_ITEM);
+                        output.accept(NICKEL_PLATING_PRESSURE_PLATE_ITEM);
                         OritechFabricFluids.buckets().forEach(output::accept);
                     })
                     .build());
