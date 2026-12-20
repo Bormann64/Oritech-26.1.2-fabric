@@ -128,10 +128,12 @@ tasks.withType(ProcessResources).configureEach {
     }
 }
 
+def mainResourceRootPaths = sourceSets.main.resources.srcDirs.collect { it.absolutePath }
+
 tasks.named('processResources') {
     doLast {
         def relativePath = 'data/oritech/recipe/refinery/lava.json'
-        def sourceCandidates = project.sourceSets.main.resources.srcDirs.collect { new File(it, relativePath) }
+        def sourceCandidates = mainResourceRootPaths.collect { new File(it, relativePath) }
         def outputCandidate = new File(destinationDir, relativePath)
         logger.lifecycle("ORITECH_REFINERY_LAVA_SOURCE_CANDIDATES=" +
                 sourceCandidates.collect { "${it.absolutePath}:${it.exists()}" }.join(';'))
