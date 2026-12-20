@@ -3303,16 +3303,16 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         FabricZiplineHandler.clear(player.getUUID());
 
         player.fallDistance = 8.0F;
-        player.connection.aboveGroundTickCount = 5;
+        setPrivateIntField(player.connection, "aboveGroundTickCount", 5);
         FabricZiplineHandler.onPlayerTick(player);
-        helper.assertTrue(player.fallDistance == 8.0F && player.connection.aboveGroundTickCount == 5,
+        helper.assertTrue(player.fallDistance == 8.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(5),
                 "A player without a recent zipline packet must not receive fall or anti-flying protection");
 
         FabricZiplineHandler.receiveKeepAlive(player);
         player.fallDistance = 8.0F;
-        player.connection.aboveGroundTickCount = 5;
+        setPrivateIntField(player.connection, "aboveGroundTickCount", 5);
         FabricZiplineHandler.onPlayerTick(player);
-        helper.assertTrue(player.fallDistance == 0.0F && player.connection.aboveGroundTickCount == 0,
+        helper.assertTrue(player.fallDistance == 0.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(0),
                 "A live zipline lease must reset fall distance and the server anti-flying counter");
         helper.succeed();
     }
@@ -3324,12 +3324,22 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         FabricZiplineHandler.receiveKeepAlive(player);
         helper.runAfterDelay(21, () -> {
             player.fallDistance = 9.0F;
-            player.connection.aboveGroundTickCount = 4;
+            setPrivateIntField(player.connection, "aboveGroundTickCount", 4);
             FabricZiplineHandler.onPlayerTick(player);
-            helper.assertTrue(player.fallDistance == 9.0F && player.connection.aboveGroundTickCount == 4,
+            helper.assertTrue(player.fallDistance == 9.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(4),
                     "A zipline lease must expire after more than twenty ticks without a keepalive packet");
             helper.succeed();
         });
+    }
+
+    private static void setPrivateIntField(Object instance, String name, int value) {
+        try {
+            Field field = instance.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.setInt(instance, value);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not set test field " + name, exception);
+        }
     }
 
     private static Object readPrivateField(Object instance, String name) throws ReflectiveOperationException {

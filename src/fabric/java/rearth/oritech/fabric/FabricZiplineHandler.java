@@ -30,7 +30,7 @@ public final class FabricZiplineHandler {
         }
 
         player.resetFallDistance();
-        player.connection.aboveGroundTickCount = 0;
+        player.connection.resetFlyingTicks();
     }
 
     public static void clear(UUID playerId) {
