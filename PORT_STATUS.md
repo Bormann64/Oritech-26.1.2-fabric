@@ -3,19 +3,19 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последний проверенный коммит с кодом и ресурсной конфигурацией:** `0cf388efa137c275b9102547339e5f682f7b4727`  
+**Последний проверенный коммит с кодом и ресурсной конфигурацией:** `47812ccc43569a481aa941bc34fb51a6b1ab5910`  
 **Важно:** этот документ обновляется отдельным документационным коммитом поверх указанной ревизии. При возобновлении работы всё равно следует проверить фактический HEAD ветки.
 
 ## 1. Сборка и автоматические игровые тесты
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #374 — 50649033218](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50649033218), commit `0cf388efa137c275b9102547339e5f682f7b4727`.
+Последний проверенный запуск: [Actions run #376 — 50651778092](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50651778092), commit `47812ccc43569a481aa941bc34fb51a6b1ab5910`.
 
 Результат:
-- workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 1m 7s`;
+- workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 59s`;
 - production Java, клиентская часть и GameTest source set скомпилированы;
-- серверный GameTest сообщил: **`53 GAME TESTS COMPLETE IN 3.778 s`** и **`All 53 required tests passed`**;
+- серверный GameTest сообщил: **`56 GAME TESTS COMPLETE IN 3.403 s`** и **`All 56 required tests passed`**;
 - в этом запуске больше нет предупреждений `Found mismatched block entity`: обычные pipe segments теперь действительно обычные `Block`, а BlockEntity создают только interface variants;
 - Wrench зарегистрирован как `oritech:wrench`, singleton item со стандартным Fabric Tool component; mining rule охватывает 11 зарегистрированных блоков Energy Pipe/SuperConductor, Item Pipe/Item Pipe Duct и Fluid Pipe со speed 25;
 - Общий контракт `PipeWrenchable` и ray helper `PipeWrenching` теперь используют Energy Pipe/SuperConductor, Item Pipe и Fluid Pipe. Wrench выбирает плечо по активной геометрии, переключает выбранную сторону, умеет обрабатывать соседний блок, Shift-разбирать трубы, применять cooldown 8 тиков и воспроизводить зарегистрированный `oritech:wrench_turn` на серверном interaction path;
@@ -26,14 +26,15 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Item Pipe Wrench: настоящий `Item.useOn` через mock ServerPlayer отключает и повторно подключает inventory endpoint, проверяет изменение cached targets и выпадение Item Pipe. Отдельный сценарий отключает/восстанавливает reciprocal faces двух сегментов и подтверждает разрыв/восстановление cached route;
 - Fluid Pipe Wrench: настоящий `Item.useOn` отключает и повторно подключает Pump endpoint, проверяет targets и выпадение Fluid Pipe. Отдельный сценарий проверяет reciprocal faces двух сегментов и разрыв/восстановление маршрута;
 - Item Pipe Duct: обычный Wrench click возвращает PASS, Shift-разбор удаляет duct и роняет предмет. Item Pipe и Fluid Pipe Wrench useOn теперь работают через общий `PipeWrenchable` контракт;
-- в загрузочном логе остаются известные partial-port ошибки ресурсов: отсутствующий biomass block/banana, неподдерживаемые centrifuge recipe serializers, dubious_container и отсутствующие raw-material tags. Они не сорвали Actions #374; loot tables Item Pipe и Fluid Pipe, необходимые для Wrench Shift-drop, теперь включены в curated runtime allowlist;
+- Energy Transmission Pole: зарегистрированы block, item и BlockEntity; BlockState сохраняет facing, assembled и color. Добавлены двухъядерная сборка, двусторонние связи через Target Designator и общий persistent SavedData network с транзакционным Team Reborn EnergyStorage, объединением/разделением компонент и динамическими sided adapters. Подключение к machine cores перенаправляет взаимодействие и энергию в контроллер;
+- в загрузочном логе остаются известные partial-port ошибки ресурсов: отсутствующий biomass block/banana, неподдерживаемые centrifuge recipe serializers, dubious_container и отсутствующие raw-material tags. Они не сорвали Actions #376; loot tables Item Pipe, Fluid Pipe и Energy Transmission Pole включены в curated runtime allowlist;
 - клиентские GameTests отключены: отображение моделей, анимации, реальная клиентская отправка input-пакета и фактическое воспроизведение звука не подтверждены визуальным игровым запуском. Серверный GameTest теперь создаёт mock `ServerPlayer` и вызывает настоящий `Item.useOn`: проверяет ray-based выбор плеча, отключение/повторное подключение, восьмитиковый cooldown, отказ во время cooldown, клик по соседнему блоку и Shift-разбор с дропом. Также проверяется регистрация sound event `oritech:wrench_turn`.
 
-Артефакты Actions #374:
-- `oritech-fabric-build`, ID `17375037385`, размер 6 499 111 байт, SHA-256 `75376e4e23abb419a50f3e5de13212ae62c271f1567131163d66c77dcb02ca03`.
-- `oritech-fabric-gametest-diagnostics`, ID `17374683605`, размер 981 453 байт, SHA-256 `2b6ed727b9aefef53f25424bba468e6071dfbf3b247e1603a3b5648fb4c25406`.
+Артефакты Actions #376:
+- `oritech-fabric-build`, ID `17376955147`, размер 6 539 919 байт, SHA-256 `20bf77caadf3f347c025107f1d9773f60b4ed91a2721b267c813b09a20bd7926`.
+- `oritech-fabric-gametest-diagnostics`, ID `17375912879`, размер 986 589 байт, SHA-256 `fe5951c9f6310b8d0948ae5b638691324d11fc1ade3d0dff2bf8377487b8d3a0`.
 
-Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного коммита `0cf388efa137c275b9102547339e5f682f7b4727`; он не меняет Java-код или Gradle-конфигурацию.
+Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного коммита `47812ccc43569a481aa941bc34fb51a6b1ab5910`; он не меняет Java-код или Gradle-конфигурацию.
 
 ## 2. Устройство проекта
 
@@ -48,7 +49,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 В `src/fabric/java/rearth/oritech/fabric/` присутствуют реализации и регистрация следующих групп (наличие кода не означает доказанную полную совместимость с оригиналом):
 
-- **Энергия:** Basic Generator, Energy Pipe (segment/interface/duct), отдельный SuperConductor (segment/interface/duct), транзакционная маршрутизация, sided Team Reborn Energy API adapters, конфигурационные лимиты и Fabric Wrench для управления сторонами энергетических труб.
+- **Энергия:** Basic Generator, Energy Pipe (segment/interface/duct), отдельный SuperConductor (segment/interface/duct), Energy Transmission Pole с общими persistent energy networks, транзакционной маршрутизацией, sided Team Reborn Energy API adapters, конфигурационными лимитами и Fabric Wrench для управления сторонами энергетических труб.
 - **Wrench:** общий Fabric interaction contract для всех уже портированных pipe families; Tool component включает шесть Energy/SuperConductor блоков, три Item Pipe/duct блока и два Fluid Pipe блока.
 - **Машины обработки:** Pulverizer, Powered Furnace, Foundry, Assembler, Tree Cutter, Centrifuge, Bedrock Extractor и Fragment Forge.
 - **Жидкости:** Fabric fluid tank/API-адаптеры, custom fluids, сегментный Fluid Pipe, выделенный Fluid Pipe Interface с шестью направлениями `CONNECTION` / `EXTRACT`, взаимодействие с жидкостными контейнерами и Wrench для ручного переключения подключённых сторон.
@@ -109,13 +110,16 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 46. Fluid Pipe Wrench: server `Item.useOn` disconnects the Pump fluid endpoint, rebuilds targets, reconnects through the adjacent Pump face and Shift-breaks/drops the Fluid Pipe.
 47. Fluid Pipe reciprocal topology: disconnecting one side clears the opposite state and splits the route; reconnecting restores both nodes and Pump endpoint.
 48. Item Pipe Duct Wrench: ordinary use passes without modifying the duct; Shift-use destroys it and drops the registered duct item.
+49. Energy Transmission Pole network merge/split: connecting two components merges membership and shared energy; disconnecting the bridge splits the network and divides stored energy evenly.
+50. Energy Transmission Pole transaction rollback: uncommitted insert/extract operations roll back the shared buffer; committed insertion persists the energy amount.
+51. Energy Transmission Pole registration/multiblock: the block creates its BlockEntity, two original core offsets assemble the pole, and breaking a core unassembles it and clears both core USED states.
 41. Energy Pipe Wrench player `useOn`: mock ServerPlayer faces the active cable arm, the actual item path selects the ray-hit east side, toggles it, applies the eight-tick cooldown, rejects a use during cooldown, and reconnects after cooldown expiry; the test also checks the registered `wrench_turn` sound event ID.
 42. Energy Pipe Wrench adjacent-block and Shift-break path: clicking the neighboring Booster's opposite face resolves the pipe face correctly; Shift-useOn removes the pipe and drops its item.
 43. Energy Pipe physical chunk lifecycle: a remote forced chunk is saved, unforced and allowed to unload; actual Fabric BlockEntity unload/load events are required for the interface, then the test checks the 2 345 FE buffer, a fresh network snapshot, its endpoint, and a live sided storage lookup.
 
 Два существующих маршрутизирующих теста Item Pipe обновлены: источник теперь явно переводится в `EXTRACT`, прежде чем тест ожидает извлечение.
 
-В исходнике сейчас видно пятьдесят два метода с `@GameTest`, тогда как Fabric runner в Actions #374 сообщил о пятидесяти трёх успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
+В исходнике сейчас видно пятьдесят пять методов с `@GameTest`, тогда как Fabric runner в Actions #376 сообщил о пятидесяти шести успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
 
 ## 5. Известные ограничения и пробелы
 
@@ -141,7 +145,8 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Pipe Booster: сохранение заряда и clamp к ёмкости проверены полным BlockEntity serialization round-trip GameTest; отдельный сценарий выгрузки/загрузки чанка и перезапуска мира ещё не проверен;
 - Fluid Pipe Interface перенесён как отдельный `FluidPipeConnectionBlock`, использующий общий `FluidPipeBlockEntity`: обычные сегменты автоматически промотируются в интерфейс при обнаружении соседнего fluid handler; шесть свойств имеют значения 0 = нет соединения, 1 = `CONNECTION`, 2 = `EXTRACT`; при удалении последнего соседнего fluid handler интерфейс демотируется обратно в обычный сегмент. Сервер извлекает только через выбранные `EXTRACT`-стороны и исключает такие стороны из output endpoints. Подтверждены шесть независимых направлений, source-only поведение и фильтрация обратной доставки;
 - клиентская часть Pipe Booster: GeckoLib GeoBlockEntity renderer зарегистрирован, использует существующие geo/animation/texture assets и компилируется; контроллеры анимаций подключены. Реальное отображение модели, её ориентация и проигрывание анимаций пока не проверены в запущенном клиенте; workflow выполняет только server GameTests, client GameTests отключены;
-- клиентские экраны, модели, анимации, рендеринг и сетевое взаимодействие остальных машин.
+- клиентские экраны, модели, анимации, рендеринг и сетевое взаимодействие остальных машин;
+- Energy Transmission Pole: merge/split topology, transaction rollback и сборка/teardown двух cores теперь покрыты 3 серверными GameTests. SavedData disk save/reload, end-to-end Target Designator click path, фактический pole output transfer и machine-core sided capability пока не покрыты отдельными тестами.
 
 Не объявлять механику корректной только потому, что она компилируется. Для каждой подсистемы сравнивать порт с оригинальным поведением в `src/main/java` и добавлять проверки на реальную механику.
 
@@ -201,27 +206,26 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 ## 7. Следующий этап разработки
 
-Wrench для Energy Pipe/SuperConductor, Item Pipe/Item Pipe Duct и Fluid Pipe реализован и проверен серверными GameTests: полный `Item.useOn`, ray selection, соседний face, cooldown, Shift-drop, а также разрыв/восстановление reciprocal faces для Item/Fluid.
+### Energy Transmission Pole — первый серверный этап завершён
 
-### Аудит cable-surfing — 20 декабря 2026 г.
+Fabric-реализация добавлена в коммит `47812ccc43569a481aa941bc34fb51a6b1ab5910` и прошла Actions #376 (`BUILD SUCCESSFUL`; 56/56 required GameTests).
 
-Проверены оригинальные `Wrench.use()`, `ClientCableFinder`, `ClientZiplineHandler`, `ZiplineFxHandler`, `ActiveCableRenderer`, `ServerZiplineHandler`, `AttachmentContent`, `EnergyTransmissionPoleBlock` и `EnergyTransmissionPoleEntity`.
+- Зарегистрированы `energy_transmission_pole` block, item и BlockEntity; BlockState включает horizontal facing, `machine_assembled` и color variant.
+- Двухъядерная multiblock-сборка использует исходные два core offsets. Machine cores сохраняют controller link, forwarded interaction работает с pole; разрушение core/controller освобождает USED cores.
+- `TargetDesignatorItem` переносит двухкликовую установку/снятие pole connections через persistent/network-synced `GlobalPos` data component. Соединения reciprocal и сохраняют направление каждого pole endpoint.
+- `EnergyTransmissionPoleNetworkData` хранит топологию и общий energy buffer в per-dimension `SavedData`. Connected components объединяются с переносом энергии; disconnect пересчитывает компоненты и делит запас поровну. `PoleNetwork` реализует транзакционные Team Reborn EnergyStorage insert/extract. Sided adapters динамически разрешают текущую сеть, поэтому кэшированные handlers не остаются привязаны к старой сети после merge/split.
+- Добавлены конфигурационные defaults: capacity 5 000 000 FE, link range 50–1 000 блоков. Server tick передаёт энергию в соседний sided EnergyStorage на оригинальной выходной стороне.
+- Новые GameTests: merge/split shared network, rollback transactions и регистрация/двухъядерная сборка с teardown. Общий результат Actions #376 — 56/56 required tests passed.
 
-- Оригинальная ветка `Wrench.use()` при воздушном использовании на клиенте ищет кабель в радиусе взаимодействия 6 блоков и запускает поездку со скоростью `player.getSpeed() * 3`; при отсутствии кабеля остаётся обычный ray-hit path Wrench. Текущий Fabric Wrench реализует только `useOn` и не начинает cable-surfing при использовании в воздух.
-- `ClientCableFinder` ищет загруженные Energy Transmission Pole BlockEntities в радиусе 196 блоков, читает их синхронизированный список `ConnectionTarget(pos, facing)`, восстанавливает геометрию пары кабелей (прямая/перекрёстная), проверяет луч на сегментах провисающего кабеля и выбирает ближайшее попадание. На Fabric нет ни pole block, ни pole BlockEntity/type, ни Fabric-синхронизации этого списка; `OritechFabricContent` не содержит регистрации pole.
-- `ClientZiplineHandler` должен тикать каждый клиентский тик: управляет перемещением по кривой, W/S ускорением, торможением и гравитацией, Space/Shift выходом, коллизиями, камерой и автоматическим прыжком. Исходные client defaults: hang offset 1.65, drag 0.97, gravity 0.1, максимальная скорость 8.0 и ускорение 0.1; последние две настройки и camera/auto-jump switches сейчас живут в NeoForge `OritechClientConfig`.
-- `ZiplineFxHandler` сопровождает поездку звуками и частицами; `ActiveCableRenderer` отдельно извлекает render state и рисует обе провисающие линии. В `OritechFabricClient` сейчас регистрируются только GeckoLib block renderers; tick hooks, cable renderer, FX и клиентская конфигурация не зарегистрированы.
-- Каждый активный клиентский тик отправляет `ZiplinePlayerUsePacket`. Серверный `ServerZiplineHandler` использует пакет как lease/keepalive: пока запросы обновляются, включает синхронизируемый NeoForge attachment `ZIPLINING_STATE`, сбрасывает fall distance и anti-flying counter; после тайм-аута отключает состояние. Этот payload, регистрация attachment, обработчик и server player-tick hook не перенесены на Fabric.
+### Что ещё не подтверждено
 
-**Вывод:** cable-surfing — отдельная подсистема, а не изолированная функция Wrench. Переносить только client finder/physics сейчас нельзя: в Fabric отсутствует источник реальных связей между pole endpoints, а клиент не получит корректные кабельные данные. Следующий этап — портировать Energy Transmission Pole целиком (block/state/BlockEntity, facing и multiblock interaction, persistent pole-network connections/energy storage, регистрацию renderer и синхронизацию connection snapshot). После этого отдельно добавить Fabric C2S keepalive + server lease/fall protection, а затем перенести клиентский поиск/физику/FX/render, конфигурацию и подключить воздушный `Wrench.use()`. Не подменять pole network тестовыми или клиентскими догадками.
+- Network SavedData codec реализован, но отдельный GameTest на disk save/reload и восстановление нескольких network components ещё не добавлен.
+- Не проверены end-to-end `Item.useOn` для Target Designator, реальное подключение/отключение двух размещённых poles и фактический transfer энергии через pole + machine-core side adapters.
+- Визуальный pole model/render, cable geometry, `ClientCableFinder`, zipline physics/FX, клиентские tick hooks и C2S keepalive пока не перенесены/не проверены. Воздушный `Wrench.use()` по-прежнему не запускает cable-surfing.
 
-Framed/Transparent Item Pipe и Fluid Pipe Duct остаются вне Wrench до появления их Fabric block implementations. Клиентский input/packet path Wrench и фактическое воспроизведение звука по-прежнему не подтверждены визуальным игровым запуском.
+Следующий этап — усилить серверную часть pole интеграционными GameTests (Target Designator use path, SavedData save/reload, output energy transfer и core sided capability), затем перенести Fabric C2S zipline keepalive/server lease и защиту от fall damage. После этого перенести client cable search/physics/render/FX и подключить air-use ветку Wrench.
 
-Chunk lifecycle теперь проверяется не только прямым вызовом callbacks: GameTest снимает force-load ticket с удалённого чанка, ожидает настоящие `BLOCK_ENTITY_UNLOAD` / `BLOCK_ENTITY_LOAD` события и проверяет сохранение буфера интерфейса, восстановление endpoint и перестройку snapshot. При этом тест не требует новой Java-инстанции BlockEntity и сам по себе не доказывает отдельную десериализацию из диска или восстановление после перезапуска мира. Cache остаётся transient/runtime-only и не сохраняется через SavedData.
-
-После появления всех требуемых material/plate registry entries сверить и включить upstream recipes для Energy Pipe duct и SuperConductor duct. Визуально проверить blockstate/model соединения Energy Pipe/SuperConductor в клиенте; client GameTests пока отключены.
-
-Не добавлять framed/transparent Item Pipe variants, Item Filter или Smart Splitter в рамках следующего этапа. Не снимать прочие фильтры ресурсов и recipe trees до появления всех требуемых registry entries и проверок.
+Framed/Transparent Item Pipe и Fluid Pipe Duct остаются вне Wrench до появления их Fabric block implementations. Не добавлять framed/transparent Item Pipe variants, Item Filter или Smart Splitter в рамках следующего этапа; не снимать прочие фильтры ресурсов и recipe trees до появления требуемых registry entries и проверок.
 
 ## 8. Непереговорные правила работы
 
