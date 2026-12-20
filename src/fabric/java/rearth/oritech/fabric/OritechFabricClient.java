@@ -7,11 +7,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.gui.screens.MenuScreens;
 
 public final class OritechFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         OritechFabricClientConfig.load();
+        MenuScreens.register(OritechFabricMenus.ITEM_FILTER, ItemFilterScreen::new);
         OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
         ClientPlayNetworking.registerGlobalReceiver(ZiplineStatePayload.TYPE, (payload, context) ->
                 FabricClientZiplineHandler.setRemoteZiplining(payload.entityId(), payload.active()));

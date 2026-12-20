@@ -24,6 +24,7 @@ public final class OritechFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         OritechFabricConfig.load();
+        OritechFabricMenus.initialize();
         PayloadTypeRegistry.serverboundPlay().register(
                 ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(

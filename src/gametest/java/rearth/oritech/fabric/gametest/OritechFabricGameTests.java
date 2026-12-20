@@ -40,6 +40,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
@@ -83,6 +84,7 @@ import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
+import rearth.oritech.fabric.ItemFilterMenu;
 import rearth.oritech.fabric.ItemPipeNetworkCache;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.PipeTransferBackoff;
@@ -499,6 +501,54 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && !persisted.useComponents()
                         && persisted.items().get(0).is(Items.IRON_INGOT),
                 "Filter mode and configured item entries must survive serialization");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemFilterMenuPreservesGhostSlotsAndSynchronizesOptions(GameTestHelper helper) {
+        BlockPos filterPos = new BlockPos(1, 1, 1);
+        helper.setBlock(filterPos, OritechFabricContent.ITEM_FILTER_BLOCK);
+
+        ItemFilterBlockEntity filter = helper.getBlockEntity(filterPos, ItemFilterBlockEntity.class);
+        helper.assertTrue(filter != null, "Item Filter must create its menu provider BlockEntity");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos absoluteFilterPos = helper.absolutePos(filterPos);
+        player.setPos(absoluteFilterPos.getX() + 0.5, absoluteFilterPos.getY() + 0.5,
+                absoluteFilterPos.getZ() + 0.5);
+        ItemFilterMenu menu = new ItemFilterMenu(17, player.getInventory(), filter);
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 8));
+        menu.quickMoveStack(player, 12 + 27);
+        helper.assertTrue(menu.getFilterSlot(0).is(Items.DIAMOND)
+                        && menu.getFilterSlot(0).getCount() == 1
+                        && player.getInventory().getItem(0).getCount() == 8,
+                "Shift-click must add a one-item ghost entry without consuming inventory items");
+
+        menu.setCarried(new ItemStack(Items.IRON_INGOT, 32));
+        menu.clicked(1, 0, ClickType.PICKUP, player);
+        helper.assertTrue(menu.getFilterSlot(1).is(Items.IRON_INGOT)
+                        && menu.getFilterSlot(1).getCount() == 1
+                        && menu.getCarried().getCount() == 32,
+                "Clicking a ghost slot must copy one configured item while keeping the cursor stack");
+
+        menu.setCarried(ItemStack.EMPTY);
+        menu.clicked(1, 0, ClickType.PICKUP, player);
+        helper.assertTrue(menu.getFilterSlot(1).isEmpty(),
+                "Clicking a configured ghost slot with an empty cursor must clear it");
+
+        helper.assertTrue(menu.clickMenuButton(player, 0) && !filter.getFilterSettings().useWhitelist(),
+                "The whitelist button must switch to blacklist mode on the server");
+        helper.assertTrue(menu.clickMenuButton(player, 2)
+                        && filter.getFilterSettings().useComponents()
+                        && filter.getFilterSettings().useNbt(),
+                "Enabling component matching must also enable custom-data matching");
+
+        ItemFilterMenu.OpenData openingData = filter.getScreenOpeningData(player);
+        helper.assertTrue(openingData.pos().equals(absoluteFilterPos)
+                        && openingData.settings().useComponents()
+                        && openingData.settings().items().get(0).is(Items.DIAMOND),
+                "Extended menu opening data must contain the live position and filter configuration");
         helper.succeed();
     }
 
