@@ -444,8 +444,6 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(filter != null && backing != null,
                 "Item Filter placement must create its BlockEntity beside the backing barrel");
 
-        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> entity.getItemStorage(),
-                OritechFabricContent.ITEM_FILTER_TYPE);
         Storage<ItemVariant> proxy = ItemStorage.SIDED.find(
                 helper.getLevel(), helper.absolutePos(filterPos), Direction.UP);
         helper.assertTrue(proxy instanceof ItemFilterStorage,
