@@ -3,9 +3,9 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последняя зелёная проверенная кодовая ревизия:** `6e4d3102b3f9e509a20922d1fd7d6f5918d948df` (Actions [#429](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50678514406): success; 78/78 server GameTests, Fabric Client GameTest + screenshot export, production-remapped client smoke test, Xvfb/Mesa llvmpipe).
-**Последний кодовый HEAD:** `d5662cc4a2fe3abddf81de6bc00acd4042470b93` (original Item Filter item-slot frames plus real mouse-input checks for whitelist/components). Actions #432 is in progress for this unverified delta.
-**Последний CI:** Actions [#429](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50678514406) для `6e4d310` завершился **success**: build `BUILD SUCCESSFUL in 51s`, `78 GAME TESTS COMPLETE IN 2.912 s`, `All 78 required tests passed`; client job `runClientGameTest` и `runProductionClientGameTest` завершились success; Mesa подтвердил `llvmpipe`; две PNG были найдены, выгружены и визуально открыты. Actions #432 для `d5662cc` проверяет последующие visual/input fixes и на момент этой контрольной точки ещё выполняется.
+**Последняя зелёная проверенная кодовая ревизия:** `3349270f1c92e185351ccc639567b274d18a16be` (Actions [#435](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50681712050): success; 78/78 server GameTests, actual Fabric Client GameTest, real mouse-input verification, screenshot export/inspection, production-remapped client smoke test, Xvfb/Mesa llvmpipe).
+**Последний кодовый HEAD:** `3349270f1c92e185351ccc639567b274d18a16be` (Item Filter GUI restored to original Oritech layout: native panel, filter/player slot frames, original toggle sprites/tooltips and corrected title coordinates).
+**Последний CI:** Actions [#435](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50681712050) для `3349270f` завершился **success**: `BUILD SUCCESSFUL in 54s`, `78 GAME TESTS COMPLETE IN 3.835 s`, `All 78 required tests passed`; client `runClientGameTest` и `runProductionClientGameTest` завершились success, проверены два PNG 854×480, Mesa подтвердил `llvmpipe`. Артефакт `oritech-fabric-client-visual` ID `17387684498`, 1,343,063 bytes.
 **Предыдущий запуск:** Actions [#411](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50670704734) для `a6a6cfe` завершился failure из-за отсутствующего в runtime item tag `oritech:plating`; проблема исправлена добавлением тега в curated runtime patterns и подтверждена успешным #412.
 **Предыдущая зелёная ревизия:** `7c317719fe9b7e24adb2c640464351efe3d2c69a`, Actions #412 success, 72/72 required GameTests.
 **Предыдущий запуск:** Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для `a00433c` завершился failure на `compileGametestJava`: тест вызывал protected `BlockBehaviour.getShape` через поля, объявленные типом `Block`. Исправлено в `bdd4743`: доступ к форме выполняется через явный `ItemPipeBlock` cast; геометрические assertions сохранены.
@@ -60,7 +60,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - **Нефтепереработка:** Refinery и Refinery Chamber Modules.
 - **Добыча:** Pump и pump trunk.
 - **Генерация мира:** resource nodes, oil spring и uranium patch.
-- **Логистика предметов:** Item Pipe, framed/transparent variants и интерфейсные соединения, duct, оконный обход больших хранилищ, Pipe Booster/Wrench; Item Filter имеет серверный backend, persistence, 12 ghost slots, три GUI-переключателя, extended-menu open sync, зарегистрированный BlockItem, Machines creative-tab entry и curated loot table. Реальный client GameTest открыл экран, подтвердил initial sync позиции, предметов и настроек; проверены screenshots. Последний patch добавляет upstream slot frames и real mouse input coverage (Actions #432 pending). Smart Splitter отсутствует.
+- **Логистика предметов:** Item Pipe, framed/transparent variants и интерфейсные соединения, duct, оконный обход больших хранилищ, Pipe Booster/Wrench; Item Filter имеет серверный backend, persistence, 12 ghost slots, три GUI-переключателя, extended-menu open sync, зарегистрированный BlockItem, Machines creative-tab entry и curated loot table. Экран использует исходные текстуры панели, рамок слотов и toggle sprites; настоящий Client GameTest подтверждает начальную синхронизацию и серверное сохранение изменений whitelist/components. Actions #435 и PNG визуально проверены. Smart Splitter отсутствует.
 
 Точный список зарегистрированных блоков, предметов, BlockEntity, жидкостей и рецептов сверять в первую очередь с `OritechFabricContent.java`, `OritechFabricFluids.java`, `OritechFabricWorldgen.java` и соответствующими классами.
 
@@ -216,7 +216,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Порядок Item Pipe targets соответствует оригиналу: endpoints сортируются по Manhattan distance от интерфейса; Item Pipe не вращает target cursor. Round-robin используется в Fluid Pipe и оригинальном Energy Pipe, но не должен добавляться в Item Pipe как несовпадающая с upstream механика.
 - Adversarial GameTest Item Pipe проверяет источник, который симулирует полный объём, успешно выполняет первое частичное извлечение, а затем возвращает половину второго; root transaction откатывает обе вставки и восстанавливает исходный source stack. Actions #332 прошёл со всеми 34 required GameTests.
 - Визуальное перемещение предметов/частиц пока не реализовано; реальный клик игрока (`useWithoutItem`) для переключения EXTRACT не симулируется в GameTest, хотя изменение состояния через метод интерфейса покрыто тестами.
-- Framed/transparent Item Pipe variants перенесены и подтверждены Actions #414. Item Filter имеет серверный backend, но не является завершённой игровой функцией до добавления меню/экрана, C2S payload, BlockItem и curated recipe. Smart Splitter остаётся неперенесённым.
+- Framed/transparent Item Pipe variants перенесены и подтверждены Actions #414. Item Filter уже имеет BlockEntity/backend, меню/экран, extended opening data, серверные проверки дистанции, BlockItem, creative-tab/loot registration и client visual/input tests; отдельный рецепт пока исключён из curated runtime resources. Smart Splitter остаётся неперенесённым.
 
 ## 7. Следующий этап разработки
 
@@ -276,40 +276,53 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Actions [#418](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674184789) подтвердил backend: 75/75 тестов. Actions [#419](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674469187) после добавления persistence и pipe-through tests завершился **success**: `BUILD SUCCESSFUL in 1m 9s`, **76/76 required GameTests** (`76 GAME TESTS COMPLETE IN 4.341 s`).
 - Это backend-only milestone, не готовая игровая функция: BlockItem, recipe, loot/runtime allowlist, creative tab, MenuType/Screen, GUI-open sync и serverbound filter payload пока не реализованы. Без GUI нельзя менять default whitelist с пустым списком; предмет фильтра пока не выдаётся игроку. Опциональная совместимость с FTB Filter System также не переносилась.
 
-### Актуальное обновление Item Filter — 20 декабря 2026 г.
+### Актуальное обновление Item Filter — 20 декабря 2026 г. (визуальный этап закрыт Actions #435)
 
 Исторический backend-only этап выше завершён последующими кодовыми коммитами:
-- 0d073b294730049df4482484fb888e6b2a14c180 — расширенное меню, экран, открытие по interaction, настройки фильтра и GameTest.
-- 502e33ca49dbe8018a9f79da37b59290dde5df2d — API 26.1.2 (ContainerInput, immutable screen dimensions) и server-side distance guards для переключателей, ghost-slot click и shift-click.
-- a5481160344615f3a420eb640b2f88ad155b667a — восстановлены imports MenuProvider; [Actions #422](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50675567426) подтвердил BUILD SUCCESSFUL, 77/77 required GameTests.
-- a7c34a2815c7bebc524b8b0169529bb2f848fe4b — BlockItem registration, Machines creative tab, curated inclusion of original assets/oritech/items/item_filter.json and data/oritech/loot_table/blocks/item_filter.json; добавлен GameTest фактического BlockItem ↔ Block соответствия и Block.getDrops. [Actions #423](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50675853513): BUILD SUCCESSFUL in 1m 18s, 78/78 required GameTests passed.
-- GUI использует 12 ghost entries (4×3), whitelist/blacklist, NBT/components matching, обычные inventory/hotbar slots и оригинальную 176×166 область gui_base.png. Extended Menu opening data передаёт позицию и FilterData; три настройки синхронизируются DataSlots, изменения обрабатываются серверным menu. Cursor item копируется как count 1, не изымается из cursor; shift-click добавляет preview stack без изъятия из игрока; пустой cursor очищает запись.
-- Сервер запрещает менять filter options/ghost slots при недопустимой дистанции. GameTest проверяет как действие вблизи блока, так и отказ удалённому игроку.
-- Отдельный рецепт Item Filter не добавлялся: в оригинальных ресурсах src/main/resources и src/generated/resources он не найден. Нельзя придумывать новую recipe/ingredient.
-- Известные незавершённые детали Item Filter: tooltip provider текст из оригинала ещё не перенесён; PaintableBlock color/wrench/paint integration не проверена и не полностью перенесена; опциональная совместимость с FTB Filter System отсутствует. Визуальная точность GUI пока не подтверждена настоящим клиентским screenshot.
+- `0d073b294730049df4482484fb888e6b2a14c180` — extended menu, экран, открытие по interaction, настройки фильтра и GameTest.
+- `502e33ca49dbe8018a9f79da37b59290dde5df2d` — API 26.1.2 (ContainerInput, immutable screen dimensions) и server-side distance guards для переключателей, ghost-slot click и shift-click.
+- `a5481160344615f3a420eb640b2f88ad155b667a` — imports/menu provider fix; Actions #422 подтвердил 77/77 GameTests.
+- `a7c34a2815c7bebc524b8b0169529bb2f848fe4b` — BlockItem, Machines creative tab, curated item definition/loot table и BlockItem/drop GameTest; Actions #423 подтвердил 78/78 GameTests.
+- `c3632c2` и `d5662cc` — оригинальные рамки filter slots и реальный mouse-input test для whitelist/components с проверкой серверного BlockEntity.
+- `08495ba4bc3c1a000dcff941aec0a0bd8a9187cc` — возврат оригинальной структуры UI: рамки всех inventory slots, toggle sprites и native panel rendering.
+- `85204c15ba664d4872b6c951fe5ed4cb571752ef` — исправление API сигнатуры state-dependent tooltips.
+- `3349270f1c92e185351ccc639567b274d18a16be` — исправлены panel-local координаты заголовка; на свежем изображении заголовок больше не смещён на область NBT.
 
-### Client Runtime + Visual Test — proof of concept выполнен
+Подтверждённая функциональность:
+- 12 ghost slots (4×3), whitelist/blacklist, NBT/components, обычные 27 inventory slots и 9 hotbar slots.
+- Extended Menu opening data синхронизирует позицию и FilterData; три настройки синхронизируются DataSlots и обновляются server menu.
+- Cursor item копируется как count 1 без изъятия из cursor; shift-click добавляет preview stack без изъятия из инвентаря; пустой cursor очищает запись.
+- Сервер отклоняет изменения настроек/ghost slots за пределами допустимой дистанции.
+- Реальный Client GameTest кликает whitelist и Components через мышь, проверяет обновление client menu и состояние server BlockEntity; при выключении Components NBT остаётся включённым.
+- Оригинальные state-dependent tooltips перенесены: whitelist/blacklist, NBT/no NBT, components/no components. Отдельный tooltip самого Item Filter и PaintableBlock/color wrench/paint integration ещё требуют проверки; опциональная совместимость с FTB Filter System отсутствует.
 
-- Неудачные wiring-прогоны #427 и #428 не считаются client-test подтверждением: production runner запускал Minecraft, но oritech-gametest source-set mod не входил в список загруженных модов и Client GameTest фактически не выполнялся/PNG отсутствовали.
-- Коммит 6e4d3102b3f9e509a20922d1fd7d6f5918d948df исправил wiring: Loom-generated runClientGameTest запускается отдельно и подключает gametest source set; runProductionClientGameTest оставлен отдельным production-remapped client smoke test. Оба запускаются в одном Linux Xvfb job с Mesa software renderer.
-- Actions [#429](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50678514406) завершился success для обоих jobs: build BUILD SUCCESSFUL in 51s, 78/78 server GameTests (78 GAME TESTS COMPLETE IN 2.912 s); runClientGameTest success; runProductionClientGameTest success; screenshot verification success.
-- Mesa renderer был фактически проверен через glxinfo -B: llvmpipe (LLVM 22.1.2, 256 bits).
-- Client GameTest создал настоящий singleplayer/integrated world, дождался render completion, установил Item Filter через серверный BlockEntity, открыл registered extended menu, дождался ItemFilterScreen и проверил menu, block position, три переданных ghost items (diamond / iron ingot / redstone) и useWhitelist/useNbt/useComponents.
-- ClientGameTestContext.takeScreenshot создал и вернул пути к двум PNG. Тест скопировал их в build/client-test-artifacts/screenshots; Actions проверил существование и непустой размер обоих файлов.
-- Artifact oritech-fabric-client-visual, ID 17387611625 (Actions #429), size 1,371,138 bytes, SHA-256 97fbb3b32fe06b00d50c016918cd4401e5127d71ae7b7a06d9e3981d37a8320e; includes oritech-world-runtime.png 854×480 / 285,250 bytes and oritech-item-filter-screen.png 854×480 / 130,637 bytes, plus client logs and Mesa renderer output.
-- Изображения скачаны, открыты и лично осмотрены. World screenshot подтверждает world render, camera/hand и HUD. Item Filter screenshot подтверждает экран, title, три кнопки и initial ghost item icons. Визуальный дефект, выявленный инспекцией: отсутствовали оригинальные рамки ItemSlotWidget вокруг 12 filter slots.
-- В client logs остаются partial-port/resource ошибки, не остановившие запуск: отсутствуют serializer registry entries oritech:centrifuge_fluid / oritech:centrifuge, recipe resource oritech:dubious_container, item tags c:chains и c:raw_materials/nickel|platinum, а также models для unported creative_tank / portable_tank. В headless runner также отсутствует native flite narrator и ALSA audio device; звук выключается, но screenshot/client tests проходят. Это не считается проверкой всех машинных ресурсов или звука.
-- Текущий code HEAD d5662cc4a2fe3abddf81de6bc00acd4042470b93 добавляет оригинальную текстуру itemslot.png для 4×3 filter grid и расширяет client GameTest реальным mouse input (whitelist и components toggles + проверка серверного BlockEntity). Actions #432 ещё выполняется на момент этой записи; его результаты не следует считать подтверждёнными.
-- Ветка использует actual Fabric runClientGameTest, не ручной GUI mock. Дальнейшие визуальные сценарии должны также сохранять PNG/последовательности кадров и проверяться открытием самих изображений.
+Визуальная fidelity:
+- Панель использует оригинальный `gui_base.png` в нативном размере 176×166.
+- Filter grid и все 36 ячеек player inventory используют исходный `itemslot.png` с правильными координатами.
+- Три настройки используют оригинальные on/off/hover textures и original label styling; стандартные ванильные кнопки заменены на исходный ToggleWidget-внешний вид.
+- Заголовок Item Filter отрисовывается в panel-local координатах; vanilla Inventory label не дублируется.
+- Свежий screenshot был скачан и визуально открыт: filter slots/inventory frames видны, тестовые предметы не перекрыты, подписи whitelist/NBT/components не налезают друг на друга, нижние ряды инвентаря остаются внутри панели.
 
-### Следующий этап — закончить визуальную и интерактивную проверку Item Filter
+CI и визуальные доказательства:
+- Actions [#434](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50680907953) для `85204c1` завершился success после повтора только transient-failed client job (первый attempt получил Maven Central HTTP 429); build и client GameTests/production smoke-test прошли.
+- Actions [#435](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50681712050) для текущего кодового HEAD `3349270` завершился **success**: build `BUILD SUCCESSFUL in 54s`, **78/78 server GameTests** (`78 GAME TESTS COMPLETE IN 3.835 s`); client `runClientGameTest`, production-remapped client smoke test и screenshot verification — success.
+- Mesa/OpenGL был проверен через `glxinfo -B`: `llvmpipe (LLVM 22.1.2, 256 bits)`.
+- Client GameTest загрузил настоящий integrated singleplayer world, открыл ItemFilterScreen, проверил initial ghost item/settings sync, снял screenshots, затем протестировал реальные mouse clicks и серверную запись.
+- Artifact `oritech-fabric-client-visual`, ID `17387684498`, size 1,343,063 bytes, SHA-256 `d15db1173bd9620e8d16ca3d4c3bfa15d22d4392c0507d97c03021b907c9a60e`; содержит `oritech-world-runtime.png` (854×480, 286,700 bytes) и `oritech-item-filter-screen.png` (854×480, 125,020 bytes), client logs и Mesa renderer data.
+- Оба PNG проверены CI на существование/размер; Item Filter image скачан и визуально осмотрен. Скриншот фиксирует финальную разметку UI после исправления заголовка.
 
-1. Получить результат Actions #432 для d5662cc; если build/client test падает — изучить конкретный log и исправить.
-2. Скачать и открыть новый oritech-item-filter-screen.png; подтвердить, что рамки itemslot.png совпадают с оригиналом и не перекрывают ghost icons.
-3. Убедиться, что реальный mouse input меняет whitelist/components на клиенте и сохраняет состояния в серверном BlockEntity; проверить cursor/ghost slot click и отсутствие предметного расходования.
-4. Перенести оригинальные state-dependent tooltips для whitelist/blacklist, NBT и components; затем tooltip самого Item Filter и PaintableBlock/color wrench integration.
-5. После закрытия Item Filter перейти к самостоятельной Smart Splitter подсистеме; не смешивать две системы в одну.
+Ресурсы и оставшиеся границы:
+- Исходный recipe `src/generated/resources/data/oritech/recipe/crafting/itemfilter.json` и recipe advancement существуют в generated resources, но пока не включены в `curatedResourcePatterns`; это не отсутствие исходного recipe-файла. Их runtime inclusion и crafting unlock нужно отдельно проверить на следующем recipe/resource pass.
+- Item Filter tooltip provider, PaintableBlock color/wrench/paint integration и optional FTB Filter System compatibility остаются вне завершённого этапа.
+- В client logs остаются partial-port/resource ошибки, не остановившие запуск: serializers `oritech:centrifuge_fluid` / `oritech:centrifuge`, recipe resource `oritech:dubious_container`, item tags `c:chains` и `c:raw_materials/nickel|platinum`, а также models `oritech:creative_tank` / `oritech:portable_tank`. В headless runner отсутствуют native flite narrator и ALSA audio device; звук выключается. Эти предупреждения не считаются проверкой всех машинных ресурсов или звука.
 
+### Следующий этап — закрыть оставшиеся интеграции Item Filter и перейти к Smart Splitter
+
+1. Проверить включение оригинального Item Filter recipe и advancement в curated runtime resources; подтвердить dependencies/tags и реальный unlock/crafting.
+2. Перенести tooltip provider самого Item Filter и оригинальную PaintableBlock/color wrench/paint integration с GameTests.
+3. Проверить optional FTB Filter System compat как отдельную optional integration, не делать жёсткую зависимость.
+4. Затем перенести Smart Splitter как самостоятельную логистическую подсистему; не смешивать её с Item Filter.
+ 
 ### Дальнейшие gameplay этапы после Item Filter visual pass
 
 - Перенести оставшиеся машинные recipe trees и недостающие content assets только вместе с необходимыми registrations/tags/loot/advancements.
