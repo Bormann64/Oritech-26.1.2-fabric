@@ -1,5 +1,6 @@
 package rearth.oritech.fabric.gametest;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 
@@ -57,6 +58,7 @@ import rearth.oritech.fabric.RefineryBlockEntity;
 import rearth.oritech.fabric.RefineryChamberModuleBlock;
 import rearth.oritech.fabric.RefineryChamberModuleBlockEntity;
 import team.reborn.energy.api.EnergyStorage;
+import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 /**
  * Server-side integration tests for the Fabric port.
@@ -152,6 +154,42 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         private long amount() {
             return getAmount();
+        }
+    }
+
+    /**
+     * Test source that deliberately returns less energy on its second real extraction.
+     */
+    private static final class MisbehavingEnergySource extends SimpleEnergyStorage {
+        private int extractionCalls;
+
+        private MisbehavingEnergySource(long initialAmount) {
+            super(2_000L, 2_000L, 2_000L, initialAmount);
+        }
+
+        @Override
+        public long extract(long maxAmount, TransactionContext transaction) {
+            extractionCalls++;
+            long permittedAmount = extractionCalls == 2 ? maxAmount / 2L : maxAmount;
+            return super.extract(permittedAmount, transaction);
+        }
+
+        @Override
+        protected void onFinalCommit() {
+        }
+
+        private int extractionCalls() {
+            return extractionCalls;
+        }
+    }
+
+    private static int energyPipeNextTargetIndex(EnergyPipeBlockEntity pipe) {
+        try {
+            Field field = EnergyPipeBlockEntity.class.getDeclaredField("nextTargetIndex");
+            field.setAccessible(true);
+            return field.getInt(pipe);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not inspect Energy Pipe round-robin state", exception);
         }
     }
 
@@ -1187,6 +1225,176 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && ((PipeBoosterBlockEntity) clampedEntity).getStoredEnergy()
                         == PipeBoosterBlockEntity.ENERGY_CAPACITY,
                 "Loaded energy data above capacity must be clamped to the Booster's maximum");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeSharesNetworkCacheAndRotatesTargets(GameTestHelper helper) {
+        BlockPos firstPipePos = new BlockPos(2, 2, 2);
+        BlockPos secondPipePos = firstPipePos.east();
+        BlockPos firstTargetPos = firstPipePos.north();
+        BlockPos secondTargetPos = secondPipePos.north();
+
+        helper.setBlock(firstPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(secondPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(firstTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(secondTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeBlockEntity firstPipe =
+                helper.getBlockEntity(firstPipePos, EnergyPipeBlockEntity.class);
+        EnergyPipeBlockEntity secondPipe =
+                helper.getBlockEntity(secondPipePos, EnergyPipeBlockEntity.class);
+        PipeBoosterBlockEntity firstTarget =
+                helper.getBlockEntity(firstTargetPos, PipeBoosterBlockEntity.class);
+        PipeBoosterBlockEntity secondTarget =
+                helper.getBlockEntity(secondTargetPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(firstPipe != null && secondPipe != null
+                        && firstTarget != null && secondTarget != null,
+                "Both Energy Pipe segments and both sided energy targets must exist");
+
+        EnergyPipeNetworkCache.NetworkSnapshot snapshot =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        EnergyPipeNetworkCache.NetworkSnapshot sharedSnapshot =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+        helper.assertTrue(snapshot == sharedSnapshot && snapshot.nodes().size() == 2
+                        && snapshot.targets().size() == 2,
+                "Connected Energy Pipe segments must share one cache snapshot with both separate output targets");
+
+        EnergyStorage firstTargetStorage = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(firstTargetPos), Direction.SOUTH);
+        EnergyStorage secondTargetStorage = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(secondTargetPos), Direction.SOUTH);
+        helper.assertTrue(firstTargetStorage != null && secondTargetStorage != null,
+                "Both Boosters must be exposed through the standard sided Energy API");
+
+        firstTarget.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY;
+        secondTarget.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY;
+        helper.assertTrue(firstPipe.receiveEnergy(4_000L) == 4_000L,
+                "The source pipe must accept one normal transfer budget");
+
+        int initialStart = Math.floorMod(firstPipe.getBlockPos().hashCode(), snapshot.targets().size());
+        firstPipe.serverTick(helper.getLevel(), 0L);
+        int rotatedStart = Math.floorMod(initialStart + 1, snapshot.targets().size());
+        helper.assertTrue(firstTarget.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY
+                        && secondTarget.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY
+                        && firstPipe.getStoredEnergy() == 4_000L,
+                "A blocked attempt must preserve source energy and both full outputs");
+        helper.assertTrue(energyPipeNextTargetIndex(firstPipe) == rotatedStart,
+                "When every receiver rejects energy, the next attempt must rotate its starting endpoint");
+
+        EnergyPipeNetworkCache.Target nextTarget = snapshot.targets().get(rotatedStart);
+        EnergyPipeNetworkCache.Target otherTarget = snapshot.targets().get((rotatedStart + 1) % 2);
+        PipeBoosterBlockEntity nextBooster = nextTarget.machinePos().equals(helper.absolutePos(firstTargetPos))
+                ? firstTarget : secondTarget;
+        PipeBoosterBlockEntity otherBooster = otherTarget.machinePos().equals(helper.absolutePos(firstTargetPos))
+                ? firstTarget : secondTarget;
+        nextBooster.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L;
+        otherBooster.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY - 2_000L;
+
+        firstPipe.serverTick(helper.getLevel(), 1L);
+        helper.assertTrue(nextBooster.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY
+                        && otherBooster.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY
+                        && firstPipe.getStoredEnergy() == 1_000L,
+                "One transaction must fill two partially available targets in the rotated order");
+        helper.assertTrue(energyPipeNextTargetIndex(firstPipe) == rotatedStart,
+                "After the last successful endpoint, the next cycle must continue after that endpoint");
+
+        otherBooster.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L;
+        firstPipe.serverTick(helper.getLevel(), 2L);
+        helper.assertTrue(otherBooster.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY
+                        && firstPipe.getStoredEnergy() == 0L,
+                "The next transfer cycle must deliver the remaining source energy");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeRollsBackEarlierTargetsWhenSourceMisreportsExtraction(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos firstTargetPos = pipePos.north();
+        BlockPos secondTargetPos = pipePos.east();
+        helper.setBlock(pipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(firstTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(secondTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeBlockEntity pipe = helper.getBlockEntity(pipePos, EnergyPipeBlockEntity.class);
+        PipeBoosterBlockEntity firstTarget = helper.getBlockEntity(firstTargetPos, PipeBoosterBlockEntity.class);
+        PipeBoosterBlockEntity secondTarget = helper.getBlockEntity(secondTargetPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(pipe != null && firstTarget != null && secondTarget != null,
+                "The source Energy Pipe and both Booster targets must exist");
+
+        firstTarget.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L;
+        secondTarget.getEnergyStorage().amount = PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L;
+        MisbehavingEnergySource source = new MisbehavingEnergySource(2_000L);
+        EnergyPipeNetworkCache.NetworkSnapshot network =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "Both partially available Booster endpoints must be included in the network snapshot");
+
+        Object result;
+        try {
+            Method transferMethod = EnergyPipeBlockEntity.class.getDeclaredMethod(
+                    "transferSourceToNetwork",
+                    net.minecraft.server.level.ServerLevel.class,
+                    EnergyStorage.class,
+                    List.class,
+                    int.class);
+            transferMethod.setAccessible(true);
+            result = transferMethod.invoke(pipe, helper.getLevel(), source, network.targets(), 0);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not invoke the Energy Pipe source transaction for its adversarial test", exception);
+        }
+
+        try {
+            Method movedAccessor = result.getClass().getDeclaredMethod("moved");
+            Method misbehavedAccessor = result.getClass().getDeclaredMethod("handlerMisbehaved");
+            movedAccessor.setAccessible(true);
+            misbehavedAccessor.setAccessible(true);
+            helper.assertTrue((boolean) misbehavedAccessor.invoke(result)
+                            && (long) movedAccessor.invoke(result) == 0L,
+                    "A second extraction mismatch must abort the complete per-source transaction");
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not inspect the Energy Pipe transaction result", exception);
+        }
+
+        helper.assertTrue(source.extractionCalls() == 2 && source.getAmount() == 2_000L,
+                "The adversarial source must be restored after its second extraction returns only half");
+        helper.assertTrue(firstTarget.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L
+                        && secondTarget.getStoredEnergy() == PipeBoosterBlockEntity.ENERGY_CAPACITY - 1_000L,
+                "Both target inserts must roll back, including the first successful partial insert");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeNetworkCacheInvalidatesWhenEndpointsChange(GameTestHelper helper) {
+        BlockPos firstPipePos = new BlockPos(2, 2, 2);
+        BlockPos secondPipePos = firstPipePos.east();
+        BlockPos firstTargetPos = firstPipePos.north();
+        BlockPos secondTargetPos = firstPipePos.south();
+
+        helper.setBlock(firstPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(secondPipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(firstTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeNetworkCache.NetworkSnapshot initial =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        int firstBuildCount = EnergyPipeNetworkCache.getBuildCount(helper.getLevel());
+        helper.assertTrue(initial.targets().size() == 1,
+                "The initial Energy Pipe network must contain exactly one output endpoint");
+
+        helper.setBlock(secondTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        EnergyPipeNetworkCache.NetworkSnapshot afterAddition =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+        int afterAdditionBuildCount = EnergyPipeNetworkCache.getBuildCount(helper.getLevel());
+        helper.assertTrue(afterAddition != initial && afterAddition.targets().size() == 2
+                        && afterAdditionBuildCount > firstBuildCount,
+                "Adding an endpoint beside any component node must invalidate the shared cache");
+
+        helper.setBlock(secondTargetPos, Blocks.AIR);
+        EnergyPipeNetworkCache.NetworkSnapshot afterRemoval =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        helper.assertTrue(afterRemoval != afterAddition && afterRemoval.targets().size() == 1
+                        && EnergyPipeNetworkCache.getBuildCount(helper.getLevel()) > afterAdditionBuildCount,
+                "Removing an endpoint must rebuild the snapshot without its stale target");
         helper.succeed();
     }
 
