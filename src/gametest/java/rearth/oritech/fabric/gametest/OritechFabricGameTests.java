@@ -23,6 +23,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 import rearth.oritech.fabric.FabricFluidTank;
@@ -808,6 +809,38 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(booster.getStoredEnergy() == 4_000L,
                 "The committed energy insertion must be persisted in the Booster storage");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void pipeBoosterEnergySurvivesBlockEntitySerialization(GameTestHelper helper) {
+        BlockPos boosterPos = new BlockPos(1, 1, 1);
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        PipeBoosterBlockEntity booster =
+                helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(booster != null, "Placing Pipe Booster must create its block entity");
+        helper.assertTrue(booster.receiveEnergy(2_375L) == 2_375L,
+                "The Booster must accept the test charge before serialization");
+
+        var saved = booster.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredEntity = BlockEntity.loadStatic(
+                booster.getBlockPos(), booster.getBlockState(), saved, helper.getLevel().registryAccess());
+        helper.assertTrue(restoredEntity instanceof PipeBoosterBlockEntity,
+                "Full BlockEntity metadata must recreate a Pipe Booster instance");
+
+        PipeBoosterBlockEntity restored = (PipeBoosterBlockEntity) restoredEntity;
+        helper.assertTrue(restored.getStoredEnergy() == 2_375L,
+                "The Booster energy amount must survive a full save/load round trip");
+
+        saved.putLong("energy_stored", PipeBoosterBlockEntity.ENERGY_CAPACITY + 1L);
+        BlockEntity clampedEntity = BlockEntity.loadStatic(
+                booster.getBlockPos(), booster.getBlockState(), saved, helper.getLevel().registryAccess());
+        helper.assertTrue(clampedEntity instanceof PipeBoosterBlockEntity
+                        && ((PipeBoosterBlockEntity) clampedEntity).getStoredEnergy()
+                        == PipeBoosterBlockEntity.ENERGY_CAPACITY,
+                "Loaded energy data above capacity must be clamped to the Booster's maximum");
         helper.succeed();
     }
 

@@ -1,5 +1,12 @@
 package rearth.oritech.fabric;
 
+import com.geckolib.animatable.GeoBlockEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
+import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -12,15 +19,24 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 /**
- * Server-side Pipe Booster: discovers an Item Pipe or Fluid Pipe endpoint behind
- * its facing and provides the upstream energy budget and boost-consumption rules.
+ * Pipe Booster server logic and GeckoLib animation state.
+ * Discovers an Item Pipe interface or Fluid Pipe segment behind the block and
+ * spends energy only after a boosted delivery succeeds.
  */
-public final class PipeBoosterBlockEntity extends BlockEntity implements FabricEnergyReceiver {
+public final class PipeBoosterBlockEntity extends BlockEntity implements FabricEnergyReceiver, GeoBlockEntity {
     public static final long ENERGY_CAPACITY = 50_000L;
     public static final long MAX_ENERGY_RECEIVE_PER_OPERATION = 4_000L;
     public static final long BOOST_ENERGY_COST = 32L;
     public static final int BOOST_TRANSFER_AMOUNT = 64;
     public static final int BOOST_TRANSFER_INTERVAL_TICKS = 1;
+
+    public static final RawAnimation EXPAND = RawAnimation.begin().thenPlayAndHold("expand");
+    public static final RawAnimation RETRACT = RawAnimation.begin().thenPlayAndHold("retract");
+    public static final RawAnimation EXTENDED = RawAnimation.begin().thenPlay("extended");
+    public static final RawAnimation RETRACTED = RawAnimation.begin().thenPlay("retracted");
+    public static final RawAnimation WORK = RawAnimation.begin().thenPlay("work");
+
+    private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
 
     private final SimpleEnergyStorage energyStorage = new SimpleEnergyStorage(
             ENERGY_CAPACITY, MAX_ENERGY_RECEIVE_PER_OPERATION, 0L) {
@@ -69,6 +85,7 @@ public final class PipeBoosterBlockEntity extends BlockEntity implements FabricE
         if (!canUseBoost()) return false;
         energyStorage.amount -= BOOST_ENERGY_COST;
         setChanged();
+        triggerAnim("machine", "work");
         return true;
     }
 
@@ -77,27 +94,41 @@ public final class PipeBoosterBlockEntity extends BlockEntity implements FabricE
     }
 
     /**
-     * The original block validates its rear-facing pipe periodically using the
-     * same bit-mask cadence. The explicit time overload is deterministic in GameTests.
+     * Link validation follows the original periodic bit-mask cadence. Animation
+     * state refresh remains on its own 42-tick cadence, matching the upstream entity.
      */
     public void serverTick(ServerLevel level, long gameTime) {
-        if ((gameTime & 25L) != 0L) return;
+        if ((gameTime & 25L) == 0L) {
+            boolean wasConnected = connectedPipePos != null;
 
-        BlockState state = level.getBlockState(worldPosition);
-        Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-        BlockPos targetPos = PipeBoosterBlock.getTargetPipePos(worldPosition, facing);
-        BlockEntity candidate = level.getBlockEntity(targetPos);
-        if (candidate instanceof ItemPipeBlockEntity itemPipe
-                && level.getBlockState(targetPos).getBlock() instanceof ItemPipeConnectionBlock) {
-            if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
-            itemPipe.setConnectedBooster(worldPosition);
-            connectedPipePos = targetPos.immutable();
-        } else if (candidate instanceof FluidPipeBlockEntity fluidPipe) {
-            if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
-            fluidPipe.setConnectedBooster(worldPosition);
-            connectedPipePos = targetPos.immutable();
-        } else {
-            disconnectFromPipe(level);
+            BlockState state = level.getBlockState(worldPosition);
+            Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            BlockPos targetPos = PipeBoosterBlock.getTargetPipePos(worldPosition, facing);
+            BlockEntity candidate = level.getBlockEntity(targetPos);
+
+            if (candidate instanceof ItemPipeBlockEntity itemPipe
+                    && level.getBlockState(targetPos).getBlock() instanceof ItemPipeConnectionBlock) {
+                if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
+                itemPipe.setConnectedBooster(worldPosition);
+                connectedPipePos = targetPos.immutable();
+            } else if (candidate instanceof FluidPipeBlockEntity fluidPipe) {
+                if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
+                fluidPipe.setConnectedBooster(worldPosition);
+                connectedPipePos = targetPos.immutable();
+            } else {
+                disconnectFromPipe(level);
+            }
+
+            boolean isConnected = connectedPipePos != null;
+            if (!wasConnected && isConnected) {
+                triggerAnim("machine", "expand");
+            } else if (wasConnected && !isConnected) {
+                triggerAnim("machine", "retract");
+            }
+        }
+
+        if (gameTime % 42L == 0L) {
+            triggerAnim("machine", connectedPipePos != null ? "extended" : "retracted");
         }
     }
 
@@ -123,5 +154,21 @@ public final class PipeBoosterBlockEntity extends BlockEntity implements FabricE
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         energyStorage.amount = Math.clamp(input.getLongOr("energy_stored", 0L), 0L, ENERGY_CAPACITY);
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>("machine", 5, state -> PlayState.CONTINUE)
+                .triggerableAnim("work", WORK)
+                .triggerableAnim("extended", EXTENDED)
+                .triggerableAnim("retracted", RETRACTED)
+                .triggerableAnim("expand", EXPAND)
+                .triggerableAnim("retract", RETRACT)
+                .setSoundKeyframeHandler(new FabricMachineSoundHandler<>()));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return animatableInstanceCache;
     }
 }
