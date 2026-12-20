@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -25,6 +26,8 @@ public final class OritechFabric implements ModInitializer {
                 ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ZiplinePlayerUsePayload.TYPE, (payload, context) ->
                 FabricZiplineHandler.receiveKeepAlive(context.player()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                FabricZiplineHandler.clear(handler.player.getUUID()));
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             for (var player : level.players()) FabricZiplineHandler.onPlayerTick(player);
         });

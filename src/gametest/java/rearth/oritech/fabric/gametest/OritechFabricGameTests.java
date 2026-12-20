@@ -3318,7 +3318,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 30)
     public void ziplineLeaseExpiresAfterTwentyTicks(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         FabricZiplineHandler.clear(player.getUUID());
@@ -3331,6 +3331,38 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "A zipline lease must expire after more than twenty ticks without a keepalive packet");
             helper.succeed();
         });
+    }
+
+    @GameTest(maxTicks = 30)
+    public void ziplineLeaseRemainsActiveAtTwentyTickBoundary(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        FabricZiplineHandler.clear(player.getUUID());
+        FabricZiplineHandler.receiveKeepAlive(player);
+        helper.runAfterDelay(20, () -> {
+            player.fallDistance = 7.0F;
+            setPrivateIntField(player.connection, "aboveGroundTickCount", 2);
+            FabricZiplineHandler.onPlayerTick(player);
+            helper.assertTrue(player.fallDistance == 0.0F
+                            && readPrivateIntField(player.connection, "aboveGroundTickCount") == 0,
+                    "The twenty-tick keepalive boundary must remain protected; expiration starts after tick twenty");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void ziplineLeaseCleanupStopsProtectionImmediately(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        FabricZiplineHandler.clear(player.getUUID());
+        FabricZiplineHandler.receiveKeepAlive(player);
+        FabricZiplineHandler.clear(player.getUUID());
+
+        player.fallDistance = 6.0F;
+        setPrivateIntField(player.connection, "aboveGroundTickCount", 3);
+        FabricZiplineHandler.onPlayerTick(player);
+        helper.assertTrue(player.fallDistance == 6.0F
+                        && readPrivateIntField(player.connection, "aboveGroundTickCount") == 3,
+                "Clearing a disconnected player's lease must immediately stop fall and anti-flying protection");
+        helper.succeed();
     }
 
     private static int readPrivateIntField(Object instance, String name) {
