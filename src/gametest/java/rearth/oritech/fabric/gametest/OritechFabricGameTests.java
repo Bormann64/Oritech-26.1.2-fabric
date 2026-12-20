@@ -3487,14 +3487,21 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        // GameTest mock players can retain the creative ability flag after setGameMode.
+        // Set the behavior that Player.isCreative() actually reads before testing survival consumption.
+        player.getAbilities().instabuild = false;
+        helper.assertTrue(!player.isCreative(),
+                "The solar-panel test player must have survival inventory semantics");
+
         ItemStack cores = new ItemStack(OritechFabricContent.MACHINE_CORE_ITEM,
                 BigSolarPanelBlockEntity.CORE_POSITIONS.size());
+        player.setItemInHand(InteractionHand.MAIN_HAND, cores);
         for (int index = 0; index < BigSolarPanelBlockEntity.CORE_POSITIONS.size(); index++) {
-            helper.assertTrue(panel.placeNextCore(level, cores, player),
+            helper.assertTrue(panel.placeNextCore(level, player.getItemInHand(InteractionHand.MAIN_HAND), player),
                     "Every requested machine core must be placeable at the next original solar-panel offset");
         }
-        helper.assertTrue(cores.isEmpty(),
-                "Placing the full solar multiblock must consume exactly fifteen machine cores");
+        helper.assertTrue(cores.isEmpty() && player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
+                "Placing the full solar multiblock must consume exactly fifteen machine cores from the held stack");
 
         helper.assertTrue(panel.assembleMultiblock(level),
                 "The Big Solar Panel must assemble when all fifteen original core positions are valid");
