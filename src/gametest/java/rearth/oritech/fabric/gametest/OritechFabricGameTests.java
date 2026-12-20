@@ -868,8 +868,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && strict.getReservation(Direction.NORTH) == 5
                         && strict.getReservation(Direction.EAST) == 4
                         && strict.getReservation(Direction.SOUTH) == 4
-                        && strict.getRemainderCursor() == 3,
-                "Strict remainder allocations must rotate NORTH, EAST, SOUTH without losing or duplicating items");
+                        && strict.getRemainderCursor() == 1,
+                "Strict remainder allocations must rotate through the fixed cardinal cursor, skipping inactive WEST and wrapping to NORTH");
 
         SingleSlotStorage<ItemVariant> strictNorth = strict.getStorage(Direction.NORTH);
         try (Transaction simulated = Transaction.openOuter()) {
