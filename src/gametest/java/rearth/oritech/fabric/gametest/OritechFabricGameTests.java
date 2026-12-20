@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 
 import rearth.oritech.fabric.FabricFluidTank;
@@ -25,6 +26,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
+import rearth.oritech.fabric.OritechFabric;
 import rearth.oritech.fabric.PumpBlockEntity;
 import rearth.oritech.fabric.RefineryBlock;
 import rearth.oritech.fabric.RefineryBlockEntity;
@@ -254,6 +256,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             transaction.commit();
         }
 
+        helper.assertTrue(OritechFabric.class.getClassLoader()
+                        .getResource("data/oritech/recipe/refinery/lava.json") != null,
+                "The original Refinery lava recipe JSON must be present in the built test runtime");
+        helper.assertTrue(BuiltInRegistries.RECIPE_SERIALIZER.containsKey(OritechFabric.id("refinery")),
+                "The Fabric Refinery recipe serializer must be registered before datapack loading");
+
         FabricOritechRecipeInput recipeInput = new FabricOritechRecipeInput(
                 List.of(ItemStack.EMPTY), refinery.getInputFluidTank().fluid(),
                 refinery.getInputFluidTank().amount());
@@ -312,6 +320,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(inserted == BUCKET, "Refinery must accept one bucket of lava");
             transaction.commit();
         }
+
+        helper.assertTrue(OritechFabric.class.getClassLoader()
+                        .getResource("data/oritech/recipe/refinery/lava.json") != null,
+                "The original Refinery lava recipe JSON must be present in the built test runtime");
+        helper.assertTrue(BuiltInRegistries.RECIPE_SERIALIZER.containsKey(OritechFabric.id("refinery")),
+                "The Fabric Refinery recipe serializer must be registered before datapack loading");
 
         FabricOritechRecipeInput recipeInput = new FabricOritechRecipeInput(
                 List.of(ItemStack.EMPTY), refinery.getInputFluidTank().fluid(),
