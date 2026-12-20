@@ -121,9 +121,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(refinery != null, "Placing Refinery must create RefineryBlockEntity");
 
         Storage<FluidVariant> topPort = FluidStorage.SIDED.find(
-                helper.getLevel(), new BlockPos(0, 0, 0), Direction.UP);
+                helper.getLevel(), refinery.getBlockPos(), Direction.UP);
         Storage<FluidVariant> sidePort = FluidStorage.SIDED.find(
-                helper.getLevel(), new BlockPos(0, 0, 0), Direction.NORTH);
+                helper.getLevel(), refinery.getBlockPos(), Direction.NORTH);
 
         helper.assertTrue(topPort != null && sidePort != null,
                 "Refinery must expose fluid storage on its input and output sides");
@@ -171,7 +171,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The chamber must expose module tank A, not the main input or output tank");
 
         Storage<FluidVariant> chamberPort = FluidStorage.SIDED.find(
-                helper.getLevel(), new BlockPos(0, 2, 0), Direction.NORTH);
+                helper.getLevel(), chamber.getBlockPos(), Direction.NORTH);
         helper.assertTrue(chamberPort != null,
                 "Fabric FluidStorage lookup must expose the chamber's linked buffer");
         try (Transaction transaction = Transaction.openOuter()) {
@@ -227,7 +227,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "Every core in the assembled structure must be marked as used");
             FabricMachineCoreBlockEntity core = helper.getBlockEntity(
                     new BlockPos(position[0], position[1], position[2]), FabricMachineCoreBlockEntity.class);
-            helper.assertTrue(core != null && core.getControllerPos().equals(new BlockPos(1, 1, 1)),
+            helper.assertTrue(core != null && core.getControllerPos().equals(refinery.getBlockPos()),
                     "Every core must be linked back to the Refinery controller");
         }
         helper.succeed();
