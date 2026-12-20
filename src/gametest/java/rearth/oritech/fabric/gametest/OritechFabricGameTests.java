@@ -3305,14 +3305,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         player.fallDistance = 8.0F;
         setPrivateIntField(player.connection, "aboveGroundTickCount", 5);
         FabricZiplineHandler.onPlayerTick(player);
-        helper.assertTrue(player.fallDistance == 8.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(5),
+        helper.assertTrue(player.fallDistance == 8.0F && readPrivateIntField(player.connection, "aboveGroundTickCount") == 5,
                 "A player without a recent zipline packet must not receive fall or anti-flying protection");
 
         FabricZiplineHandler.receiveKeepAlive(player);
         player.fallDistance = 8.0F;
         setPrivateIntField(player.connection, "aboveGroundTickCount", 5);
         FabricZiplineHandler.onPlayerTick(player);
-        helper.assertTrue(player.fallDistance == 0.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(0),
+        helper.assertTrue(player.fallDistance == 0.0F && readPrivateIntField(player.connection, "aboveGroundTickCount") == 0,
                 "A live zipline lease must reset fall distance and the server anti-flying counter");
         helper.succeed();
     }
@@ -3326,10 +3326,20 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             player.fallDistance = 9.0F;
             setPrivateIntField(player.connection, "aboveGroundTickCount", 4);
             FabricZiplineHandler.onPlayerTick(player);
-            helper.assertTrue(player.fallDistance == 9.0F && readPrivateField(player.connection, "aboveGroundTickCount").equals(4),
+            helper.assertTrue(player.fallDistance == 9.0F && readPrivateIntField(player.connection, "aboveGroundTickCount") == 4,
                     "A zipline lease must expire after more than twenty ticks without a keepalive packet");
             helper.succeed();
         });
+    }
+
+    private static int readPrivateIntField(Object instance, String name) {
+        try {
+            Field field = instance.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.getInt(instance);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not read test field " + name, exception);
+        }
     }
 
     private static void setPrivateIntField(Object instance, String name, int value) {
