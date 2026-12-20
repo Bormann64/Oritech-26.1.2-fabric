@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -88,6 +89,7 @@ import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.SmartSplitterBlock;
 import rearth.oritech.fabric.SmartSplitterBlockEntity;
+import rearth.oritech.fabric.SmartSplitterBlockItem;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
@@ -847,15 +849,55 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(strict.getStoredStack().getCount() == 10,
                 "Strict reservations must not duplicate or consume stored items");
 
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(unsided.insert(diamonds, 1, transaction) == 1,
+                    "A subsequent single-item insertion must be distributed using the persisted remainder cursor");
+            transaction.commit();
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(unsided.insert(diamonds, 1, transaction) == 1,
+                    "The second remainder must advance to the next configured output");
+            transaction.commit();
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(unsided.insert(diamonds, 1, transaction) == 1,
+                    "The third remainder must wrap through the fixed NORTH/EAST/SOUTH order");
+            transaction.commit();
+        }
+        helper.assertTrue(strict.getStoredStack().getCount() == 13
+                        && strict.getReservation(Direction.NORTH) == 5
+                        && strict.getReservation(Direction.EAST) == 4
+                        && strict.getReservation(Direction.SOUTH) == 4
+                        && strict.getRemainderCursor() == 3,
+                "Strict remainder allocations must rotate NORTH, EAST, SOUTH without losing or duplicating items");
+
+        SingleSlotStorage<ItemVariant> strictNorth = strict.getStorage(Direction.NORTH);
+        try (Transaction simulated = Transaction.openOuter()) {
+            helper.assertTrue(strictNorth.extract(diamonds, 64, simulated) == 5,
+                    "A Strict output must never extract more than its own reservation");
+            // Simulate a downstream rejection.
+        }
+        helper.assertTrue(strict.getStoredStack().getCount() == 13
+                        && strict.getReservation(Direction.NORTH) == 5,
+                "Rolling back a Strict extraction must restore the reservation and shared inventory");
+        try (Transaction committed = Transaction.openOuter()) {
+            helper.assertTrue(strictNorth.extract(diamonds, 64, committed) == 5,
+                    "NORTH must extract exactly its reserved share on commit");
+            committed.commit();
+        }
+        helper.assertTrue(strict.getStoredStack().getCount() == 8
+                        && strict.getReservation(Direction.NORTH) == 0,
+                "Committed Strict extraction must consume exactly the reserved share");
+
         BlockPos strictPos = helper.absolutePos(strictLocalPos);
         helper.getLevel().setBlock(strictPos,
                 strict.getBlockState().setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.CLOSED),
                 Block.UPDATE_ALL);
         strict.onOutputConfigurationChanged();
         helper.assertTrue(strict.getReservation(Direction.NORTH) == 0
-                        && strict.getReservation(Direction.EAST) == 5
-                        && strict.getReservation(Direction.SOUTH) == 5,
-                "Changing the output set must rebalance all stored items across the remaining outputs");
+                        && strict.getReservation(Direction.EAST) == 4
+                        && strict.getReservation(Direction.SOUTH) == 4,
+                "Changing the output set must rebalance the remaining eight stored items across the remaining outputs");
 
         BlockPos rrLocalPos = new BlockPos(4, 1, 1);
         BlockState rrState = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
@@ -909,6 +951,188 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(roundRobin.getStoredStack().getCount() == 1
                         && roundRobin.getRoundRobinCursor() == 0,
                 "A committed EAST extraction must advance the cursor back to NORTH");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void smartSplitterOverflowReclaimsOnlyStaleReservationAtTwentyTickBoundary(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        BlockState state = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                .setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.EAST, SmartSplitterBlock.SideMode.OUTPUT);
+        helper.setBlock(localPos, state);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        splitter.cycleMode(); // STRICT -> OVERFLOW
+
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(splitter.getStorage(null).insert(diamonds, 10, transaction) == 10,
+                    "Overflow mode must accept the full input stack before its outputs make progress");
+            transaction.commit();
+        }
+        helper.assertTrue(splitter.getReservation(Direction.NORTH) == 5
+                        && splitter.getReservation(Direction.EAST) == 5,
+                "Overflow mode must begin with the same even reservations as Strict mode");
+
+        helper.runAfterDelay(15, () -> {
+            try (Transaction transaction = Transaction.openOuter()) {
+                helper.assertTrue(splitter.getStorage(Direction.EAST).extract(diamonds, 1, transaction) == 1,
+                        "EAST must be able to make progress while NORTH remains blocked");
+                transaction.commit();
+            }
+            helper.assertTrue(splitter.getReservation(Direction.NORTH) == 5
+                            && splitter.getReservation(Direction.EAST) == 4,
+                    "Progress on EAST must reduce only EAST's own reservation");
+        });
+
+        helper.runAfterDelay(19, () -> helper.assertTrue(splitter.getReservation(Direction.NORTH) == 5
+                        && splitter.getReservation(Direction.EAST) == 4,
+                "The blocked NORTH reservation must not be reclaimed before twenty ticks have elapsed"));
+
+        helper.runAfterDelay(27, () -> {
+            helper.assertTrue(splitter.getReservation(Direction.NORTH) == 0
+                            && splitter.getReservation(Direction.EAST) == 9,
+                    "After the twenty-tick timeout, only NORTH's stale share must be reassigned to active EAST");
+            helper.assertTrue(splitter.getStoredStack().getCount() == 9,
+                    "Overflow reassignment must preserve the exact shared item count");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 15)
+    public void smartSplitterPersistsInventoryReservationsTimersAndBothCursors(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        BlockState state = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                .setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.EAST, SmartSplitterBlock.SideMode.OUTPUT);
+        helper.setBlock(localPos, state);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+
+        splitter.cycleMode(); // OVERFLOW
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(splitter.getStorage(null).insert(diamonds, 7, transaction) == 7,
+                    "The splitter must accept seven diamonds before persistence is tested");
+            transaction.commit();
+        }
+        helper.assertTrue(splitter.getReservation(Direction.NORTH) == 4
+                        && splitter.getReservation(Direction.EAST) == 3
+                        && splitter.getRemainderCursor() == 1,
+                "The initial saved state must include two reservations and a non-zero remainder cursor");
+
+        splitter.cycleMode(); // OVERFLOW -> ROUND_ROBIN; the original implementation preserves reservation data.
+        helper.assertTrue(splitter.getMode() == SmartSplitterBlockEntity.SplitMode.ROUND_ROBIN,
+                "The mode must advance to Round Robin before saving");
+        helper.runAfterDelay(2, () -> {
+            try (Transaction transaction = Transaction.openOuter()) {
+                helper.assertTrue(splitter.getStorage(Direction.NORTH).extract(diamonds, 1, transaction) == 1,
+                        "The first Round Robin turn must extract from NORTH");
+                transaction.commit();
+            }
+            helper.assertTrue(splitter.getRoundRobinCursor() == 1
+                            && splitter.getStoredStack().getCount() == 6,
+                    "The saved Round Robin cursor must point to EAST after NORTH commits");
+
+            var saved = splitter.saveWithFullMetadata(helper.getLevel().registryAccess());
+            BlockEntity restoredEntity = BlockEntity.loadStatic(
+                    pos, splitter.getBlockState(), saved, helper.getLevel().registryAccess());
+            helper.assertTrue(restoredEntity instanceof SmartSplitterBlockEntity,
+                    "BlockEntity full metadata must recreate a Smart Splitter");
+            SmartSplitterBlockEntity restored = (SmartSplitterBlockEntity) restoredEntity;
+
+            helper.assertTrue(restored.getStoredStack().is(Items.DIAMOND)
+                            && restored.getStoredStack().getCount() == 6
+                            && restored.getMode() == SmartSplitterBlockEntity.SplitMode.ROUND_ROBIN,
+                    "The shared inventory and split mode must survive save/load");
+            helper.assertTrue(restored.getReservation(Direction.NORTH) == 4
+                            && restored.getReservation(Direction.EAST) == 3
+                            && restored.getRemainderCursor() == 1
+                            && restored.getRoundRobinCursor() == 1,
+                    "All reservation amounts and both scheduler cursors must survive save/load");
+            helper.assertTrue(restored.getLastProgress(Direction.NORTH) == splitter.getLastProgress(Direction.NORTH)
+                            && restored.getLastProgress(Direction.EAST) == splitter.getLastProgress(Direction.EAST)
+                            && restored.getLastProgress(Direction.NORTH) > restored.getLastProgress(Direction.EAST),
+                    "Per-output progress timestamps must retain their distinct committed values");
+
+            var corrupted = saved.copy();
+            corrupted.putInt("split_mode", 99);
+            corrupted.putInt("remainder_cursor", -1);
+            corrupted.putInt("round_robin_cursor", 7);
+            corrupted.putInt("reserved_north", -8);
+            BlockEntity clampedEntity = BlockEntity.loadStatic(
+                    pos, splitter.getBlockState(), corrupted, helper.getLevel().registryAccess());
+            SmartSplitterBlockEntity clamped = (SmartSplitterBlockEntity) clampedEntity;
+            helper.assertTrue(clamped.getMode() == SmartSplitterBlockEntity.SplitMode.ROUND_ROBIN
+                            && clamped.getRemainderCursor() == 3
+                            && clamped.getRoundRobinCursor() == 3
+                            && clamped.getReservation(Direction.NORTH) == 0,
+                    "Invalid persisted mode/cursors/reservations must be safely clamped on load");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void smartSplitterOriginalRecipeAdvancementAndRegistrationAreAvailable(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        helper.assertTrue(server.getResourceManager().getResource(
+                        OritechFabric.id("recipe/crafting/smart_splitter.json")).isPresent(),
+                "The original Smart Splitter shaped recipe must be copied into the runtime resource manager");
+        helper.assertTrue(server.getResourceManager().getResource(
+                        OritechFabric.id("advancement/recipes/misc/crafting/smart_splitter.json")).isPresent(),
+                "The original Smart Splitter recipe advancement JSON must be copied into runtime resources");
+        helper.assertTrue(server.getAdvancements().get(
+                        OritechFabric.id("recipes/misc/crafting/smart_splitter")) != null,
+                "The original Smart Splitter recipe-unlock advancement must be loaded");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("smart_splitter"))
+                        == OritechFabricContent.SMART_SPLITTER_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("smart_splitter"))
+                        == OritechFabricContent.SMART_SPLITTER_ITEM,
+                "Smart Splitter block and BlockItem must both be registered under their original IDs");
+
+        ItemStack pipe = new ItemStack(item("item_pipe"));
+        ItemStack filter = new ItemStack(OritechFabricContent.ITEM_FILTER_ITEM);
+        CraftingInput input = CraftingInput.of(3, 3, List.of(
+                ItemStack.EMPTY, pipe.copy(), ItemStack.EMPTY,
+                pipe.copy(), filter, pipe.copy(),
+                ItemStack.EMPTY, pipe.copy(), ItemStack.EMPTY));
+        var recipe = helper.getLevel().recipeAccess()
+                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .orElse(null);
+        helper.assertTrue(recipe != null && recipe.value().matches(input, helper.getLevel()),
+                "The runtime RecipeManager must match the exact original p/f/p shaped pattern");
+        ItemStack result = recipe.value().assemble(input);
+        helper.assertTrue(result.is(OritechFabricContent.SMART_SPLITTER_ITEM) && result.getCount() == 1,
+                "The original crafting pattern must produce one registered Smart Splitter");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterBreakDropsItsBlockItemAndStoredInventoryExactlyOnce(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(splitter.getStorage(null).insert(diamonds, 5, transaction) == 5,
+                    "A Smart Splitter must store items before it is broken");
+            transaction.commit();
+        }
+
+        List<ItemStack> drops = Block.getDrops(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, splitter);
+        long blockItems = drops.stream().filter(stack -> stack.is(OritechFabricContent.SMART_SPLITTER_ITEM)).count();
+        long storedStacks = drops.stream().filter(stack -> stack.is(Items.DIAMOND)).count();
+        helper.assertTrue(blockItems == 1 && storedStacks == 1
+                        && drops.stream().filter(stack -> stack.is(Items.DIAMOND))
+                                .findFirst().orElse(ItemStack.EMPTY).getCount() == 5,
+                "Breaking a Smart Splitter must drop one block item and its exact stored stack once");
+
+        List<ItemStack> repeatedDrops = Block.getDrops(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, splitter);
+        helper.assertTrue(repeatedDrops.stream().noneMatch(stack -> stack.is(Items.DIAMOND)),
+                "Repeated loot generation must not duplicate already-dropped inventory");
         helper.succeed();
     }
 

@@ -2,6 +2,7 @@ package rearth.oritech.fabric;
 
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.StoragePreconditions;
 import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.transaction.base.SnapshotParticipant;
@@ -123,7 +124,8 @@ public final class SmartSplitterBlockEntity extends BlockEntity {
             ItemVariant resource,
             long maxAmount,
             TransactionContext transaction) {
-        if (resource == null || resource.isBlank() || maxAmount <= 0) return 0;
+        StoragePreconditions.notBlankNotNegative(resource, maxAmount);
+        if (maxAmount == 0) return 0;
         if (side != null && side.getAxis().isHorizontal()
                 && SmartSplitterBlock.isOutput(getBlockState(), side)) {
             return 0;
@@ -161,9 +163,9 @@ public final class SmartSplitterBlockEntity extends BlockEntity {
             ItemVariant resource,
             long maxAmount,
             TransactionContext transaction) {
+        StoragePreconditions.notBlankNotNegative(resource, maxAmount);
         configureOutputOnExtractionProbe(side);
-        if (resource == null || resource.isBlank() || maxAmount <= 0
-                || side == null || !side.getAxis().isHorizontal()
+        if (maxAmount == 0 || side == null || !side.getAxis().isHorizontal()
                 || !isConfiguredOutput(side) || stored.isEmpty()
                 || !ItemVariant.of(stored).equals(resource)) {
             return 0;
