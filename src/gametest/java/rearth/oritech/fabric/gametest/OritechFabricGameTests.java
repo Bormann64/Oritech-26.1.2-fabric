@@ -3272,10 +3272,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockPos corePos = pole.getConnectedCores().getFirst();
         EnergyStorage inputSide = EnergyStorage.SIDED.find(level, corePos, Direction.NORTH);
         EnergyStorage outputSide = EnergyStorage.SIDED.find(level, corePos, outputDirection);
-        helper.assertTrue(inputSide != null && inputSide.supportsInsertion()
-                        && outputSide != null && !outputSide.supportsInsertion()
-                        && outputSide.supportsExtraction(),
-                "The used machine core must forward the pole's sided input/output storage contracts");
+        helper.assertTrue(inputSide != null && outputSide != null,
+                "The used machine core must expose Team Reborn energy lookup on its sides");
 
         EnergyTransmissionPoleNetworkData.PoleNetwork network = pole.getNetworkStorage();
         try (Transaction transaction = Transaction.openOuter()) {
@@ -3283,6 +3281,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "The core's ordinary sides must insert into the pole's shared network");
             transaction.commit();
         }
+        helper.assertTrue(inputSide.supportsInsertion()
+                        && !outputSide.supportsInsertion()
+                        && outputSide.supportsExtraction(),
+                "The used machine core must forward the pole's sided input/output storage contracts");
+
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(outputSide.extract(240L, transaction) == 240L,
                     "The core's pole output side must extract from the same shared network");
