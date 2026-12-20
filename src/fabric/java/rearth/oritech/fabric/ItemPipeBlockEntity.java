@@ -28,7 +28,11 @@ import java.util.Set;
  * inventory interfaces.
  */
 public final class ItemPipeBlockEntity extends BlockEntity {
-    public static final int TRANSFER_PER_TICK = 16;
+    // Upstream defaults from OritechConfig; Fabric config integration is still pending.
+    public static final int TRANSFER_AMOUNT = 8;
+    public static final int TRANSFER_INTERVAL_TICKS = 5;
+    public static final int PIPE_IDLE_THRESHOLD_TICKS = 100;
+    public static final int PIPE_MAX_IDLE_INTERVAL_TICKS = 40;
     public static final int MAX_NETWORK_NODES = 512;
 
     private final SimpleContainer inventory = new SimpleContainer(1) {
@@ -38,11 +42,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         }
     };
     private BlockPos lastSourcePos;
+    private final PipeTransferBackoff transferBackoff;
 
     private record Endpoint(BlockPos pos, Storage<ItemVariant> storage) {}
 
     public ItemPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.ITEM_PIPE_TYPE, pos, state);
+        this.transferBackoff = new PipeTransferBackoff(
+                PIPE_IDLE_THRESHOLD_TICKS, PIPE_MAX_IDLE_INTERVAL_TICKS, pos.hashCode());
     }
 
     public SimpleContainer getAutomationInventory() {
@@ -50,7 +57,33 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     }
 
     public void serverTick(ServerLevel level) {
-        if (!inventory.getItem(0).isEmpty()) {
+        serverTick(level, level.getGameTime());
+    }
+
+    /**
+     * Runs one logical pipe cycle at the supplied game time. The explicit-time
+     * overload keeps interval/backoff behavior deterministic in GameTests.
+     */
+    public void serverTick(ServerLevel level, long gameTime) {
+        BlockState interfaceState = level.getBlockState(worldPosition);
+        ItemPipeConnectionBlock interfaceBlock =
+                interfaceState.getBlock() instanceof ItemPipeConnectionBlock block ? block : null;
+        boolean hasExtractSide = false;
+        if (interfaceBlock != null) {
+            for (Direction side : Direction.values()) {
+                if (interfaceBlock.isSideExtracting(interfaceState, side)) {
+                    hasExtractSide = true;
+                    break;
+                }
+            }
+        }
+
+        boolean hasBufferedItems = !inventory.getItem(0).isEmpty();
+        if (!hasBufferedItems && !hasExtractSide) return;
+        if (!transferBackoff.shouldAttempt(gameTime, TRANSFER_INTERVAL_TICKS)) return;
+
+        boolean transferred = false;
+        if (hasBufferedItems) {
             Storage<ItemVariant> ownStorage = ContainerStorage.of(inventory, null);
             for (Endpoint endpoint : findEndpoints(level)) {
                 if (endpoint.pos().equals(lastSourcePos)) continue;
@@ -59,43 +92,43 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         ownStorage,
                         endpoint.storage(),
                         variant -> true,
-                        TRANSFER_PER_TICK,
+                        TRANSFER_AMOUNT,
                         null);
                 if (moved > 0) {
                     if (inventory.getItem(0).isEmpty()) lastSourcePos = null;
                     inventory.setChanged();
-                    return;
+                    transferred = true;
+                    break;
                 }
             }
-            return;
-        }
+        } else if (interfaceBlock != null && !findEndpoints(level).isEmpty()) {
+            // Do not extract into the local buffer if the network has no output inventory.
+            for (Direction side : Direction.values()) {
+                if (!interfaceBlock.isSideExtracting(interfaceState, side)) continue;
 
-        // Only an interface segment may extract, and only from sides explicitly
-        // switched to EXTRACT. Ordinary connections remain output-only.
-        BlockState interfaceState = level.getBlockState(worldPosition);
-        if (!(interfaceState.getBlock() instanceof ItemPipeConnectionBlock interfaceBlock)) return;
+                BlockPos sourcePos = worldPosition.relative(side);
+                if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
 
-        for (Direction side : Direction.values()) {
-            if (!interfaceBlock.isSideExtracting(interfaceState, side)) continue;
+                Storage<ItemVariant> source = ItemStorage.SIDED.find(
+                        level, sourcePos, side.getOpposite());
+                if (source == null) continue;
 
-            BlockPos sourcePos = worldPosition.relative(side);
-            if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
-
-            Storage<ItemVariant> source = ItemStorage.SIDED.find(level, sourcePos, side.getOpposite());
-            if (source == null) continue;
-
-            long moved = StorageUtil.move(
-                    source,
-                    ContainerStorage.of(inventory, null),
-                    variant -> true,
-                    TRANSFER_PER_TICK,
-                    null);
-            if (moved > 0) {
-                lastSourcePos = sourcePos.immutable();
-                inventory.setChanged();
-                return;
+                long moved = StorageUtil.move(
+                        source,
+                        ContainerStorage.of(inventory, null),
+                        variant -> true,
+                        TRANSFER_AMOUNT,
+                        null);
+                if (moved > 0) {
+                    lastSourcePos = sourcePos.immutable();
+                    inventory.setChanged();
+                    transferred = true;
+                    break;
+                }
             }
         }
+
+        transferBackoff.recordAttempt(gameTime, TRANSFER_INTERVAL_TICKS, transferred);
     }
 
     private List<Endpoint> findEndpoints(ServerLevel level) {

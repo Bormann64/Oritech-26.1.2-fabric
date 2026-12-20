@@ -32,6 +32,7 @@ import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
+import rearth.oritech.fabric.PipeTransferBackoff;
 import rearth.oritech.fabric.ItemPipeDuctBlock;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
@@ -63,6 +64,42 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             case UP -> state.getValue(ItemPipeBlock.UP);
             case DOWN -> state.getValue(ItemPipeBlock.DOWN);
         };
+    }
+
+    private static long pipeCycleTime(ItemPipeBlockEntity pipe, long cycle) {
+        return Math.floorMod(pipe.getBlockPos().hashCode(), ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS)
+                + cycle * ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS;
+    }
+
+    @GameTest
+    public void itemPipeTransferBackoffUsesUpstreamIntervalsAndResetsAfterSuccess(GameTestHelper helper) {
+        PipeTransferBackoff backoff = new PipeTransferBackoff(100, 40, 3);
+
+        helper.assertTrue(backoff.shouldAttempt(3, 5),
+                "A pipe must first run on its stable position-based tick offset");
+        helper.assertTrue(!backoff.shouldAttempt(4, 5),
+                "The pipe must not run on every game tick when the interval is five ticks");
+        backoff.recordAttempt(3, 5, false);
+        backoff.recordAttempt(8, 5, false);
+
+        helper.assertTrue(backoff.shouldAttempt(103, 5),
+                "The pipe must resume checking after the configured 100-tick idle threshold");
+        backoff.recordAttempt(103, 5, false);
+        helper.assertTrue(!backoff.shouldAttempt(112, 5) && backoff.shouldAttempt(113, 5),
+                "The first idle retry interval must double from five to ten ticks");
+
+        backoff.recordAttempt(113, 5, false);
+        helper.assertTrue(!backoff.shouldAttempt(132, 5) && backoff.shouldAttempt(133, 5),
+                "The second idle retry interval must increase to twenty ticks");
+
+        backoff.recordAttempt(133, 5, false);
+        helper.assertTrue(!backoff.shouldAttempt(172, 5) && backoff.shouldAttempt(173, 5),
+                "Idle retries must grow to the configured forty-tick maximum");
+
+        backoff.recordAttempt(173, 5, true);
+        helper.assertTrue(backoff.shouldAttempt(178, 5) && !backoff.shouldAttempt(174, 5),
+                "A successful transfer must reset idle backoff and restore the normal interval");
+        helper.succeed();
     }
 
     @GameTest
@@ -463,7 +500,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The destination inventory must remain a normal output connection");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
-        sourcePipe.serverTick(helper.getLevel());
+        sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 0));
         helper.assertTrue(source.getItem(0).getCount() == 16
                         && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
                 "A CONNECTION side must not extract items");
@@ -471,18 +508,18 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(interfaceBlock.toggleExtractSide(
                         helper.getLevel(), absoluteSourcePos, Direction.WEST),
                 "The source-facing side must switch to EXTRACT");
-        sourcePipe.serverTick(helper.getLevel());
-        helper.assertTrue(source.getItem(0).isEmpty()
-                        && sourcePipe.getAutomationInventory().getItem(0).getCount() == 16,
-                "The selected EXTRACT side must pull items into the pipe buffer");
+        sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 1));
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && sourcePipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The selected EXTRACT side must pull eight items per transfer cycle");
 
-        sourcePipe.serverTick(helper.getLevel());
-        helper.assertTrue(destination.getItem(0).getCount() == 16
+        sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 2));
+        helper.assertTrue(destination.getItem(0).getCount() == 8
                         && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
                 "Buffered items must be delivered to the normal destination connection");
 
-        destinationPipe.serverTick(helper.getLevel());
-        helper.assertTrue(destination.getItem(0).getCount() == 16
+        destinationPipe.serverTick(helper.getLevel(), pipeCycleTime(destinationPipe, 0));
+        helper.assertTrue(destination.getItem(0).getCount() == 8
                         && destinationPipe.getAutomationInventory().getItem(0).isEmpty(),
                 "A destination side left in CONNECTION mode must not pull items back out");
         helper.succeed();
@@ -541,24 +578,32 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
 
-        pipe.serverTick(helper.getLevel());
-        helper.assertTrue(source.getItem(0).getCount() == 8,
-                "The pipe must extract no more than its 16-item per-tick transfer limit");
-        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 16,
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
+        helper.assertTrue(source.getItem(0).getCount() == 16,
+                "The first cycle must extract no more than the original eight-item transfer amount");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 8,
                 "Extracted items must be held in the pipe buffer before delivery");
 
-        pipe.serverTick(helper.getLevel());
-        helper.assertTrue(destination.getItem(0).getCount() == 16,
-                "The pipe must route buffered items to a connected inventory");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 1));
+        helper.assertTrue(destination.getItem(0).getCount() == 8,
+                "The pipe must deliver eight buffered items at the next five-tick cycle");
         helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
                 "Successfully delivered items must leave the pipe buffer");
 
-        pipe.serverTick(helper.getLevel());
-        pipe.serverTick(helper.getLevel());
-        helper.assertTrue(source.getItem(0).isEmpty(),
-                "The remaining source items must be extracted on a later tick");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 2));
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The next extraction cycle must move the next eight source items");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 3));
+        helper.assertTrue(destination.getItem(0).getCount() == 16,
+                "The second output cycle must deliver the next eight items");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 4));
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The third extraction cycle must empty the source inventory");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
         helper.assertTrue(destination.getItem(0).getCount() == 24,
-                "The full item stack must eventually reach the destination");
+                "The full 24-item stack must reach the destination across three transfer cycles");
         helper.succeed();
     }
 
@@ -611,14 +656,19 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The duct route must retain the source's explicit EXTRACT side");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
-        firstPipe.serverTick(helper.getLevel());
-        helper.assertTrue(source.getItem(0).isEmpty()
-                        && firstPipe.getAutomationInventory().getItem(0).getCount() == 16,
-                "The first pipe must extract into its own buffer");
+        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 0));
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && firstPipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The first pipe must extract eight items into its own buffer");
 
-        firstPipe.serverTick(helper.getLevel());
-        helper.assertTrue(destination.getItem(0).getCount() == 16,
-                "Buffered items must cross the duct and reach the destination inventory");
+        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 1));
+        helper.assertTrue(destination.getItem(0).getCount() == 8,
+                "Eight buffered items must cross the duct at the next transfer cycle");
+        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 2));
+        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 3));
+        helper.assertTrue(destination.getItem(0).getCount() == 16
+                        && source.getItem(0).isEmpty(),
+                "The second extraction and output cycles must deliver the complete sixteen-item stack");
         helper.assertTrue(firstPipe.getAutomationInventory().getItem(0).isEmpty(),
                 "Items delivered through the duct must leave the source pipe buffer");
         helper.succeed();
