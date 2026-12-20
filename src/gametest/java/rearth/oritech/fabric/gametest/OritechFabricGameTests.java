@@ -2223,26 +2223,34 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
     @GameTest
     public void energyPipeDuctsJoinOnlyTheirOwnTier(GameTestHelper helper) {
-        BlockPos energyLeftPos = new BlockPos(2, 2, 2);
-        BlockPos energyDuctPos = energyLeftPos.east();
-        BlockPos energyRightPos = energyDuctPos.east();
+        BlockPos energyLeftPos = new BlockPos(1, 2, 2);
+        BlockPos energyLeftSegmentPos = energyLeftPos.east();
+        BlockPos energyDuctPos = energyLeftSegmentPos.east();
+        BlockPos energyRightSegmentPos = energyDuctPos.east();
+        BlockPos energyRightPos = energyRightSegmentPos.east();
         BlockPos energyLeftTargetPos = energyLeftPos.north();
         BlockPos energyRightTargetPos = energyRightPos.north();
 
         BlockPos superLeftPos = energyLeftPos.south();
-        BlockPos superDuctPos = superLeftPos.east();
-        BlockPos superRightPos = superDuctPos.east();
+        BlockPos superLeftSegmentPos = superLeftPos.east();
+        BlockPos superDuctPos = superLeftSegmentPos.east();
+        BlockPos superRightSegmentPos = superDuctPos.east();
+        BlockPos superRightPos = superRightSegmentPos.east();
         BlockPos superLeftTargetPos = superLeftPos.south();
         BlockPos superRightTargetPos = superRightPos.south();
 
         helper.setBlock(energyLeftPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(energyLeftSegmentPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
         helper.setBlock(energyDuctPos, OritechFabricContent.ENERGY_PIPE_DUCT_BLOCK);
+        helper.setBlock(energyRightSegmentPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
         helper.setBlock(energyRightPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
         helper.setBlock(energyLeftTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
         helper.setBlock(energyRightTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
 
         helper.setBlock(superLeftPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
+        helper.setBlock(superLeftSegmentPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
         helper.setBlock(superDuctPos, OritechFabricContent.SUPERCONDUCTOR_DUCT_BLOCK);
+        helper.setBlock(superRightSegmentPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
         helper.setBlock(superRightPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
         helper.setBlock(superLeftTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
         helper.setBlock(superRightTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
@@ -2266,17 +2274,20 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(energyNetwork == energyShared && superNetwork == superShared,
                 "Each tier must share one snapshot across both ends of its duct-connected network");
-        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos)) == null,
-                "An Energy Pipe duct is a full-block network node and must not own an energy buffer");
-        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos.west())) == null
-                        && helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos.east())) == null,
-                "Ordinary pipe segments beside the duct must remain buffer-free network nodes");
-        helper.assertTrue(energyNetwork.nodes().size() == 3 && energyNetwork.targets().size() == 2
+        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos)) == null
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(energyLeftSegmentPos)) == null
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(energyRightSegmentPos)) == null,
+                "Energy Pipe ducts and ordinary intermediate segments must remain buffer-free network nodes");
+        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(superDuctPos)) == null
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(superLeftSegmentPos)) == null
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(superRightSegmentPos)) == null,
+                "SuperConductor ducts and ordinary intermediate segments must remain buffer-free network nodes");
+        helper.assertTrue(energyNetwork.nodes().size() == 5 && energyNetwork.targets().size() == 2
                         && energyNetwork.nodes().contains(helper.absolutePos(energyDuctPos)),
-                "The Energy Pipe network must traverse its full-block duct and discover both machine ports");
-        helper.assertTrue(superNetwork.nodes().size() == 3 && superNetwork.targets().size() == 2
+                "The Energy Pipe network must traverse a duct and ordinary segments to find both machine ports");
+        helper.assertTrue(superNetwork.nodes().size() == 5 && superNetwork.targets().size() == 2
                         && superNetwork.nodes().contains(helper.absolutePos(superDuctPos)),
-                "The SuperConductor network must traverse its own duct and discover both machine ports");
+                "The SuperConductor network must traverse its own duct and segments to find both machine ports");
         helper.assertTrue(energyNetwork != superNetwork
                         && !energyNetwork.superConductor() && superNetwork.superConductor()
                         && !energyNetwork.nodes().contains(helper.absolutePos(superLeftPos))
