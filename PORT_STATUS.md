@@ -3,32 +3,33 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последний проверенный коммит с кодом:** `4ab455ba491a2daf274eeda99d56a351c1280f32`  
+**Последний проверенный коммит с кодом:** `0cb75c742dc1f1e1b2b5ee85aadc6917243b27d6`  
 **Важно:** этот документ добавляется отдельным документационным коммитом поверх указанной ревизии. Он не заменяет проверку актуального HEAD при возобновлении работы.
 
 ## 1. Сборка и автоматические игровые тесты
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #317 — 50622305401](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50622305401), commit `4ab455ba491a2daf274eeda99d56a351c1280f32`.
+Последний проверенный запуск: [Actions run #318 — 50623519350](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50623519350), commit `0cb75c742dc1f1e1b2b5ee85aadc6917243b27d6`.
 
 Результат:
 - workflow завершился со статусом **success**;
 - выполнялась команда `./gradlew build --stacktrace`;
 - production Java и клиентская часть скомпилированы (`compileJava`), GameTest source set также скомпилирован (`compileGametestJava`);
 - серверный GameTest реально запущен задачей `runGameTest`;
-- сервер сообщил: **`20 GAME TESTS COMPLETE IN 1.645 s`** и **`All 20 required tests passed`**;
-- итог сборки: **`BUILD SUCCESSFUL in 1m 6s`**;
-- новый round-trip тест подтвердил сохранение/загрузку заряда Pipe Booster и ограничение значения ёмкостью;
+- сервер сообщил: **`23 GAME TESTS COMPLETE IN 1.820 s`** и **`All 23 required tests passed`**;
+- итог сборки: **`BUILD SUCCESSFUL in 1m 2s`**;
+- новые GameTests подтвердили независимое переключение шести сторон Fluid Pipe Interface, извлечение только с выбранной `EXTRACT`-стороны и исключение удалённой `EXTRACT`-стороны из выходных целей;
+- предыдущий round-trip тест заряда Pipe Booster по-прежнему входит в прошедший набор из 23 required tests;
 - GeckoLib renderer и клиентская регистрация Pipe Booster скомпилированы. Workflow не запускает client GameTests, поэтому фактическое отображение модели, ориентация и анимации в запущенном клиенте визуально не подтверждены;
-- в загрузочных логах остаются известные ошибки неперенесённых ресурсов и рецептов: отсутствуют сериализаторы `oritech:centrifuge`/`oritech:centrifuge_fluid`; item `oritech:dubious_container`; теги `c:raw_materials/nickel`/`platinum`; references на отсутствующий `oritech:biomass_block` в fuel tag/loot table и `oritech:banana` в vanilla jungle leaves loot table. Эти ошибки не сорвали run #317 и не относятся к Pipe Booster;
-- запуск успешен для проверенных сценариев, но не доказывает полную совместимость всех машин, сложных сетей или клиентского рендеринга.
+- в загрузочных логах сохраняются известные ошибки неперенесённых ресурсов/рецептов; они не сорвали run #318;
+- запуск успешен для перечисленных серверных сценариев, но не доказывает полную совместимость всех машин, сложных сетей или клиентского рендеринга.
 
 Артефакты запуска:
-- `oritech-fabric-build`, ID `17364692244`, размер 6 401 860 байт, SHA-256 `0ad9a318219cff38760d5bbb772f2eb7924af72621bdd62e19b59f38ff846176`.
-- `oritech-fabric-gametest-diagnostics`, ID `17364188578`, размер 619 086 байт, SHA-256 `222b964dfaa772318d7b65414f313c9b68070b15e3da34467627c3d174f058e1`.
+- `oritech-fabric-build`, ID `17364069707`, размер 6 411 147 байт, SHA-256 `6089460253c40bc55c3026d551f96d1c811537a796e310edb74345d8ce484b54`.
+- `oritech-fabric-gametest-diagnostics`, ID `17364034668`, размер 577 538 байт, SHA-256 `b1bd8ca3377f09a4137786af8d6e0ebec451e08cdaaf0cbbd24e080ea2c9846c`.
 
-Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного кода `4ab455ba491a2daf274eeda99d56a351c1280f32`; он не меняет Java-код или Gradle-конфигурацию.
+Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного кода `0cb75c742dc1f1e1b2b5ee85aadc6917243b27d6`; он не меняет Java-код или Gradle-конфигурацию.
 
 ## 2. Устройство проекта
 
@@ -45,7 +46,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 - **Энергия:** Basic Generator, Energy Pipe и базовые классы приёма/хранения энергии.
 - **Машины обработки:** Pulverizer, Powered Furnace, Foundry, Assembler, Tree Cutter, Centrifuge, Bedrock Extractor и Fragment Forge.
-- **Жидкости:** Fabric fluid tank/API-адаптеры, custom fluids, Fluid Pipe и взаимодействие с жидкостными контейнерами.
+- **Жидкости:** Fabric fluid tank/API-адаптеры, custom fluids, сегментный Fluid Pipe, выделенный Fluid Pipe Interface с шестью направлениями `CONNECTION` / `EXTRACT` и взаимодействие с жидкостными контейнерами.
 - **Нефтепереработка:** Refinery и Refinery Chamber Modules.
 - **Добыча:** Pump и pump trunk.
 - **Генерация мира:** resource nodes, oil spring и uranium patch.
@@ -76,10 +77,13 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 16. Ускорение Item Pipe: ориентация и подключение к интерфейсу позади ускорителя, перенос 64 предметов в boosted mode с интервалом 1 тик, отсутствие расхода энергии при заполненном выходе, списание 32 после успешной доставки, возврат к 8 предметам/5 тикам после исчерпания энергии и восстановление связи после замены BlockEntity.
 17. Ускорение Fluid Pipe: подключение Booster к жидкостной трубе позади блока, заполнение четырёхведёрного буфера за один boosted extraction cycle, отсутствие списания при заполненном выходном баке, успешная доставка освобождённого ведра со списанием 32 энергии и возврат к 8 100 droplets/tick без заряда.
 18. Сериализация Pipe Booster: полный BlockEntity NBT round-trip через `saveWithFullMetadata` и `loadStatic`, сохранение заряда 2 375 и clamp загрузочного значения выше максимума к ёмкости 50 000.
+19. Fluid Pipe Interface: все шесть сторон независимо переключаются между `CONNECTION` и `EXTRACT`; изменение одной стороны не затрагивает остальные.
+20. Серверное извлечение Fluid Pipe: забор выполняется только с выбранной `EXTRACT`-стороны, обычная `CONNECTION`-сторона не используется как источник.
+21. Фильтрация Fluid Pipe output endpoints: заполненный обычный выход не принимает жидкость, удалённый интерфейс с `EXTRACT` не становится выходной целью, вытянутая жидкость не возвращается в исходное хранилище.
 
 Два существующих маршрутизирующих теста Item Pipe обновлены: источник теперь явно переводится в `EXTRACT`, прежде чем тест ожидает извлечение.
 
-В исходнике сейчас видно девятнадцать методов с `@GameTest`, тогда как Fabric runner в Actions #317 сообщил о двадцати успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
+В исходнике сейчас видно двадцать два метода с `@GameTest`, тогда как Fabric runner в Actions #318 сообщил о двадцати трёх успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
 
 ## 5. Известные ограничения и пробелы
 
@@ -102,7 +106,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - разнообразные рецепты Refinery, item inputs/outputs, блокировка выходов и все варианты с chamber modules;
 - Item Pipe: независимое продвижение окон на двух одновременно выбранных направлениях, полная оригинальная транзакционная доставка по нескольким cached targets, network/target caches и визуальное перемещение предметов;
 - Pipe Booster: сохранение заряда и clamp к ёмкости проверены полным BlockEntity serialization round-trip GameTest; отдельный сценарий выгрузки/загрузки чанка и перезапуска мира ещё не проверен;
-- Fluid Pipe interface: текущая Fabric-модель по-прежнему использует BlockEntity на каждом сегменте и не имеет отдельного `fluid_pipe_connection` с направленным `EXTRACT` state. Booster может подключиться к любому Fluid Pipe сегменту позади себя; это рабочее расширение текущей сегментной модели, но не полная реконструкция оригинального выделенного интерфейсного блока;
+- Fluid Pipe Interface перенесён как отдельный `FluidPipeConnectionBlock`, использующий общий `FluidPipeBlockEntity`: обычные сегменты автоматически промотируются в интерфейс при обнаружении соседнего fluid handler; шесть свойств имеют значения 0 = нет соединения, 1 = `CONNECTION`, 2 = `EXTRACT`; при удалении последнего соседнего fluid handler интерфейс демотируется обратно в обычный сегмент. Сервер извлекает только через выбранные `EXTRACT`-стороны и исключает такие стороны из output endpoints. Ограничение: Fabric всё ещё использует буфер каждого сегмента и BFS-поиск до 512 узлов; оригинальная система network/target caches, нескольких cached targets и полная транзакционная доставка ещё не перенесены;
 - клиентская часть Pipe Booster: GeckoLib GeoBlockEntity renderer зарегистрирован, использует существующие geo/animation/texture assets и компилируется; контроллеры анимаций подключены. Реальное отображение модели, её ориентация и проигрывание анимаций пока не проверены в запущенном клиенте; workflow выполняет только server GameTests, client GameTests отключены;
 - клиентские экраны, модели, анимации, рендеринг и сетевое взаимодействие остальных машин.
 
@@ -110,11 +114,11 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 Пользователь ещё не проводил личный тест в полном модпаке и планирует делать это после переноса всего контента. Не перекладывать текущую отладку на планшет пользователя.
 
-## 6. Инвентаризация переноса на HEAD 4ab455b
+## 6. Инвентаризация переноса на HEAD 0cb75c7
 
 Инвентаризация исходников и регистраций проведена по дереву репозитория:
 
-- Оригинальная NeoForge-часть: **509 Java-файлов**; фактически компилируемая Fabric-часть: **66 Java-файлов**; серверные GameTests собраны в одном Java-файле (19 явно аннотированных методов `@GameTest`).
+- Оригинальная NeoForge-часть: **509 Java-файлов**; фактически компилируемая Fabric-часть: **67 Java-файлов**; серверные GameTests собраны в одном Java-файле (22 явно аннотированных метода `@GameTest`).
 - В src/main/resources находится **928 JSON-файлов**, в src/generated/resources — **2027 JSON-файлов**. Наличие ресурса в дереве не означает, что он попадает в Fabric runtime: Gradle-фильтры продолжают действовать.
 - Fabric уже содержит базовые реализации машин, жидкостной подсистемы, Pump/Refinery и трёх worldgen features. Они имеют разный уровень полноты; считать перенос завершённым только по наличию класса нельзя.
 - В текущий runtime recipe allowlist включены только foundry, assembler, pulverizer, fragment_forge, refinery, centrifuge. Отключены деревья atomicforge, biogen, deepdrill, fuelgen, industrial_chiller, laser, lavagen, particle, reactorgen, steamgen.
@@ -136,16 +140,18 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Перенесён оконный обход исходных инвентарей: если Fabric storage реализует `SlottedStorage` и содержит больше 16 слотов, труба сканирует не более 8 слотов за цикл. Старт окна хранится в `EnumMap<Direction, Integer>` отдельно для каждого извлекающего направления. После цикла без передачи окно сдвигается на следующие 8 слотов; после последнего (в том числе неполного) окна происходит переход к нулю. Если слотов 16 или меньше, сканируются все и сохранённый старт для направления удаляется. Для Fabric storage без `SlottedStorage` оставлен прежний общий `StorageUtil.move` без оконного ограничения.
 - Для индексированного источника просмотр слотов и вставка в локальный буфер трубы выполняются в одной `Transaction.openOuter()` транзакции на исходный инвентарь; транзакция фиксируется только при успешном перемещении. Это не является переносом полной оригинальной системы транзакций по нескольким cached output targets.
 - GameTest с 27-слотовым сундуком проверяет пропуск slot 8 в окне 0–7, извлечение после сдвига к 8–15, прохождение окон 16–23 и 24–26, а затем возврат к окну 0–7. Проверен один источник/одно направление; отдельная интеграционная проверка независимого продвижения окон для двух одновременно выбранных сторон ещё не добавлена.
-- Перенесён серверный Pipe Booster для Item Pipe и Fluid Pipe. Блок, BlockEntity и item зарегистрированы; оригинальные recipe и loot table добавлены в curated runtime resources. К Item Pipe ускоритель подключается по горизонтальному facing — к интерфейсу строго позади блока; к Fluid Pipe — к сегменту с `FluidPipeBlockEntity` непосредственно позади блока. Связь перепроверяется по upstream cadence `(gameTime & 25) == 0`, а устаревший кэш очищается при удалении/замене BlockEntity.
+- Перенесён серверный Pipe Booster для Item Pipe и Fluid Pipe. Блок, BlockEntity и item зарегистрированы; оригинальные recipe и loot table добавлены в curated runtime resources. К Item Pipe ускоритель подключается по горизонтальному facing — к интерфейсу строго позади блока; к Fluid Pipe — к сегменту с общим `FluidPipeBlockEntity` непосредственно позади блока. Связь перепроверяется по upstream cadence `(gameTime & 25) == 0`, а устаревший кэш очищается при удалении/замене BlockEntity.
+- Fluid Pipe Interface теперь зарегистрирован как `fluid_pipe_connection` и включён в общий `FLUID_PIPE_TYPE`. `FluidPipeBlock` несёт шесть направленных свойств `0/1/2`, строит соединённую форму по этим сторонам и автоматически переключается на выделенный интерфейс при соседнем Fluid Storage. `FluidPipeConnectionBlock` переключает только выбранную подключённую сторону между `CONNECTION` и `EXTRACT`; несуществующее/неподключённое направление отклоняет переключение. Отдельный BlockItem для интерфейса не создаётся: он получается автоматически при размещении обычной трубы у fluid handler.
 - Для энергии используется Team Reborn Energy API `5.0.0`: storage `50 000`, max insert `4 000` за операцию, external extraction выключена. Зависимость добавлена как compile-time `implementation` и встраивается в mod JAR через Loom `include`; metadata объявляет `team_reborn_energy >=5.0.0`.
 - Booster одновременно реализует внутренний Oritech `FabricEnergyReceiver`, поэтому штатная Energy Pipe может заряжать его; этот путь проверен отдельным GameTest. Team Reborn sided lookup тоже проверен.
 - При наличии не менее 32 энергии Item Pipe использует transfer period 1 тик и лимит 64 предмета за цикл; без энергии возвращается к исходным 5 тикам/8 предметам. Энергия списывается ровно на 32 только после успешной вставки в реальный output endpoint; заполненный выход не расходует заряд. Из-за текущей двухэтапной Fabric-архитектуры с локальным буфером извлечение из источника в буфер само по себе не расходует charge, он расходуется на успешном выходном этапе. Это нужно учитывать при дальнейшем сближении с оригинальным прямым транзакционным алгоритмом.
 - Для Fluid Pipe оригинальный default extraction amount — половина ведра (40 500 droplets), boosted amount — 100× (4 050 000 droplets) с периодом в 1 тик. В текущем Fabric-порту обычная скорость сегмента оставлена без изменений: 8 100 droplets за текущий server tick; ускоренный лимит выставлен в 4 050 000, но фактическое извлечение в локальный буфер ограничено его ёмкостью 4 ведра (324 000 droplets). При boosted extraction из cauldron применяется оригинальный предел в одно ведро (81 000 droplets). Поскольку Fabric Fluid Pipe уже тикает каждый серверный тик, отдельный дополнительный cadence scheduler здесь не добавлялся.
 - Fluid Pipe списывает 32 энергии только после успешной вставки из локального буфера в конечный fluid endpoint. Простое заполнение буфера не тратит заряд, а полностью заблокированный выход оставляет заряд без изменений. После исчерпания заряда сегмент возвращается к прежнему лимиту 8 100 droplets/tick. GameTest проверяет полный буфер, blocked output/no charge, успешную доставку 1 ведра/charge и fallback.
+- Извлечение Fluid Pipe теперь выполняет только `FluidPipeConnectionBlock` и только со сторон, отмеченных `EXTRACT`; обычные `CONNECTION`-стороны остаются доступными как выходные endpoints, но не как источники. `findEndpoints` пропускает каждую сторону `EXTRACT`, поэтому интерфейсы, настроенные на откачку, не принимают обратно жидкость из сети. Переключение через `useWithoutItem` использует грань блока, по которой взаимодействовал игрок, и включает звук клика.
 - Booster принимает подключения к обоим Fabric pipe BE. Отдельного Fluid Pipe ConnectionBlock и directional `EXTRACT` state пока нет: FluidPipeBlockEntity остаётся сегментной моделью, которая автоматически проверяет соседние fluid storage. Не считать это полной parity с оригинальным `FluidPipeInterfaceEntity`, где извлечение настроено на выбранные стороны и используется транзакционная доставка по нескольким cached targets.
 - GameTests проверяют Team Reborn lookup, лимиты, внутреннюю зарядку от Energy Pipe, ориентацию, 64-item boosted transfer, cadence, blocked output/no charge, успешную доставку/charge и fallback к обычному режиму.
 - Заряд Booster сериализуется в `energy_stored`; отдельный round-trip GameTest сохраняет BlockEntity через `saveWithFullMetadata`, восстанавливает через `loadStatic`, проверяет точное значение 2 375 и ограничение загружаемого переполнения до 50 000. Это не заменяет проверку реальной выгрузки/загрузки чанка или перезапуска мира.
-- GameTest Fluid Pipe Booster проверяет boosted буферный transfer с учётом четырёхведёрной ёмкости, удержание энергии при полном выходе, списание после успешного вывода и обычную скорость после исчерпания заряда. Actions #317 сообщил 20 required tests passed.
+- GameTest Fluid Pipe Booster проверяет boosted буферный transfer с учётом четырёхведёрной ёмкости, удержание энергии при полном выходе, списание после успешного вывода и обычную скорость после исчерпания заряда. Actions #318 сообщил 23 required tests passed.
 - `PipeBoosterBlock` по-прежнему возвращает `RenderShape.INVISIBLE`, поэтому отображение идёт через GeckoLib BlockEntity renderer. Fabric-клиент регистрирует `GeoBlockRenderer` для `PIPE_BOOSTER_TYPE` и `OritechFabricBlockGeoModel(OritechFabric.id("models/pipe_booster"))`; используются имеющиеся `pipe_booster.geo.json`, `pipe_booster.animation.json` и текстура. В BlockEntity добавлены исходные triggerable animations `expand`, `retract`, `extended`, `retracted`, `work`; `work` запускается после успешного списания boost charge. Подключён Fabric sound keyframe handler. В текущем animation JSON не обнаружено sound keyframe-событий, поэтому подключение handler не означает, что Booster сейчас воспроизводит звуки. Renderer/model path и код компилируются, но реальный world render, поворот модели и проигрывание анимаций не были визуально проверены в клиенте; client GameTests выключены.
 - Ещё не реализованы полная оригинальная транзакционная доставка Item Pipe по нескольким целям, network/target caches и визуальный перенос предметов.
 - Само переключение шести направлений проверено GameTest через метод переключения состояния; прямой симуляции реального клика игрока (`useWithoutItem`) в GameTest пока нет.
@@ -153,11 +159,9 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 ## 7. Следующий этап разработки
 
-Следующий небольшой этап — перенести выделенный Fluid Pipe interface block по образцу оригинального `FluidPipeInterfaceEntity`: отдельный блок интерфейса, шесть независимых направлений со состояниями подключения/извлечения (`CONNECTION` / `EXTRACT`), переключение стороны взаимодействием игрока и серверная семантика, при которой жидкость извлекается только со сторон, явно отмеченных `EXTRACT`. Нужно сверить исходные `FluidPipeInterfaceEntity`, `GenericPipeInterfaceEntity` и их Block-классы, а не механически копировать упрощённую Item Pipe реализацию.
+Следующий этап — сблизить Fabric Fluid Pipe и Item Pipe с оригинальной многоканальной логистикой: транзакционная доставка по нескольким cached targets, ротация следующей цели, обновление network/target caches при изменении топологии и отладка возврата/перезаполнения буферов. Сначала перенести и протестировать Fluid Pipe target-cache и multi-target transfer, затем сопоставить Item Pipe с оригинальным transactional алгоритмом. Добавить GameTests на две и более выходных цели, разные стороны одного блока, заполненные/недоступные endpoint-и, изменение сети и invalidation кэша.
 
-Для этого этапа добавить серверные GameTests: переключение всех шести сторон и независимость их state; извлечение из соседнего storage только через выбранные `EXTRACT`-стороны; запрет извлечения с обычных `CONNECTION`-сторон; проверка, что `EXTRACT`-сторона не становится выходной целью и не вытягивает жидкость обратно. Сохранить текущий сегментный Fluid Pipe и существующую механику Booster без регрессий.
-
-После интерфейса вернуться к полному переносу оригинальной транзакционной доставки Item/Fluid Pipe по нескольким cached targets, network/target caches и визуальному перемещению предметов. Пока не добавлять framed/transparent pipe variants, Item Filter или Smart Splitter. Не включать оригинальный рецепт duct до регистрации его plating dependencies; не снимать прочие фильтры ресурсов и recipe trees до появления всех требуемых registry entries и проверок.
+Затем вернуться к визуальному перемещению предметов и дальнейшим pipe-компонентам. Пока не добавлять framed/transparent pipe variants, Item Filter или Smart Splitter. Не включать оригинальный рецепт duct до регистрации его plating dependencies; не снимать прочие фильтры ресурсов и recipe trees до появления всех требуемых registry entries и проверок.
 
 ## 8. Непереговорные правила работы
 
