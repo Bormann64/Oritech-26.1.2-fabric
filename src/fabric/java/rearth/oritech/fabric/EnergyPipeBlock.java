@@ -253,6 +253,13 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         EnergyPipeNetworkCache.invalidate(level);
         if (level.isClientSide()) return;
 
+        // Segment <-> interface swaps are presentation/BE variants of the same logical node.
+        // Do not rebuild the node while the outer placement/toggle operation is still syncing its faces.
+        if (isSameTierNode(oldState.getBlock(), superConductor)
+                && isSameTierNode(state.getBlock(), superConductor)) {
+            return;
+        }
+
         boolean replacingSameTierNode = isSameTierNode(oldState.getBlock(), superConductor);
         BlockState current = level.getBlockState(pos);
         BlockState updated = refreshTopology(current, level, pos, !replacingSameTierNode, null);
