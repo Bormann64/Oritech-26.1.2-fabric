@@ -314,6 +314,10 @@ public final class OritechFabricContent {
             "item_filter", ItemFilterBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
+    public static final Block SMART_SPLITTER_BLOCK = registerBlock(
+            "smart_splitter", SmartSplitterBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).strength(1.0f, 2.0f));
+
     public static final Block ITEM_PIPE_BLOCK = registerBlock(
             "item_pipe", ItemPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
     public static final Block FRAMED_ITEM_PIPE_BLOCK = registerBlock(
@@ -420,6 +424,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<ItemFilterBlockEntity> ITEM_FILTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_filter"),
             FabricBlockEntityTypeBuilder.create(ItemFilterBlockEntity::new, ITEM_FILTER_BLOCK).build());
+
+    public static final BlockEntityType<SmartSplitterBlockEntity> SMART_SPLITTER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("smart_splitter"),
+            FabricBlockEntityTypeBuilder.create(SmartSplitterBlockEntity::new, SMART_SPLITTER_BLOCK).build());
 
     public static final BlockEntityType<PipeBoosterBlockEntity> PIPE_BOOSTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pipe_booster"),
@@ -607,6 +615,10 @@ public final class OritechFabricContent {
             properties -> new ItemFilterBlockItem(ITEM_FILTER_BLOCK, properties.useBlockDescriptionPrefix()),
             new Item.Properties());
 
+    public static final Item SMART_SPLITTER_ITEM = registerItem("smart_splitter",
+            properties -> new SmartSplitterBlockItem(SMART_SPLITTER_BLOCK, properties.useBlockDescriptionPrefix()),
+            new Item.Properties());
+
     public static final Item DIAMOND_PAINT_ITEM = registerItem("diamond_paint",
             properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.DIAMOND),
             new Item.Properties());
@@ -771,6 +783,7 @@ public final class OritechFabricContent {
                         output.accept(TRANSPARENT_ITEM_PIPE_ITEM);
                         output.accept(ITEM_PIPE_DUCT_ITEM);
                         output.accept(ITEM_FILTER_ITEM);
+                        output.accept(SMART_SPLITTER_ITEM);
                         output.accept(PIPE_BOOSTER_ITEM);
                         output.accept(FLUID_PIPE_ITEM);
                         output.accept(FLUID_PIPE_DUCT_ITEM);
@@ -808,6 +821,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (filter, side) -> filter.getItemStorage(),
                 ITEM_FILTER_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (splitter, side) -> splitter.getStorage(side),
+                SMART_SPLITTER_TYPE);
         EnergyStorage.SIDED.registerForBlockEntity(
                 (booster, side) -> booster.getEnergyStorage(),
                 PIPE_BOOSTER_TYPE);
