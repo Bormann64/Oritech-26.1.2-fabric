@@ -113,9 +113,13 @@ public final class RefineryChamberModuleBlockEntity extends BlockEntity implemen
 
         connectedCores.clear();
         for (BlockPos corePos : found) {
-            FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) world.getBlockEntity(corePos);
+            world.setBlockAndUpdate(corePos,
+                    world.getBlockState(corePos).setValue(FabricMachineCoreBlock.USED, true));
+            if (!(world.getBlockEntity(corePos) instanceof FabricMachineCoreBlockEntity core)) {
+                disconnectCores(world);
+                return false;
+            }
             core.setControllerPos(worldPosition);
-            world.setBlockAndUpdate(corePos, world.getBlockState(corePos).setValue(FabricMachineCoreBlock.USED, true));
             connectedCores.add(corePos);
         }
         world.setBlockAndUpdate(worldPosition,

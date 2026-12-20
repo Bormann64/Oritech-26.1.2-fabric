@@ -211,11 +211,16 @@ public final class RefineryBlockEntity extends FabricPoweredBlockEntity {
 
         connectedCores.clear();
         for (BlockPos corePos : found) {
-            FabricMachineCoreBlockEntity core =
-                    (FabricMachineCoreBlockEntity) serverLevel.getBlockEntity(corePos);
-            core.setControllerPos(worldPosition);
+            // Changing USED updates the core's blockstate. Reacquire its block
+            // entity afterwards before writing the controller offset so the
+            // reference belongs to the final state.
             serverLevel.setBlockAndUpdate(corePos,
                     serverLevel.getBlockState(corePos).setValue(FabricMachineCoreBlock.USED, true));
+            if (!(serverLevel.getBlockEntity(corePos) instanceof FabricMachineCoreBlockEntity core)) {
+                disconnectCores(serverLevel);
+                return false;
+            }
+            core.setControllerPos(worldPosition);
             connectedCores.add(corePos);
         }
 

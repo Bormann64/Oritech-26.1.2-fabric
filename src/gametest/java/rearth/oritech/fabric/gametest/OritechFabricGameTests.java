@@ -125,12 +125,27 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         Storage<FluidVariant> sidePort = FluidStorage.SIDED.find(
                 helper.getLevel(), new BlockPos(0, 0, 0), Direction.NORTH);
 
-        helper.assertTrue(topPort == refinery.getInputFluidTank(),
-                "The top side of Refinery must expose its dedicated input tank");
-        helper.assertTrue(sidePort == refinery.getOutputFluidTank(),
-                "A horizontal side of Refinery must expose its dedicated output tank");
-        helper.assertTrue(topPort != sidePort,
-                "Refinery input and output must not collapse into the same storage");
+        helper.assertTrue(topPort != null && sidePort != null,
+                "Refinery must expose fluid storage on its input and output sides");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = topPort.insert(WATER, 8_100L, transaction);
+            helper.assertTrue(inserted == 8_100L, "The top port must accept fluid into the input buffer");
+            transaction.commit();
+        }
+        helper.assertTrue(refinery.getInputFluidTank().amount() == 8_100L,
+                "Fluid inserted through the top port must reach the dedicated input tank");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = sidePort.insert(LAVA, 8_100L, transaction);
+            helper.assertTrue(inserted == 8_100L, "A horizontal port must accept fluid into the output buffer");
+            transaction.commit();
+        }
+        helper.assertTrue(refinery.getOutputFluidTank().amount() == 8_100L
+                        && refinery.getOutputFluidTank().fluid().equals(LAVA),
+                "Fluid inserted through a horizontal port must reach the dedicated output tank");
+        helper.assertTrue(refinery.getInputFluidTank().fluid().equals(WATER),
+                "The output port must not redirect its contents into the input tank");
         helper.succeed();
     }
 
@@ -157,8 +172,17 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         Storage<FluidVariant> chamberPort = FluidStorage.SIDED.find(
                 helper.getLevel(), new BlockPos(0, 2, 0), Direction.NORTH);
-        helper.assertTrue(chamberPort == refinery.getModuleTank(0),
+        helper.assertTrue(chamberPort != null,
                 "Fabric FluidStorage lookup must expose the chamber's linked buffer");
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = chamberPort.insert(WATER, 8_100L, transaction);
+            helper.assertTrue(inserted == 8_100L,
+                    "The chamber port must accept fluid into its linked module buffer");
+            transaction.commit();
+        }
+        helper.assertTrue(refinery.getModuleTank(0).amount() == 8_100L
+                        && refinery.getModuleTank(1).amount() == 0L,
+                "The chamber port must route fluid into tank A only");
         helper.succeed();
     }
 
