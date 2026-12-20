@@ -76,6 +76,10 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 }
             });
 
+            // Keep the visual artifact neutral: the default test cursor otherwise
+            // highlights an empty player-inventory slot in the middle of the panel.
+            context.getInput().setCursorPos(1, 1);
+            context.waitTick();
             publishScreenshot(context.takeScreenshot("oritech-item-filter-screen"), "oritech-item-filter-screen");
 
             // Exercise real mouse input on the actual client button -> menu packet -> server BlockEntity path.
