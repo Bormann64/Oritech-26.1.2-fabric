@@ -1,6 +1,7 @@
 package rearth.oritech.fabric.gametest;
 
 import java.lang.reflect.Method;
+import java.util.List;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
