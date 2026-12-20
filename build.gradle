@@ -108,7 +108,12 @@ tasks.withType(ProcessResources).configureEach {
         }
         // Only these five recipe serializers are registered on Fabric so far.
         // Other original recipes/advancements reference content not yet ported.
-        if (resourcePath.startsWith('data/oritech/advancement/')) {
+        // Legacy loot tables and advancements still cover the complete NeoForge
+        // content set. Most referenced blocks/items and custom loot functions are
+        // not yet registered on Fabric, so keep them out of this partial runtime.
+        if (resourcePath.startsWith('data/oritech/loot_table/')
+                || resourcePath.startsWith('data/oritech/advancement/')
+                || resourcePath.startsWith('data/minecraft/advancement/oritech/')) {
             return true
         }
         if (resourcePath.startsWith('data/oritech/recipe/')) {
