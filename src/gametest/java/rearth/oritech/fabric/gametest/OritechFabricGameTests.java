@@ -1755,6 +1755,27 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "The cached destination handler must see the newly freed slot; accepted=" + accepted);
         }
 
+        Storage<ItemVariant> freshSourceStorage = ItemStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(new BlockPos(0, 0, 0)), Direction.EAST);
+        helper.assertTrue(freshSourceStorage instanceof SlottedStorage<?>,
+                "The source barrel must expose its sided storage as a slotted inventory");
+        @SuppressWarnings("unchecked")
+        SlottedStorage<ItemVariant> slottedSource =
+                (SlottedStorage<ItemVariant>) freshSourceStorage;
+        helper.assertTrue(slottedSource.getSlotCount() > 0
+                        && slottedSource.getSlot(0).getResource().matches(Items.IRON_INGOT)
+                        && slottedSource.getSlot(0).getAmount() == 64L,
+                "The source-facing handler must still expose the expected iron stack before extraction");
+        try (Transaction probe = Transaction.openOuter()) {
+            long simulated = slottedSource.getSlot(0).extract(
+                    ItemVariant.of(Items.IRON_INGOT), 64L, probe);
+            helper.assertTrue(simulated == 64L,
+                    "The source-facing slot must simulate extraction of the complete boosted stack; simulated="
+                            + simulated);
+        }
+        helper.assertTrue(pipe.isBoostAvailable(helper.getLevel()),
+                "The pipe must still resolve the charged Booster immediately before its next attempt");
+
         pipe.serverTick(helper.getLevel(), firstCycle + 2L);
         helper.assertTrue(source.getItem(0).isEmpty()
                         && destination.getItem(0).getCount() == 64
