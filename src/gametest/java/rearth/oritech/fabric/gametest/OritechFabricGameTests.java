@@ -56,6 +56,8 @@ import rearth.oritech.fabric.FabricCableMath;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
 import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
+import rearth.oritech.fabric.BigSolarPanelBlock;
+import rearth.oritech.fabric.BigSolarPanelBlockEntity;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlock;
@@ -3470,6 +3472,91 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.defaultBlockState()
                         .getValue(BlockStateProperties.POWERED) == false,
                 "Industrial redstone controls must start unpowered");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos panelPos = new BlockPos(3, 2, 3);
+        helper.setBlock(panelPos, OritechFabricContent.BIG_SOLAR_PANEL_BLOCK);
+        BlockPos absolutePanelPos = helper.absolutePos(panelPos);
+        BigSolarPanelBlockEntity panel = (BigSolarPanelBlockEntity) level.getBlockEntity(absolutePanelPos);
+        helper.assertTrue(panel != null,
+                "Placing the Big Solar Panel must create its registered BlockEntity");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack cores = new ItemStack(OritechFabricContent.MACHINE_CORE_ITEM,
+                BigSolarPanelBlockEntity.CORE_POSITIONS.size());
+        for (int index = 0; index < BigSolarPanelBlockEntity.CORE_POSITIONS.size(); index++) {
+            helper.assertTrue(panel.placeNextCore(level, cores, player),
+                    "Every requested machine core must be placeable at the next original solar-panel offset");
+        }
+        helper.assertTrue(cores.isEmpty(),
+                "Placing the full solar multiblock must consume exactly fifteen machine cores");
+
+        helper.assertTrue(panel.assembleMultiblock(level),
+                "The Big Solar Panel must assemble when all fifteen original core positions are valid");
+        helper.assertTrue(level.getBlockState(absolutePanelPos).getValue(BigSolarPanelBlock.ASSEMBLED)
+                        && panel.getConnectedCores().size() == BigSolarPanelBlockEntity.CORE_POSITIONS.size(),
+                "Successful solar-panel assembly must mark its controller and retain all fifteen cores");
+
+        for (BlockPos corePos : panel.getConnectedCores()) {
+            helper.assertTrue(level.getBlockState(corePos).getValue(FabricMachineCoreBlock.USED)
+                            && level.getBlockEntity(corePos) instanceof FabricMachineCoreBlockEntity core
+                            && core.getControllerPos().equals(absolutePanelPos),
+                    "Every solar-panel core must store the controller position and USED state");
+        }
+
+        BlockPos brokenCorePos = panel.getConnectedCores().getFirst();
+        BlockState brokenCoreState = level.getBlockState(brokenCorePos);
+        OritechFabricContent.MACHINE_CORE_BLOCK.playerWillDestroy(
+                level, brokenCorePos, brokenCoreState, player);
+        level.setBlockAndUpdate(brokenCorePos, Blocks.AIR.defaultBlockState());
+
+        helper.assertTrue(!level.getBlockState(absolutePanelPos).getValue(BigSolarPanelBlock.ASSEMBLED)
+                        && panel.getConnectedCores().isEmpty() && !panel.isWorking(),
+                "Breaking any used solar-panel core must unassemble the controller and clear its core list");
+        for (Vec3i offset : BigSolarPanelBlockEntity.CORE_POSITIONS) {
+            BlockPos corePos = absolutePanelPos.offset(offset);
+            if (corePos.equals(brokenCorePos)) continue;
+            helper.assertTrue(level.getBlockEntity(corePos) instanceof FabricMachineCoreBlockEntity core
+                            && !level.getBlockState(corePos).getValue(FabricMachineCoreBlock.USED)
+                            && core.getControllerPos().equals(corePos),
+                    "Solar-panel teardown must release every remaining core and clear its controller link");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bigSolarPanelRejectsIncompleteMultiblockWithoutPartialCoreMutation(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos panelPos = new BlockPos(3, 2, 3);
+        helper.setBlock(panelPos, OritechFabricContent.BIG_SOLAR_PANEL_BLOCK);
+        BlockPos absolutePanelPos = helper.absolutePos(panelPos);
+        BigSolarPanelBlockEntity panel = (BigSolarPanelBlockEntity) level.getBlockEntity(absolutePanelPos);
+        helper.assertTrue(panel != null,
+                "Placing the Big Solar Panel must create its registered BlockEntity");
+
+        List<Vec3i> expectedCores = BigSolarPanelBlockEntity.CORE_POSITIONS;
+        for (int index = 0; index < expectedCores.size() - 1; index++) {
+            level.setBlockAndUpdate(absolutePanelPos.offset(expectedCores.get(index)),
+                    OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+
+        helper.assertTrue(!panel.assembleMultiblock(level),
+                "The solar panel must reject assembly when even one required machine core is missing");
+        helper.assertTrue(!level.getBlockState(absolutePanelPos).getValue(BigSolarPanelBlock.ASSEMBLED)
+                        && panel.getConnectedCores().isEmpty(),
+                "An incomplete solar assembly must leave the controller unassembled with no partial core list");
+
+        for (int index = 0; index < expectedCores.size() - 1; index++) {
+            BlockPos corePos = absolutePanelPos.offset(expectedCores.get(index));
+            helper.assertTrue(!level.getBlockState(corePos).getValue(FabricMachineCoreBlock.USED)
+                            && level.getBlockEntity(corePos) instanceof FabricMachineCoreBlockEntity core
+                            && core.getControllerPos().equals(corePos),
+                    "Rejecting an incomplete solar assembly must not mutate any core state or controller link");
+        }
         helper.succeed();
     }
 
