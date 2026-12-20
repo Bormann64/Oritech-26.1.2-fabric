@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "rearth.oritech.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "client.AvatarRenderStateMixin",
+    "client.AvatarRendererMixin",
+    "client.HumanoidModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

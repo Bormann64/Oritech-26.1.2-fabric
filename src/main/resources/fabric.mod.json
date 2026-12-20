@@ -11,6 +11,7 @@
   },
   "license": "CC0-1.0",
   "environment": "*",
+  "mixins": ["oritech_fabric.mixins.json"],
   "entrypoints": {
     "main": ["rearth.oritech.fabric.OritechFabric"],
     "client": ["rearth.oritech.fabric.OritechFabricClient"]
