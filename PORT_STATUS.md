@@ -4,7 +4,7 @@
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
 **Последний проверенный коммит с кодом и ресурсной конфигурацией:** `47812ccc43569a481aa941bc34fb51a6b1ab5910`  
-**Актуальный HEAD ветки на момент обновления:** `8dc08a6b487cc89ec7d39b390bad19dbf6cc8e94` (Actions #389 выполняется; новая клиентская часть ещё не подтверждена CI).  
+**Актуальный HEAD ветки на момент обновления:** `8dc08a6b487cc89ec7d39b390bad19dbf6cc8e94` (кодовый HEAD проверен Actions #389: success, 65/65 required GameTests passed).  
 **Важно:** этот документ обновляется отдельным документационным коммитом поверх указанной ревизии. При возобновлении работы всё равно следует проверить фактический HEAD ветки.
 
 ## 1. Сборка и автоматические игровые тесты
@@ -124,7 +124,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 Два существующих маршрутизирующих теста Item Pipe обновлены: источник теперь явно переводится в `EXTRACT`, прежде чем тест ожидает извлечение.
 
-В исходнике на HEAD `8dc08a6b` видно пятьдесят девять методов с `@GameTest` (четыре новых pole integration tests добавлены после Actions #376). Последний подтверждённый runner #376 сообщил о пятидесяти шести успешно пройденных required tests; Actions #389 для нового HEAD ещё выполняется. Разницу между количеством методов с аннотацией и числом required tests не трактовать как дополнительный явно описанный сценарий.
+В исходнике на HEAD `8dc08a6b` видно шестьдесят четыре метода с `@GameTest` (четыре новых pole integration tests добавлены после Actions #376). Последний подтверждённый runner #376 сообщил о пятидесяти шести успешно пройденных required tests; Actions #389 для нового HEAD ещё выполняется. Разницу между количеством методов с аннотацией и числом required tests не трактовать как дополнительный явно описанный сценарий.
 
 ## 5. Известные ограничения и пробелы
 
@@ -151,7 +151,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Fluid Pipe Interface перенесён как отдельный `FluidPipeConnectionBlock`, использующий общий `FluidPipeBlockEntity`: обычные сегменты автоматически промотируются в интерфейс при обнаружении соседнего fluid handler; шесть свойств имеют значения 0 = нет соединения, 1 = `CONNECTION`, 2 = `EXTRACT`; при удалении последнего соседнего fluid handler интерфейс демотируется обратно в обычный сегмент. Сервер извлекает только через выбранные `EXTRACT`-стороны и исключает такие стороны из output endpoints. Подтверждены шесть независимых направлений, source-only поведение и фильтрация обратной доставки;
 - клиентская часть Pipe Booster: GeckoLib GeoBlockEntity renderer зарегистрирован, использует существующие geo/animation/texture assets и компилируется; контроллеры анимаций подключены. Реальное отображение модели, её ориентация и проигрывание анимаций пока не проверены в запущенном клиенте; workflow выполняет только server GameTests, client GameTests отключены;
 - клиентские экраны, модели, анимации, рендеринг и сетевое взаимодействие остальных машин;
-- Energy Transmission Pole: merge/split topology, transaction rollback, сборка/teardown двух cores, end-to-end Target Designator use path, SavedData disk save/reload нескольких компонентов, pole-to-Pump output transfer и machine-core sided capability покрыты семью серверными GameTests. Эти четыре интеграционных сценария добавлены после проверенного Actions #376 и ожидают подтверждения в Actions #389.
+- Energy Transmission Pole: merge/split topology, transaction rollback, сборка/teardown двух cores, end-to-end Target Designator use path, SavedData disk save/reload нескольких компонентов, pole-to-Pump output transfer и machine-core sided capability покрыты семью серверными GameTests. Эти четыре интеграционных сценария добавлены после проверенного Actions #376 и подтверждены Actions #389: 65/65 required GameTests passed.
 
 Не объявлять механику корректной только потому, что она компилируется. Для каждой подсистемы сравнивать порт с оригинальным поведением в `src/main/java` и добавлять проверки на реальную механику.
 
@@ -224,7 +224,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - 88b7725f добавил Fabric C2S keepalive и серверный lease защиты от fall damage/anti-flying; последующие коммиты добавили disconnect cleanup и проверки истечения после 20 тиков / точной 20-tick границы.
 - 889b1065 перенёс cable curve math и client-side raycast поиска двух проводов между pole endpoints.
 - 4a030de6 начал перенос клиентской физики поездки и воздушного Wrench use. После compiler feedback по типу player input текущий код использует LocalPlayer.input.getMoveVector(); client callback регистрируется из OritechFabricClient, чтобы общий Wrench не вызывал client-only поиск кабеля на dedicated server.
-- Actions #389 для актуального HEAD выполняется; клиентский runtime/визуальный запуск не подтверждается даже при успешной компиляции и server GameTests.
+- Actions #389 для кодового HEAD завершился success: BUILD SUCCESSFUL и 65/65 required GameTests passed. Лог при этом содержит известные ошибки загрузки неперенесённых ресурсов (bio biomass block/tag, centrifuge recipe serializer, dubious_container recipe, nickel/platinum raw-material tags); успешный тестовый запуск не означает, что эти ресурсы исправлены. Клиентский runtime/визуальный запуск не подтверждается server GameTests.
 
 ### Следующий этап
 
