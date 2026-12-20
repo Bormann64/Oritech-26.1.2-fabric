@@ -3108,6 +3108,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getBlockEntity(secondPos, EnergyTransmissionPoleBlockEntity.class);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack designator = OritechFabricContent.TARGET_DESIGNATOR_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, designator);
 
         Field minRangeField;
         int originalMinRange;
@@ -3232,7 +3233,6 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         PumpBlockEntity pump = helper.getBlockEntity(pumpPos, PumpBlockEntity.class);
         helper.assertTrue(pump != null, "The pole's adjacent output target must create a Pump BlockEntity");
 
-        BlockPos absolutePole = helper.absolutePos(polePos);
         EnergyTransmissionPoleNetworkData.PoleNetwork network = pole.getNetworkStorage();
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(network.insert(2_500L, transaction) == 2_500L,
