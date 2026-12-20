@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.base.SingleItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
@@ -95,6 +96,49 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         public long extract(FluidVariant extractedVariant, long maxAmount, TransactionContext transaction) {
             extractionCalls++;
             long permittedAmount = extractionCalls == 2 ? maxAmount / 2L : maxAmount;
+            return super.extract(extractedVariant, permittedAmount, transaction);
+        }
+
+        @Override
+        protected void onFinalCommit() {
+        }
+
+        private int extractionCalls() {
+            return extractionCalls;
+        }
+
+        private long amount() {
+            return getAmount();
+        }
+    }
+
+
+    /**
+     * Test-only item handler that simulates the requested amount, accepts one
+     * real extraction, then violates the contract on the next target.
+     */
+    private static final class MisbehavingItemSource extends SingleItemStorage {
+        private int extractionCalls;
+
+        private MisbehavingItemSource(long initialAmount) {
+            try (Transaction transaction = Transaction.openOuter()) {
+                long inserted = insert(ItemVariant.of(Items.IRON_INGOT), initialAmount, transaction);
+                if (inserted != initialAmount) {
+                    throw new IllegalStateException("Could not initialize adversarial item source");
+                }
+                transaction.commit();
+            }
+        }
+
+        @Override
+        protected long getCapacity(ItemVariant variant) {
+            return 64L;
+        }
+
+        @Override
+        public long extract(ItemVariant extractedVariant, long maxAmount, TransactionContext transaction) {
+            extractionCalls++;
+            long permittedAmount = extractionCalls == 3 ? maxAmount / 2L : maxAmount;
             return super.extract(extractedVariant, permittedAmount, transaction);
         }
 
@@ -848,6 +892,105 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The same source transaction must distribute partial item stacks across both targets");
         helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
                 "Direct multi-target transfers must not stage any items in the pipe buffer");
+        helper.succeed();
+    }
+
+
+
+    @GameTest
+    public void itemPipeRollsBackMultipleTargetInsertsWhenSourceMisreportsExtraction(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos sourcePos = pipePos.west();
+        BlockPos northTargetPos = pipePos.north();
+        BlockPos eastTargetPos = pipePos.east();
+        helper.setBlock(sourcePos, Blocks.BARREL);
+        helper.setBlock(northTargetPos, Blocks.BARREL);
+        helper.setBlock(eastTargetPos, Blocks.BARREL);
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockState placementState = itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(placementState.getBlock() instanceof ItemPipeConnectionBlock,
+                "Three adjacent inventories must promote the source pipe to an Item Pipe interface");
+        helper.setBlock(pipePos, placementState);
+
+        BarrelBlockEntity northTarget =
+                helper.getBlockEntity(northTargetPos, BarrelBlockEntity.class);
+        BarrelBlockEntity eastTarget =
+                helper.getBlockEntity(eastTargetPos, BarrelBlockEntity.class);
+        ItemPipeBlockEntity pipe = helper.getBlockEntity(pipePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(northTarget != null && eastTarget != null && pipe != null,
+                "The two output barrels and Item Pipe interface must exist");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(pipePos), Direction.WEST),
+                "The west-facing source side must be explicitly configured as EXTRACT");
+
+        for (int slot = 0; slot < northTarget.getContainerSize(); slot++) {
+            northTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            eastTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        northTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 32));
+        eastTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 32));
+
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2
+                        && network.targets().stream().anyMatch(target ->
+                                target.machinePos().equals(helper.absolutePos(northTargetPos)))
+                        && network.targets().stream().anyMatch(target ->
+                                target.machinePos().equals(helper.absolutePos(eastTargetPos))),
+                "Both partially available output barrels must be present as separate network targets");
+
+        MisbehavingItemSource source = new MisbehavingItemSource(64L);
+        Object result;
+        try {
+            Method transferMethod = ItemPipeBlockEntity.class.getDeclaredMethod(
+                    "transferSourceToNetwork",
+                    net.minecraft.server.level.ServerLevel.class,
+                    BlockPos.class,
+                    Storage.class,
+                    Direction.class,
+                    List.class,
+                    int.class);
+            transferMethod.setAccessible(true);
+            result = transferMethod.invoke(
+                    pipe,
+                    helper.getLevel(),
+                    helper.absolutePos(sourcePos),
+                    source,
+                    Direction.WEST,
+                    network.targets(),
+                    64);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not invoke the Item Pipe source transaction for its adversarial test", exception);
+        }
+
+        try {
+            Method movedAccessor = result.getClass().getDeclaredMethod("moved");
+            Method misbehavedAccessor = result.getClass().getDeclaredMethod("handlerMisbehaved");
+            movedAccessor.setAccessible(true);
+            misbehavedAccessor.setAccessible(true);
+            long moved = (long) movedAccessor.invoke(result);
+            boolean handlerMisbehaved = (boolean) misbehavedAccessor.invoke(result);
+
+            helper.assertTrue(handlerMisbehaved && moved == 0L,
+                    "A source mismatch after the first target must abort the entire per-source transfer");
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not inspect the Item Pipe source transaction result", exception);
+        }
+
+        helper.assertTrue(source.extractionCalls() == 3,
+                "The source must simulate once, fulfill the first target, then misreport the second extraction");
+        helper.assertTrue(source.amount() == 64L,
+                "The uncommitted root transaction must restore the complete source stack");
+        helper.assertTrue(northTarget.getItem(0).getCount() == 32
+                        && eastTarget.getItem(0).getCount() == 32,
+                "Both target insertions must roll back, including the earlier successful partial insert");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "A failed direct source transfer must not stage items in the pipe buffer");
         helper.succeed();
     }
 
