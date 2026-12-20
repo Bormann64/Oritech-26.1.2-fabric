@@ -148,12 +148,9 @@ public class FluidPipeBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos,
-                            BlockState newState, boolean movedByPiston) {
-        if (newState.getBlock() != state.getBlock()) {
-            FluidPipeNetworkCache.invalidate(level);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide()) FluidPipeNetworkCache.invalidate(level);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     public BlockState updateConnections(BlockState state, Level level, BlockPos pos) {
