@@ -1,6 +1,7 @@
 package rearth.oritech.fabric;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.Block;
@@ -17,6 +18,15 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
     }
 
     public BlockPos getControllerPos() { return worldPosition.offset(controllerOffset); }
+
+    public team.reborn.energy.api.EnergyStorage getEnergyStorage(Direction side) {
+        if (level == null || !getBlockState().getValue(FabricMachineCoreBlock.USED)) return null;
+        BlockEntity controller = level.getBlockEntity(getControllerPos());
+        if (controller instanceof EnergyTransmissionPoleBlockEntity pole) {
+            return pole.getEnergyStorage(side);
+        }
+        return null;
+    }
 
     public void setControllerPos(BlockPos controllerPos) {
         BlockPos offset = controllerPos.subtract(worldPosition);
@@ -48,6 +58,8 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
             refinery.onCoreBroken(worldPosition);
         } else if (controller instanceof RefineryChamberModuleBlockEntity module) {
             module.onCoreBroken(worldPosition);
+        } else if (controller instanceof EnergyTransmissionPoleBlockEntity pole) {
+            pole.onCoreBroken(worldPosition);
         }
     }
 

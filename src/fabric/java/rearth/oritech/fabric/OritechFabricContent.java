@@ -4,7 +4,9 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import team.reborn.energy.api.EnergyStorage;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -29,6 +31,13 @@ import java.util.function.Function;
 
 public final class OritechFabricContent {
     private OritechFabricContent() {}
+
+    public static final DataComponentType<GlobalPos> TARGET_GLOBAL_POSITION = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE, OritechFabric.id("target_global_position"),
+            DataComponentType.<GlobalPos>builder()
+                    .persistent(GlobalPos.CODEC)
+                    .networkSynchronized(GlobalPos.STREAM_CODEC)
+                    .build());
 
     public static final SoundEvent WRENCH_TURN_SOUND = Registry.register(
             BuiltInRegistries.SOUND_EVENT, OritechFabric.id("wrench_turn"),
@@ -267,6 +276,10 @@ public final class OritechFabricContent {
     public static final Block MACHINE_CORE_BLOCK = registerBlock(
             "machine_core_1", FabricMachineCoreBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
+    public static final Block ENERGY_TRANSMISSION_POLE_BLOCK = registerBlock(
+            "energy_transmission_pole", EnergyTransmissionPoleBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+
     public static final Block FRAGMENT_FORGE_BLOCK = registerBlock(
             "fragment_forge", FragmentForgeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
@@ -337,6 +350,11 @@ public final class OritechFabricContent {
     public static final BlockEntityType<FabricMachineCoreBlockEntity> MACHINE_CORE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("machine_core"),
             FabricBlockEntityTypeBuilder.create(FabricMachineCoreBlockEntity::new, MACHINE_CORE_BLOCK).build());
+
+    public static final BlockEntityType<EnergyTransmissionPoleBlockEntity> ENERGY_TRANSMISSION_POLE_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("energy_transmission_pole"),
+            FabricBlockEntityTypeBuilder.create(EnergyTransmissionPoleBlockEntity::new,
+                    ENERGY_TRANSMISSION_POLE_BLOCK).build());
 
     public static final BlockEntityType<FragmentForgeBlockEntity> FRAGMENT_FORGE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fragment_forge"),
@@ -447,6 +465,12 @@ public final class OritechFabricContent {
     public static final Item MACHINE_CORE_ITEM = registerItem("machine_core_1",
             properties -> new BlockItem(MACHINE_CORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
+    public static final Item ENERGY_TRANSMISSION_POLE_ITEM = registerItem("energy_transmission_pole",
+            properties -> new BlockItem(ENERGY_TRANSMISSION_POLE_BLOCK, properties), new Item.Properties());
+
+    public static final Item TARGET_DESIGNATOR_ITEM = registerItem("target_designator",
+            TargetDesignatorItem::new, new Item.Properties());
+
     public static final Item FRAGMENT_FORGE_ITEM = registerItem("fragment_forge",
             properties -> new FabricGeoBlockItem(FRAGMENT_FORGE_BLOCK, properties, "fragment_forge"), new Item.Properties());
 
@@ -504,6 +528,8 @@ public final class OritechFabricContent {
                         output.accept(PULVERIZER_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(WRENCH_ITEM);
+                        output.accept(TARGET_DESIGNATOR_ITEM);
+                        output.accept(ENERGY_TRANSMISSION_POLE_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ENERGY_PIPE_DUCT_ITEM);
                         output.accept(SUPERCONDUCTOR_ITEM);
@@ -546,6 +572,12 @@ public final class OritechFabricContent {
         EnergyStorage.SIDED.registerForBlockEntity(
                 (booster, side) -> booster.getEnergyStorage(),
                 PIPE_BOOSTER_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (pole, side) -> pole.getEnergyStorage(side),
+                ENERGY_TRANSMISSION_POLE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (core, side) -> core.getEnergyStorage(side),
+                MACHINE_CORE_TYPE);
         EnergyStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> pipe.getEnergyStorage(),
                 ENERGY_PIPE_TYPE);

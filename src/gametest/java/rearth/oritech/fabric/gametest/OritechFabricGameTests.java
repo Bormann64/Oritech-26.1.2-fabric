@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -55,6 +56,9 @@ import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.EnergyPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlock;
+import rearth.oritech.fabric.EnergyTransmissionPoleBlock;
+import rearth.oritech.fabric.EnergyTransmissionPoleBlockEntity;
+import rearth.oritech.fabric.EnergyTransmissionPoleNetworkData;
 import rearth.oritech.fabric.OritechFabricWrench;
 import rearth.oritech.fabric.OritechFabricConfig;
 import rearth.oritech.fabric.ItemPipeBlock;
@@ -2986,6 +2990,111 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 .stream().anyMatch(entity -> entity.getItem().is(OritechFabricContent.ITEM_PIPE_DUCT_ITEM));
         helper.assertTrue(droppedDuct, "Breaking an Item Pipe duct with Wrench must drop its duct item");
         helper.succeed();
+    }
+
+
+    @GameTest
+    public void energyTransmissionPoleNetworkSharesEnergyAndSplitsOnDisconnect(GameTestHelper helper) {
+        var level = helper.getLevel();
+        EnergyTransmissionPoleNetworkData data = EnergyTransmissionPoleNetworkData.get(level);
+        BlockPos first = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos second = helper.absolutePos(new BlockPos(2, 2, 1));
+        BlockPos third = helper.absolutePos(new BlockPos(3, 2, 1));
+
+        data.connect(first, second);
+        var initialNetwork = data.getNetwork(first);
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(initialNetwork.insert(900L, transaction) == 900L,
+                    "A linked pole network must accept energy into its shared buffer");
+            transaction.commit();
+        }
+        data.connect(second, third);
+        helper.assertTrue(data.getNetwork(first) == data.getNetwork(third)
+                        && data.getNetwork(first).getAmount() == 900L,
+                "Connecting two components must merge their membership and preserve shared energy");
+
+        data.disconnect(second, third);
+        var leftNetwork = data.getNetwork(first);
+        var rightNetwork = data.getNetwork(third);
+        helper.assertTrue(leftNetwork != rightNetwork
+                        && leftNetwork.getAmount() == 450L
+                        && rightNetwork.getAmount() == 450L,
+                "Disconnecting the only bridge must split the topology and divide stored energy evenly");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyTransmissionPoleNetworkTransactionsRollback(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos polePos = helper.absolutePos(new BlockPos(1, 2, 1));
+        var network = EnergyTransmissionPoleNetworkData.get(level).getNetwork(polePos);
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(network.insert(1_250L, transaction) == 1_250L,
+                    "The network must permit an insert");
+        }
+        helper.assertTrue(network.getAmount() == 0L,
+                "Closing an uncommitted root transaction must restore the shared network buffer");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(network.insert(1_250L, transaction) == 1_250L,
+                    "The network must permit a committed insert");
+            transaction.commit();
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(network.extract(750L, transaction) == 750L,
+                    "The network must permit an extraction");
+        }
+        helper.assertTrue(network.getAmount() == 1_250L,
+                "Rolling back extraction must restore the original energy amount");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyTransmissionPoleRegistersAndAssemblesTwoCores(GameTestHelper helper) {
+        BlockPos polePos = new BlockPos(3, 2, 3);
+        helper.setBlock(polePos, OritechFabricContent.ENERGY_TRANSMISSION_POLE_BLOCK);
+        var level = helper.getLevel();
+        BlockPos absolutePolePos = helper.absolutePos(polePos);
+        helper.assertTrue(level.getBlockEntity(absolutePolePos) instanceof EnergyTransmissionPoleBlockEntity,
+                "Placing the Energy Transmission Pole must create its registered BlockEntity");
+
+        EnergyTransmissionPoleBlockEntity pole =
+                (EnergyTransmissionPoleBlockEntity) level.getBlockEntity(absolutePolePos);
+        Direction facing = pole.getFacingForMultiblock();
+        for (Vec3i offset : pole.getCorePositions()) {
+            BlockPos corePos = absolutePolePos.offset(rotatePoleCorePosition(offset, facing));
+            level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+
+        helper.assertTrue(pole.assembleMultiblock(level),
+                "The pole must assemble when both original machine-core positions are valid");
+        helper.assertTrue(level.getBlockState(absolutePolePos).getValue(EnergyTransmissionPoleBlock.ASSEMBLED),
+                "Successful pole assembly must update the machine_assembled blockstate");
+
+        BlockPos brokenCorePos = pole.getConnectedCores().getFirst();
+        helper.assertTrue(level.getBlockState(brokenCorePos).getValue(FabricMachineCoreBlock.USED)
+                        && ((FabricMachineCoreBlockEntity) level.getBlockEntity(brokenCorePos))
+                        .getControllerPos().equals(absolutePolePos),
+                "Assembled pole cores must store their controller link and USED state");
+
+        pole.onCoreBroken(brokenCorePos);
+        helper.assertTrue(!level.getBlockState(absolutePolePos).getValue(EnergyTransmissionPoleBlock.ASSEMBLED)
+                        && pole.getConnectedCores().isEmpty(),
+                "Breaking one pole core must unassemble the pole and release the core list");
+        helper.assertTrue(!level.getBlockState(brokenCorePos).getValue(FabricMachineCoreBlock.USED),
+                "Core teardown must clear USED on connected pole cores");
+        helper.succeed();
+    }
+
+    private static Vec3i rotatePoleCorePosition(Vec3i relative, Direction facing) {
+        return switch (facing) {
+            case NORTH -> new BlockPos(relative.getZ(), relative.getY(), relative.getX());
+            case WEST -> new BlockPos(relative.getX(), relative.getY(), -relative.getZ());
+            case SOUTH -> new BlockPos(-relative.getZ(), relative.getY(), -relative.getX());
+            case EAST -> new BlockPos(-relative.getX(), relative.getY(), relative.getZ());
+            default -> relative;
+        };
     }
 
     @Override

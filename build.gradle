@@ -146,6 +146,7 @@ def curatedResourcePatterns = [
         'data/oritech/recipe/dubious_container.json',
         'data/oritech/recipe/pipe_booster.json',
         'data/oritech/loot_table/blocks/pipe_booster.json',
+        'data/oritech/loot_table/blocks/energy_transmission_pole.json',
         'data/oritech/loot_table/blocks/biomass_block.json',
         'data/oritech/loot_table/blocks/item_pipe_duct.json',
         'data/oritech/loot_table/blocks/item_pipe.json',

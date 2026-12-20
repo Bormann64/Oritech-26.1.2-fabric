@@ -76,6 +76,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             BlockState controllerState = level.getBlockState(controllerPos);
             BlockHitResult forwarded = new BlockHitResult(
                     hit.getLocation(), hit.getDirection(), controllerPos, hit.isInside());
+            if (controllerState.getBlock() instanceof EnergyTransmissionPoleBlock poleBlock) {
+                return poleBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
+            }
             if (controllerState.getBlock() instanceof FragmentForgeBlock forgeBlock) {
                 return forgeBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
             }
@@ -103,6 +106,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             BlockState controllerState = level.getBlockState(controllerPos);
             BlockHitResult forwarded = new BlockHitResult(
                     hit.getLocation(), hit.getDirection(), controllerPos, hit.isInside());
+            if (controllerState.getBlock() instanceof EnergyTransmissionPoleBlock poleBlock) {
+                return poleBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
+            }
             if (controllerState.getBlock() instanceof FragmentForgeBlock forgeBlock) {
                 return forgeBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
             }
