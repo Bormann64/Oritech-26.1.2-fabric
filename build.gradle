@@ -50,8 +50,11 @@ dependencies {
     // individual API modules (Transfer, Biome, Recipe Sync, etc.) transitively.
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
-    // Team Reborn Energy is the standard Fabric energy API for Minecraft 26.1+.
-    include modApi("teamreborn:energy:${energy_api_version}") {
+    // Compile against and nest Team Reborn Energy without bundling a second Fabric API.
+    implementation("teamreborn:energy:${energy_api_version}") {
+        exclude(group: "net.fabricmc.fabric-api")
+    }
+    include("teamreborn:energy:${energy_api_version}") {
         exclude(group: "net.fabricmc.fabric-api")
     }
 
