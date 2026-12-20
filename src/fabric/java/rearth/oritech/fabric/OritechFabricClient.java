@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 public final class OritechFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        OritechFabricClientConfig.load();
         OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
         ClientPlayNetworking.registerGlobalReceiver(ZiplineStatePayload.TYPE, (payload, context) ->
                 FabricClientZiplineHandler.setRemoteZiplining(payload.entityId(), payload.active()));

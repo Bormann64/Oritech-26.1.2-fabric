@@ -23,12 +23,6 @@ public final class FabricClientZiplineHandler {
     private static final float DRAG = 0.97F;
     private static final float GRAVITY_FORCE = 0.1F;
 
-    // Defaults match OritechClientConfig. A Fabric client config is a separate follow-up.
-    private static final float MAX_SPEED = 8.0F;
-    private static final float ACCELERATION = 0.1F;
-    private static final boolean AUTO_JUMP = true;
-    private static final boolean SWITCH_CAMERA = true;
-
     private static boolean active;
     private static final Set<Integer> REMOTE_ZIPLINING_PLAYERS = new HashSet<>();
     private static Vec3 startPos;
@@ -114,7 +108,7 @@ public final class FabricClientZiplineHandler {
         if (currentSpeed == 0.0F) currentSpeed = 0.15F;
 
         previousCamera = minecraft.options.getCameraType();
-        if (SWITCH_CAMERA && previousCamera == CameraType.FIRST_PERSON) {
+        if (OritechFabricClientConfig.ziplineCameraSwitch() && previousCamera == CameraType.FIRST_PERSON) {
             minecraft.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
 
@@ -172,9 +166,9 @@ public final class FabricClientZiplineHandler {
 
         float forwardInput = minecraft.player.input.getMoveVector().y;
         if (forwardInput > 0.1F) {
-            currentSpeed += ACCELERATION * directionMultiplier;
+            currentSpeed += OritechFabricClientConfig.ziplineAcceleration() * directionMultiplier;
         } else if (forwardInput < -0.1F) {
-            currentSpeed -= ACCELERATION * directionMultiplier;
+            currentSpeed -= OritechFabricClientConfig.ziplineAcceleration() * directionMultiplier;
         }
 
         float nextProgress = Mth.clamp(progress + 0.01F, 0.0F, 1.01F);
@@ -183,7 +177,7 @@ public final class FabricClientZiplineHandler {
         Vec3 tangent = nextCablePoint.subtract(currentCablePoint).normalize();
         currentSpeed -= (float) (tangent.y * GRAVITY_FORCE);
         currentSpeed *= DRAG;
-        currentSpeed = Mth.clamp(currentSpeed, -MAX_SPEED, MAX_SPEED);
+        currentSpeed = Mth.clamp(currentSpeed, -OritechFabricClientConfig.maxZiplineSpeed(), OritechFabricClientConfig.maxZiplineSpeed());
 
         progress += (float) (currentSpeed / totalDistance);
         if (progress >= 1.0F) {
@@ -201,7 +195,7 @@ public final class FabricClientZiplineHandler {
         Vec3 ropePosition = FabricCableMath.getAt(startPos, endPos, progress);
         Vec3 nextPlayerPosition = ropePosition.add(0.0, -HANG_OFFSET, 0.0);
 
-        if (AUTO_JUMP && Math.abs(currentSpeed) > 0.6F) {
+        if (OritechFabricClientConfig.ziplineAutoJump() && Math.abs(currentSpeed) > 0.6F) {
             double blocksRemaining = (1.0 - progress) * totalDistance;
             if (directionMultiplier < 0) blocksRemaining = progress * totalDistance;
 
@@ -237,7 +231,7 @@ public final class FabricClientZiplineHandler {
         active = false;
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (previousCamera != null && SWITCH_CAMERA) {
+        if (previousCamera != null && OritechFabricClientConfig.ziplineCameraSwitch()) {
             minecraft.options.setCameraType(previousCamera);
         }
         previousCamera = null;
