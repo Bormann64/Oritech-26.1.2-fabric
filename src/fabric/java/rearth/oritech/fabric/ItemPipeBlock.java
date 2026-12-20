@@ -45,7 +45,8 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
     public static final IntegerProperty DOWN = IntegerProperty.create("down", 0, 2);
     public static final BooleanProperty STRAIGHT = BooleanProperty.create("straight");
 
-    private static final VoxelShape[] SHAPES = createShapes();
+    private static final VoxelShape[] THIN_SHAPES = createShapes(6, 10);
+    protected static final VoxelShape[] THICK_SHAPES = createShapes(5, 11);
 
     public ItemPipeBlock(Properties properties) {
         super(properties);
@@ -57,6 +58,18 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
                 .setValue(UP, 0)
                 .setValue(DOWN, 0)
                 .setValue(STRAIGHT, false));
+    }
+
+    protected BlockState normalVariantState() {
+        return OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState();
+    }
+
+    protected BlockState connectionVariantState() {
+        return OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+    }
+
+    protected VoxelShape shapeFor(BlockState state) {
+        return THIN_SHAPES[connectionMask(state)];
     }
 
     @Override
@@ -77,13 +90,13 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
     @Override
     public VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
                                net.minecraft.world.phys.shapes.CollisionContext context) {
-        return SHAPES[connectionMask(state)];
+        return shapeFor(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
                                         net.minecraft.world.phys.shapes.CollisionContext context) {
-        return SHAPES[connectionMask(state)];
+        return shapeFor(state);
     }
 
     @Nullable
@@ -94,7 +107,7 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
 
     public BlockState getPlacementState(Level level, BlockPos pos) {
         if (!(this instanceof ItemPipeConnectionBlock) && hasInventoryNeighbor(level, pos)) {
-            BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+            BlockState connectionState = connectionVariantState();
             return updateConnections(connectionState, level, pos);
         }
         return updateConnections(defaultBlockState(), level, pos);
@@ -107,7 +120,7 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         if (level.isClientSide()) return;
 
         if (!(this instanceof ItemPipeConnectionBlock) && hasInventoryNeighbor(level, pos)) {
-            BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+            BlockState connectionState = connectionVariantState();
             level.setBlockAndUpdate(pos, updateConnections(connectionState, level, pos));
             syncAdjacentPipeConnections(level, pos);
             return;
@@ -130,9 +143,9 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
                 directionToNeighbour, neighbourState);
         boolean hasInventory = hasInventoryNeighbor(world, pos);
         if (!(updated.getBlock() instanceof ItemPipeConnectionBlock) && hasInventory) {
-            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState());
+            updated = copyConnections(updated, connectionVariantState());
         } else if (updated.getBlock() instanceof ItemPipeConnectionBlock && !hasInventory) {
-            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState());
+            updated = copyConnections(updated, normalVariantState());
         }
         if (!updated.equals(state)) ItemPipeNetworkCache.invalidate(world);
         return updated;
@@ -225,7 +238,7 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         BlockState updated = currentPipe.updateStraight(state.setValue(property(side), next));
         if (createConnection && ItemStorage.SIDED.find(level, targetPos, side.getOpposite()) != null
                 && !(updated.getBlock() instanceof ItemPipeConnectionBlock)) {
-            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState());
+            updated = copyConnections(updated, connectionVariantState());
         }
         level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
 
@@ -297,7 +310,7 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         };
     }
 
-    private static int connectionMask(BlockState state) {
+    protected static int connectionMask(BlockState state) {
         int mask = 0;
         if (state.getValue(NORTH) != 0) mask |= 1;
         if (state.getValue(EAST) != 0) mask |= 2;
@@ -308,15 +321,14 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         return mask;
     }
 
-    private static VoxelShape[] createShapes() {
-        VoxelShape center = Block.box(6, 6, 6, 10, 10, 10);
-        VoxelShape north = Block.box(6, 6, 0, 10, 10, 6);
-        VoxelShape east = Block.box(10, 6, 6, 16, 10, 10);
-        VoxelShape south = Block.box(6, 6, 10, 10, 10, 16);
-        VoxelShape west = Block.box(0, 6, 6, 6, 10, 10);
-        VoxelShape up = Block.box(6, 10, 6, 10, 16, 10);
-        VoxelShape down = Block.box(6, 0, 6, 10, 6, 10);
-
+    private static VoxelShape[] createShapes(int min, int max) {
+        VoxelShape center = Block.box(min, min, min, max, max, max);
+        VoxelShape north = Block.box(min, min, 0, max, max, min);
+        VoxelShape east = Block.box(max, min, min, 16, max, max);
+        VoxelShape south = Block.box(min, min, max, max, max, 16);
+        VoxelShape west = Block.box(0, min, min, min, max, max);
+        VoxelShape up = Block.box(min, max, min, max, 16, max);
+        VoxelShape down = Block.box(min, 0, min, max, min, max);
         VoxelShape[] shapes = new VoxelShape[64];
         for (int i = 0; i < shapes.length; i++) {
             VoxelShape shape = center;
@@ -346,4 +358,33 @@ public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
             if (world instanceof ServerLevel serverLevel) entity.serverTick(serverLevel);
         };
     }
+
+    public static final class FramedItemPipeBlock extends ItemPipeBlock {
+        public static final MapCodec<FramedItemPipeBlock> CODEC = simpleCodec(FramedItemPipeBlock::new);
+        public FramedItemPipeBlock(Properties properties) { super(properties); }
+        @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
+        @Override protected BlockState normalVariantState() {
+            return OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK.defaultBlockState();
+        }
+        @Override protected BlockState connectionVariantState() {
+            return OritechFabricContent.FRAMED_ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+        }
+        @Override protected VoxelShape shapeFor(BlockState state) { return Shapes.block(); }
+    }
+
+    public static final class TransparentItemPipeBlock extends ItemPipeBlock {
+        public static final MapCodec<TransparentItemPipeBlock> CODEC = simpleCodec(TransparentItemPipeBlock::new);
+        public TransparentItemPipeBlock(Properties properties) { super(properties); }
+        @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
+        @Override protected BlockState normalVariantState() {
+            return OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK.defaultBlockState();
+        }
+        @Override protected BlockState connectionVariantState() {
+            return OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+        }
+        @Override protected VoxelShape shapeFor(BlockState state) {
+            return THICK_SHAPES[connectionMask(state)];
+        }
+    }
+
 }

@@ -1,6 +1,0 @@
-{
-  "parent": "oritech:block/smart_splitter_base",
-  "textures": {
-    "2": "oritech:block/colored/smart_splitter_redstone"
-  }
-}

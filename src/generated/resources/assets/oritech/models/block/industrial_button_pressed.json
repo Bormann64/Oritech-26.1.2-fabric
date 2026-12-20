@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/button_pressed",
-  "textures": {
-    "texture": "oritech:block/copper_reinforced_plating"
-  }
-}

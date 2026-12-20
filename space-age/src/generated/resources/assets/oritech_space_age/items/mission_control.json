@@ -1,9 +1,0 @@
-{
-  "model": {
-    "type": "minecraft:special",
-    "base": "oritech_space_age:item/mission_control",
-    "model": {
-      "type": "geckolib:geckolib"
-    }
-  }
-}

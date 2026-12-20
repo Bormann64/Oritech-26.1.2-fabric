@@ -1,6 +1,0 @@
-{
-  "parent": "oritech:block/placer",
-  "textures": {
-    "1": "oritech:block/colored/placer_camo"
-  }
-}

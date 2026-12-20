@@ -306,9 +306,21 @@ public final class OritechFabricContent {
 
     public static final Block ITEM_PIPE_BLOCK = registerBlock(
             "item_pipe", ItemPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block FRAMED_ITEM_PIPE_BLOCK = registerBlock(
+            "framed_item_pipe", ItemPipeBlock.FramedItemPipeBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block TRANSPARENT_ITEM_PIPE_BLOCK = registerBlock(
+            "transparent_item_pipe", ItemPipeBlock.TransparentItemPipeBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
     public static final Block ITEM_PIPE_CONNECTION_BLOCK = registerBlock(
             "item_pipe_connection", ItemPipeConnectionBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block FRAMED_ITEM_PIPE_CONNECTION_BLOCK = registerBlock(
+            "framed_item_pipe_connection", ItemPipeConnectionBlock.FramedItemPipeConnectionBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK = registerBlock(
+            "transparent_item_pipe_connection", ItemPipeConnectionBlock.TransparentItemPipeConnectionBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
     public static final Block ITEM_PIPE_DUCT_BLOCK = registerBlock(
@@ -390,7 +402,10 @@ public final class OritechFabricContent {
 
     public static final BlockEntityType<ItemPipeBlockEntity> ITEM_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_pipe"),
-            FabricBlockEntityTypeBuilder.create(ItemPipeBlockEntity::new, ITEM_PIPE_BLOCK, ITEM_PIPE_CONNECTION_BLOCK).build());
+            FabricBlockEntityTypeBuilder.create(ItemPipeBlockEntity::new,
+                    ITEM_PIPE_BLOCK, ITEM_PIPE_CONNECTION_BLOCK,
+                    FRAMED_ITEM_PIPE_BLOCK, FRAMED_ITEM_PIPE_CONNECTION_BLOCK,
+                    TRANSPARENT_ITEM_PIPE_BLOCK, TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK).build());
 
     public static final BlockEntityType<PipeBoosterBlockEntity> PIPE_BOOSTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pipe_booster"),
@@ -563,6 +578,10 @@ public final class OritechFabricContent {
 
     public static final Item ITEM_PIPE_ITEM = registerItem("item_pipe",
             properties -> new BlockItem(ITEM_PIPE_BLOCK, properties), new Item.Properties());
+    public static final Item FRAMED_ITEM_PIPE_ITEM = registerItem("framed_item_pipe",
+            properties -> new BlockItem(FRAMED_ITEM_PIPE_BLOCK, properties), new Item.Properties());
+    public static final Item TRANSPARENT_ITEM_PIPE_ITEM = registerItem("transparent_item_pipe",
+            properties -> new BlockItem(TRANSPARENT_ITEM_PIPE_BLOCK, properties), new Item.Properties());
 
     public static final Item ITEM_PIPE_DUCT_ITEM = registerItem("item_pipe_duct",
             properties -> new BlockItem(ITEM_PIPE_DUCT_BLOCK, properties), new Item.Properties());
@@ -693,6 +712,8 @@ public final class OritechFabricContent {
                         output.accept(SUPERCONDUCTOR_ITEM);
                         output.accept(SUPERCONDUCTOR_DUCT_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
+                        output.accept(FRAMED_ITEM_PIPE_ITEM);
+                        output.accept(TRANSPARENT_ITEM_PIPE_ITEM);
                         output.accept(ITEM_PIPE_DUCT_ITEM);
                         output.accept(PIPE_BOOSTER_ITEM);
                         output.accept(FLUID_PIPE_ITEM);

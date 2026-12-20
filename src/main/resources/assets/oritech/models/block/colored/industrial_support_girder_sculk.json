@@ -1,6 +1,0 @@
-{
-  "parent": "oritech:block/industrial_support_girder",
-  "textures": {
-    "0": "oritech:block/colored/industrial_support_girder_sculk"
-  }
-}

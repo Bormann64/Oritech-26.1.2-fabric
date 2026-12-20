@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/slab_top",
-  "textures": {
-    "bottom": "oritech:block/nickel_plating",
-    "side": "oritech:block/nickel_plating",
-    "top": "oritech:block/nickel_plating"
-  }
-}

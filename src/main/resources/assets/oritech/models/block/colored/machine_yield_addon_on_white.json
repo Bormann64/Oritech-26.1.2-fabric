@@ -1,6 +1,0 @@
-{
-  "parent": "oritech:block/machine_yield_addon_on",
-  "textures": {
-    "0": "oritech:block/colored/machine_yield_addon_on_white"
-  }
-}

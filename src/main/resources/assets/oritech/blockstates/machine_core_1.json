@@ -1,6 +1,0 @@
-{
-  "variants": {
-    "core_used=false": { "model": "minecraft:block/iron_block" },
-    "core_used=true": { "model": "minecraft:block/air" }
-  }
-}

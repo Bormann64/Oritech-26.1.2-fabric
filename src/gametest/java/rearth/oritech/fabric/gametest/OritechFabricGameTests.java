@@ -369,6 +369,91 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void itemPipeVariantsRegisterAndPreserveTheirFamily(GameTestHelper helper) {
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("framed_item_pipe"))
+                        == OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("framed_item_pipe"))
+                        == OritechFabricContent.FRAMED_ITEM_PIPE_ITEM
+                        && BuiltInRegistries.BLOCK.getValue(OritechFabric.id("framed_item_pipe_connection"))
+                        == OritechFabricContent.FRAMED_ITEM_PIPE_CONNECTION_BLOCK,
+                "Framed Item Pipe and its inventory interface must use their original registry IDs");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("transparent_item_pipe"))
+                        == OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("transparent_item_pipe"))
+                        == OritechFabricContent.TRANSPARENT_ITEM_PIPE_ITEM
+                        && BuiltInRegistries.BLOCK.getValue(OritechFabric.id("transparent_item_pipe_connection"))
+                        == OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK,
+                "Transparent Item Pipe and its inventory interface must use their original registry IDs");
+
+        BlockPos framedInventory = new BlockPos(2, 2, 2);
+        BlockPos framedPipe = framedInventory.south();
+        helper.setBlock(framedInventory, Blocks.BARREL);
+        helper.setBlock(framedPipe, OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK);
+        BlockPos absoluteFramedPipe = helper.absolutePos(framedPipe);
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteFramedPipe).is(
+                        OritechFabricContent.FRAMED_ITEM_PIPE_CONNECTION_BLOCK)
+                        && helper.getLevel().getBlockEntity(absoluteFramedPipe) instanceof ItemPipeBlockEntity,
+                "Framed Item Pipe must promote to its own interface variant with the shared transport entity");
+        helper.setBlock(framedInventory, Blocks.AIR);
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteFramedPipe).is(
+                        OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK),
+                "Framed Item Pipe interface must demote to its framed normal segment when the inventory is removed");
+
+        BlockPos transparentInventory = new BlockPos(6, 2, 2);
+        BlockPos transparentPipe = transparentInventory.south();
+        helper.setBlock(transparentInventory, Blocks.BARREL);
+        helper.setBlock(transparentPipe, OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK);
+        BlockPos absoluteTransparentPipe = helper.absolutePos(transparentPipe);
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteTransparentPipe).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)
+                        && helper.getLevel().getBlockEntity(absoluteTransparentPipe) instanceof ItemPipeBlockEntity,
+                "Transparent Item Pipe must promote to its own interface variant with the shared transport entity");
+        helper.setBlock(transparentInventory, Blocks.AIR);
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteTransparentPipe).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK),
+                "Transparent Item Pipe interface must demote to its transparent normal segment when the inventory is removed");
+
+        var level = helper.getLevel();
+        double thinWidth = OritechFabricContent.ITEM_PIPE_BLOCK.getShape(
+                OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState(), level,
+                helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
+        double thickWidth = OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK.getShape(
+                OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK.defaultBlockState(), level,
+                helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
+        double framedWidth = OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK.getShape(
+                OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK.defaultBlockState(), level,
+                helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
+        helper.assertTrue(thinWidth < thickWidth && thickWidth < framedWidth && framedWidth == 1.0,
+                "Pipe geometry must preserve the original thin, thick-transparent and full-cube framed shapes");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeNetworkTraversesMixedFramedAndTransparentVariants(GameTestHelper helper) {
+        BlockPos firstPipe = new BlockPos(1, 2, 2);
+        BlockPos framedPipe = firstPipe.east();
+        BlockPos transparentPipe = framedPipe.east();
+        BlockPos barrelPos = transparentPipe.east();
+
+        helper.setBlock(firstPipe, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(framedPipe, OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK);
+        helper.setBlock(transparentPipe, OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK);
+        helper.setBlock(barrelPos, Blocks.BARREL);
+
+        BlockPos absoluteFirstPipe = helper.absolutePos(firstPipe);
+        BlockPos absoluteTransparentPipe = helper.absolutePos(transparentPipe);
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteTransparentPipe).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK),
+                "A transparent segment facing an inventory must promote to the transparent interface variant");
+
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), absoluteFirstPipe);
+        helper.assertTrue(network.nodes().size() == 3 && network.targets().size() == 1,
+                "One Item Pipe network must traverse normal, framed and transparent variants to the barrel endpoint");
+        helper.succeed();
+    }
+
+    @GameTest
     public void fluidTankCapacityMixingAndRollback(GameTestHelper helper) {
         FabricFluidTank tank = new FabricFluidTank(1_000L, () -> {});
 

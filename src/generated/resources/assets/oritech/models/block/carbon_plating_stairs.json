@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/stairs",
-  "textures": {
-    "bottom": "oritech:block/carbon_plating",
-    "side": "oritech:block/carbon_plating",
-    "top": "oritech:block/carbon_plating"
-  }
-}
