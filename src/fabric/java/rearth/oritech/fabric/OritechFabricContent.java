@@ -201,6 +201,10 @@ public final class OritechFabricContent {
             "item_pipe_connection", ItemPipeConnectionBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
+    public static final Block ITEM_PIPE_DUCT_BLOCK = registerBlock(
+            "item_pipe_duct", ItemPipeDuctBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+
     public static final Block FLUID_PIPE_BLOCK = registerBlock(
             "fluid_pipe", FluidPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
@@ -362,6 +366,9 @@ public final class OritechFabricContent {
     public static final Item ITEM_PIPE_ITEM = registerItem("item_pipe",
             properties -> new BlockItem(ITEM_PIPE_BLOCK, properties), new Item.Properties());
 
+    public static final Item ITEM_PIPE_DUCT_ITEM = registerItem("item_pipe_duct",
+            properties -> new BlockItem(ITEM_PIPE_DUCT_BLOCK, properties), new Item.Properties());
+
     public static final Item FLUID_PIPE_ITEM = registerItem("fluid_pipe",
             properties -> new BlockItem(FLUID_PIPE_BLOCK, properties), new Item.Properties());
 
@@ -450,6 +457,7 @@ public final class OritechFabricContent {
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
+                        output.accept(ITEM_PIPE_DUCT_ITEM);
                         output.accept(FLUID_PIPE_ITEM);
                         output.accept(PUMP_ITEM);
                         output.accept(POWERED_FURNACE_ITEM);

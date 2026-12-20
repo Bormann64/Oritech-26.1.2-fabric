@@ -107,7 +107,8 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                 BlockPos neighborPos = current.relative(side);
                 if (!visited.add(neighborPos)) continue;
 
-                if (level.getBlockEntity(neighborPos) instanceof ItemPipeBlockEntity) {
+                if (level.getBlockEntity(neighborPos) instanceof ItemPipeBlockEntity
+                        || level.getBlockState(neighborPos).getBlock() instanceof ItemPipeDuctBlock) {
                     queue.addLast(neighborPos);
                     continue;
                 }

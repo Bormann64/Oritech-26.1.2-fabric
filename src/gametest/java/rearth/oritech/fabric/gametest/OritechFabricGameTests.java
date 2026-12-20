@@ -31,6 +31,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeDuctBlock;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
 import rearth.oritech.fabric.OritechFabric;
@@ -430,6 +431,59 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The remaining source items must be extracted on a later tick");
         helper.assertTrue(destination.getItem(0).getCount() == 24,
                 "The full item stack must eventually reach the destination");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeRoutesBufferedItemsThroughDuct(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, Blocks.BARREL);
+        helper.setBlock(1, 0, 3, Blocks.BARREL);
+        helper.setBlock(1, 0, 1, OritechFabricContent.ITEM_PIPE_DUCT_BLOCK);
+
+        BarrelBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);
+        BarrelBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(1, 0, 3), BarrelBlockEntity.class);
+        helper.assertTrue(source != null && destination != null,
+                "Both barrel inventories must be present");
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockPos firstPipePos = new BlockPos(1, 0, 0);
+        BlockPos secondPipePos = new BlockPos(1, 0, 2);
+        helper.setBlock(1, 0, 0, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(firstPipePos)));
+        helper.setBlock(1, 0, 2, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(secondPipePos)));
+
+        ItemPipeBlockEntity firstPipe =
+                helper.getBlockEntity(firstPipePos, ItemPipeBlockEntity.class);
+        ItemPipeBlockEntity secondPipe =
+                helper.getBlockEntity(secondPipePos, ItemPipeBlockEntity.class);
+        BlockState firstState = helper.getLevel().getBlockState(helper.absolutePos(firstPipePos));
+        BlockState secondState = helper.getLevel().getBlockState(helper.absolutePos(secondPipePos));
+        BlockPos absoluteDuctPos = helper.absolutePos(new BlockPos(1, 0, 1));
+
+        helper.assertTrue(firstPipe != null && secondPipe != null,
+                "Regular item pipe segments must keep their own block entities");
+        helper.assertTrue(helper.getLevel().getBlockEntity(absoluteDuctPos) == null,
+                "The duct must remain a full-cube bridge without a block entity");
+        helper.assertTrue(helper.getLevel().getBlockState(absoluteDuctPos).is(OritechFabricContent.ITEM_PIPE_DUCT_BLOCK),
+                "The middle network node must be the registered item-pipe duct");
+        helper.assertTrue(firstState.getValue(ItemPipeBlock.SOUTH) == 1
+                        && secondState.getValue(ItemPipeBlock.NORTH) == 1,
+                "Both regular pipe segments must connect to the duct");
+
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
+        firstPipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && firstPipe.getAutomationInventory().getItem(0).getCount() == 16,
+                "The first pipe must extract into its own buffer");
+
+        firstPipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getItem(0).getCount() == 16,
+                "Buffered items must cross the duct and reach the destination inventory");
+        helper.assertTrue(firstPipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Items delivered through the duct must leave the source pipe buffer");
         helper.succeed();
     }
 

@@ -135,6 +135,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
             BlockPos neighborPos = pos.relative(direction);
             BlockState neighborState = level.getBlockState(neighborPos);
             boolean connected = neighborState.getBlock() instanceof ItemPipeBlock
+                    || neighborState.getBlock() instanceof ItemPipeDuctBlock
                     || level.getBlockEntity(neighborPos) instanceof Container;
 
             if (!connected && level instanceof Level world) {
@@ -148,7 +149,8 @@ public class ItemPipeBlock extends BaseEntityBlock {
     private boolean hasInventoryNeighbor(Level level, BlockPos pos) {
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
-            if (level.getBlockState(neighborPos).getBlock() instanceof ItemPipeBlock) continue;
+            if (level.getBlockState(neighborPos).getBlock() instanceof ItemPipeBlock
+                    || level.getBlockState(neighborPos).getBlock() instanceof ItemPipeDuctBlock) continue;
             if (level.getBlockEntity(neighborPos) instanceof Container) return true;
             if (ItemStorage.SIDED.find(level, neighborPos, direction.getOpposite()) != null) return true;
         }
