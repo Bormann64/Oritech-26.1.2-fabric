@@ -18,12 +18,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.List;
 
 /**
- * Buffered fluid relay for Oritech's fluid-pipe network.
+ * Fluid Pipe segment and transactional network endpoint.
  *
- * A segment pulls from adjacent non-pipe fluid handlers, then pushes the
- * buffered variant to compatible handlers reachable through adjacent pipes.
- * The originating machine is skipped while that batch is in transit so
- * output from one side cannot immediately be returned to its input side.
+ * New EXTRACT operations route source fluids directly to cached network targets
+ * inside one source-side transaction. The internal tank remains for draining
+ * fluid already buffered by older saves or earlier Fabric-port implementations.
  */
 public final class FluidPipeBlockEntity extends BlockEntity {
     public static final long CAPACITY = 4L * 81_000L;
@@ -90,7 +89,10 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         PipeBoosterBlockEntity booster = getConnectedBooster(level);
         boolean boosted = booster != null && booster.canUseBoost();
         long transferAmount = boosted ? BOOST_TRANSFER_AMOUNT : TRANSFER_PER_TICK;
-        if (!tank.fluid().isBlank() && tank.amount() > 0) {
+
+        // Preserve and drain fluid already staged by older saves or other pipe
+        // segments before attempting a new source-side transfer.
+        if (!tank.fluid().isBlank() && tank.amount() > 0L) {
             FluidPipeNetworkCache.NetworkSnapshot network =
                     FluidPipeNetworkCache.getNetworkSnapshot(level, worldPosition);
             List<FluidPipeNetworkCache.Target> targets = network.targets();
@@ -114,8 +116,8 @@ public final class FluidPipeBlockEntity extends BlockEntity {
                     FluidPipeNetworkCache.Target target =
                             targets.get((startTargetIndex + targetOffset) % targetCount);
 
-                    // Skip only the exact face that supplied this buffered batch.
-                    // Other faces of the same machine remain valid output targets.
+                    // Legacy buffered batches still exclude the exact face that
+                    // supplied them. Other faces of the same machine remain valid.
                     if (lastSourcePos != null
                             && target.machinePos().equals(lastSourcePos)
                             && (lastSourceFace == null || target.insertedFrom() == lastSourceFace)) {
@@ -152,10 +154,26 @@ public final class FluidPipeBlockEntity extends BlockEntity {
             return;
         }
 
-        // Only a dedicated interface can pull from machines, and only through
-        // sides explicitly marked EXTRACT. Plain pipe segments remain relay nodes.
+        // New extraction follows the upstream source-side transaction model:
+        // a machine source is only drained after one or more network targets
+        // accepted the same fluid inside that source's still-open transaction.
         BlockState pipeState = level.getBlockState(worldPosition);
         if (!(pipeState.getBlock() instanceof FluidPipeConnectionBlock interfaceBlock)) return;
+
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, worldPosition);
+        List<FluidPipeNetworkCache.Target> targets = network.targets();
+        if (targets.isEmpty()) return;
+
+        if (cachedNetworkGeneration != network.generation()) {
+            cachedNetworkGeneration = network.generation();
+            nextTargetIndex = Math.floorMod(worldPosition.hashCode(), targets.size());
+        }
+
+        int targetCount = targets.size();
+        int startTargetIndex = Math.floorMod(nextTargetIndex, targetCount);
+        // Rotate the starting endpoint once per source-transfer attempt.
+        nextTargetIndex = (startTargetIndex + 1) % targetCount;
 
         for (Direction side : Direction.values()) {
             if (!interfaceBlock.isSideExtracting(pipeState, side)) continue;
@@ -167,24 +185,87 @@ public final class FluidPipeBlockEntity extends BlockEntity {
                     level, sourcePos, side.getOpposite());
             if (source == null) continue;
 
-            long sourceTransferAmount = transferAmount;
-            if (boosted && level.getBlockState(sourcePos).is(BlockTags.CAULDRONS)) {
-                sourceTransferAmount = BUCKET_DROPLETS;
-            }
-            long moved = StorageUtil.move(
-                    source,
-                    tank,
-                    variant -> true,
-                    sourceTransferAmount,
-                    null
-            );
-            if (moved > 0) {
-                lastSourcePos = sourcePos.immutable();
-                lastSourceFace = side.getOpposite();
+            long sourceTransferAmount = level.getBlockState(sourcePos).is(BlockTags.CAULDRONS)
+                    ? BUCKET_DROPLETS : transferAmount;
+            long moved = transferSourceToNetwork(
+                    level, sourcePos, source, targets, startTargetIndex, sourceTransferAmount);
+
+            if (moved > 0L) {
                 setChanged();
-                return;
+                if (boosted) booster.consumeBoost();
             }
         }
+    }
+
+    /**
+     * Transfers one source machine's fluids to any available cached network
+     * targets in a single root transaction. Simulation is used only to learn
+     * how much of each resource the source can extract; target inserts and the
+     * matching real source extraction are then staged in the same transaction.
+     *
+     * If the source cannot provide exactly what the targets accepted, closing
+     * the uncommitted root transaction rolls back every target insertion made
+     * during this source attempt.
+     */
+    private long transferSourceToNetwork(
+            ServerLevel level,
+            BlockPos sourcePos,
+            Storage<FluidVariant> source,
+            List<FluidPipeNetworkCache.Target> targets,
+            int startTargetIndex,
+            long transferAmount
+    ) {
+        long totalMoved = 0L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            java.util.Set<FluidVariant> visitedResources = new java.util.HashSet<>();
+
+            for (var view : source) {
+                FluidVariant resource = view.getResource();
+                if (resource.isBlank() || !visitedResources.add(resource)) continue;
+
+                long available;
+                try (Transaction simulation = transaction.openNested()) {
+                    available = source.extract(resource, transferAmount, simulation);
+                }
+                if (available <= 0L) continue;
+
+                long remaining = available;
+                long insertedTotal = 0L;
+                for (int targetOffset = 0; targetOffset < targets.size() && remaining > 0L; targetOffset++) {
+                    FluidPipeNetworkCache.Target target =
+                            targets.get((startTargetIndex + targetOffset) % targets.size());
+                    Storage<FluidVariant> targetStorage = target.resolveStorage(level);
+                    if (targetStorage == null) continue;
+
+                    long inserted = targetStorage.insert(resource, remaining, transaction);
+                    if (inserted < 0L || inserted > remaining) {
+                        OritechFabric.LOGGER.warn(
+                                "Fluid Pipe target handler violated insertion bounds at {}: inserted {}, requested {}. Source: {}",
+                                target.machinePos(), inserted, remaining, sourcePos);
+                        return 0L;
+                    }
+
+                    insertedTotal += inserted;
+                    remaining -= inserted;
+                }
+
+                if (insertedTotal <= 0L) continue;
+
+                long extracted = source.extract(resource, insertedTotal, transaction);
+                if (extracted != insertedTotal) {
+                    OritechFabric.LOGGER.warn(
+                            "Fluid Pipe source handler misbehaved at {}: targets accepted {}, source extracted {}. Pipe: {}",
+                            sourcePos, insertedTotal, extracted, worldPosition);
+                    return 0L;
+                }
+
+                totalMoved += insertedTotal;
+            }
+
+            if (totalMoved > 0L) transaction.commit();
+        }
+
+        return totalMoved;
     }
 
     @Override

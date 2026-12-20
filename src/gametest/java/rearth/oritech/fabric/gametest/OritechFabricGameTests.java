@@ -918,29 +918,37 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
     @GameTest
     public void fluidPipeExtractsOnlyFromSelectedExtractSides(GameTestHelper helper) {
         BlockPos interfacePos = new BlockPos(2, 2, 2);
         BlockPos westSourcePos = interfacePos.relative(Direction.WEST);
-        BlockPos northSourcePos = interfacePos.relative(Direction.NORTH);
+        BlockPos northConnectionPos = interfacePos.relative(Direction.NORTH);
+        BlockPos southOutputPos = interfacePos.relative(Direction.SOUTH);
         helper.setBlock(westSourcePos, OritechFabricContent.PUMP_BLOCK);
-        helper.setBlock(northSourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(northConnectionPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(southOutputPos, OritechFabricContent.PUMP_BLOCK);
         helper.setBlock(interfacePos, OritechFabricContent.FLUID_PIPE_BLOCK);
 
         PumpBlockEntity westSource =
                 helper.getBlockEntity(westSourcePos, PumpBlockEntity.class);
-        PumpBlockEntity northSource =
-                helper.getBlockEntity(northSourcePos, PumpBlockEntity.class);
+        PumpBlockEntity northConnection =
+                helper.getBlockEntity(northConnectionPos, PumpBlockEntity.class);
+        PumpBlockEntity southOutput =
+                helper.getBlockEntity(southOutputPos, PumpBlockEntity.class);
         FluidPipeBlockEntity pipe =
                 helper.getBlockEntity(interfacePos, FluidPipeBlockEntity.class);
-        helper.assertTrue(westSource != null && northSource != null && pipe != null,
-                "Both source Pumps and the Fluid Pipe interface must have BlockEntities");
+        helper.assertTrue(westSource != null && northConnection != null
+                        && southOutput != null && pipe != null,
+                "Both source candidates, the output Pump and the Fluid Pipe interface must exist");
 
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(westSource.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
                     "The west source must receive its test fluid");
-            helper.assertTrue(northSource.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
-                    "The north source must receive its test fluid");
+            helper.assertTrue(northConnection.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY,
+                    "The unselected north CONNECTION must be full so it cannot receive fluid");
             transaction.commit();
         }
 
@@ -957,12 +965,15 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Only the selected west side may be configured for extraction");
 
         pipe.serverTick(helper.getLevel());
-        helper.assertTrue(pipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "One ordinary extraction cycle must fill the pipe by its existing 8,100-droplet budget");
-        helper.assertTrue(westSource.getFluidStorage().amount() == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "The selected EXTRACT side must be the only side that drains fluid");
-        helper.assertTrue(northSource.getFluidStorage().amount() == 20_000L,
-                "A neighboring CONNECTION side must never be used as an extraction source");
+        helper.assertTrue(pipe.getFluidStorage().amount() == 0L,
+                "A source transfer must go directly to its network output instead of staging a new buffer");
+        helper.assertTrue(westSource.getFluidStorage().amount()
+                        == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The selected west EXTRACT side must be the only side that drains fluid");
+        helper.assertTrue(northConnection.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY,
+                "The neighboring north CONNECTION side must never be used as an extraction source");
+        helper.assertTrue(southOutput.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The accepted source fluid must be delivered to the south output in the same transfer");
         helper.succeed();
     }
 
@@ -1007,24 +1018,19 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The first interface must mark the source side as EXTRACT");
         helper.assertTrue(interfaceBlock.toggleExtractSide(
                         helper.getLevel(), helper.absolutePos(lastPipePos), Direction.EAST),
-                "The last interface must mark the remote pump as an EXTRACT-only source");
+                "The remote pump must be marked as EXTRACT-only");
 
         firstPipe.serverTick(helper.getLevel());
-        helper.assertTrue(firstPipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "The first cycle must stage fluid from the selected source into the pipe buffer");
-
-        firstPipe.serverTick(helper.getLevel());
-        helper.assertTrue(firstPipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "A full ordinary output must leave the staged fluid in the pipe buffer");
+        helper.assertTrue(firstPipe.getFluidStorage().amount() == 0L,
+                "A failed source-side attempt must not stage fluid in the pipe buffer");
+        helper.assertTrue(source.getFluidStorage().amount() == 20_000L,
+                "When every ordinary endpoint is full and the other endpoint is EXTRACT-only, the source transaction must roll back");
+        helper.assertTrue(fullConnection.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY,
+                "The full ordinary endpoint must remain unchanged");
         helper.assertTrue(extractOnlyConnection.getFluidStorage().amount() == 0L,
                 "A remote EXTRACT interface must not be treated as an output target");
-        helper.assertTrue(source.getFluidStorage().amount()
-                        == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "The originally drained source must not receive its extracted fluid back");
         helper.succeed();
     }
-
-
     @GameTest
     public void fluidPipeDistributesOneTransferAcrossMultipleTargets(GameTestHelper helper) {
         BlockPos pipePos = new BlockPos(2, 2, 2);
@@ -1075,6 +1081,63 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
+    @GameTest
+    public void fluidPipeSourceTransferDistributesAcrossMultipleTargets(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos sourcePos = pipePos.west();
+        BlockPos northOutputPos = pipePos.north();
+        BlockPos eastOutputPos = pipePos.east();
+        helper.setBlock(sourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(northOutputPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(eastOutputPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity source = helper.getBlockEntity(sourcePos, PumpBlockEntity.class);
+        PumpBlockEntity northOutput = helper.getBlockEntity(northOutputPos, PumpBlockEntity.class);
+        PumpBlockEntity eastOutput = helper.getBlockEntity(eastOutputPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe = helper.getBlockEntity(pipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(source != null && northOutput != null && eastOutput != null && pipe != null,
+                "The source, both output Pumps and Fluid Pipe interface must exist");
+
+        FluidPipeConnectionBlock interfaceBlock =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(pipePos), Direction.WEST),
+                "The west source port must be set to EXTRACT");
+
+        long halfTransfer = FluidPipeBlockEntity.TRANSFER_PER_TICK / 2L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(source.getFluidStorage().insert(
+                            WATER, FluidPipeBlockEntity.TRANSFER_PER_TICK, transaction)
+                            == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                    "The source must contain exactly one normal transfer");
+            helper.assertTrue(northOutput.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY - halfTransfer, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY - halfTransfer,
+                    "The north output must have exactly half a transfer of free capacity");
+            helper.assertTrue(eastOutput.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY - halfTransfer, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY - halfTransfer,
+                    "The east output must have exactly half a transfer of free capacity");
+            transaction.commit();
+        }
+
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "The source-side network snapshot must contain both output endpoints and exclude the EXTRACT source");
+
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getFluidStorage().amount() == 0L,
+                "The source must be extracted only after both outputs accepted the complete transfer");
+        helper.assertTrue(northOutput.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY
+                        && eastOutput.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY,
+                "A single source transaction must distribute its 8,100-droplet budget across both targets");
+        helper.assertTrue(pipe.getFluidStorage().amount() == 0L,
+                "Direct source-side routing must not use the legacy segment buffer");
+        helper.succeed();
+    }
     @GameTest
     public void fluidPipeRotatesCachedTargetsBetweenTransferAttempts(GameTestHelper helper) {
         BlockPos pipePos = new BlockPos(2, 2, 2);
@@ -1207,6 +1270,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
     @GameTest
     public void fluidPipeBoosterAcceleratesOnlySuccessfulFluidDelivery(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
@@ -1239,7 +1303,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(source.getFluidStorage().insert(WATER, 400_000L, transaction) == 400_000L,
-                    "The source Pump must receive enough water for an accelerated buffer fill");
+                    "The source Pump must receive enough water for an accelerated transfer");
             helper.assertTrue(destination.getFluidStorage().insert(
                             WATER, PumpBlockEntity.FLUID_CAPACITY, transaction) == PumpBlockEntity.FLUID_CAPACITY,
                     "The destination Pump must start completely full to block fluid delivery");
@@ -1257,17 +1321,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Boosted fluid amount must preserve the upstream one-hundred-times multiplier");
 
         fluidPipe.serverTick(helper.getLevel());
-        helper.assertTrue(fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY,
-                "Boosted extraction must fill the complete four-bucket local Fluid Pipe buffer");
-        helper.assertTrue(source.getFluidStorage().amount() == 400_000L - FluidPipeBlockEntity.CAPACITY,
-                "The Booster must extract up to the local buffer capacity in one extraction cycle");
+        helper.assertTrue(fluidPipe.getFluidStorage().amount() == 0L
+                        && source.getFluidStorage().amount() == 400_000L,
+                "A full destination must reject the source transfer without extracting or staging fluid");
         helper.assertTrue(booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
-                "Filling the internal buffer is not a completed delivery and must not spend energy");
-
-        fluidPipe.serverTick(helper.getLevel());
-        helper.assertTrue(fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY
-                        && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
-                "A completely full destination must block delivery without consuming Booster energy");
+                "A blocked source-side transfer must not consume Booster energy");
 
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(destination.getFluidStorage().extract(WATER, BUCKET, transaction) == BUCKET,
@@ -1276,10 +1334,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         }
         fluidPipe.serverTick(helper.getLevel());
         helper.assertTrue(destination.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY
-                        && fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY - BUCKET,
-                "The boosted pipe must use its enlarged transfer budget to refill the freed bucket");
+                        && source.getFluidStorage().amount() == 400_000L - BUCKET,
+                "The boosted source-side transaction must refill one available bucket directly");
+        helper.assertTrue(fluidPipe.getFluidStorage().amount() == 0L,
+                "Successful boosted delivery must leave no intermediate fluid in the pipe buffer");
         helper.assertTrue(booster.getStoredEnergy() == 0L,
-                "Exactly 32 energy must be spent after successful boosted fluid delivery");
+                "Exactly 32 energy must be spent after successful boosted source delivery");
 
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(destination.getFluidStorage().extract(WATER, BUCKET, transaction) == BUCKET,
@@ -1289,17 +1349,16 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         fluidPipe.serverTick(helper.getLevel());
         helper.assertTrue(destination.getFluidStorage().amount()
                         == PumpBlockEntity.FLUID_CAPACITY - BUCKET + FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "After the Booster charge is exhausted, Fluid Pipe must return to its existing 8,100-droplet tick limit");
-        helper.assertTrue(fluidPipe.getFluidStorage().amount()
-                        == FluidPipeBlockEntity.CAPACITY - BUCKET - FluidPipeBlockEntity.TRANSFER_PER_TICK,
-                "Unboosted fluid transfer must retain the remaining buffered amount");
+                "After the Booster charge is exhausted, source routing must return to its existing 8,100-droplet tick limit");
+        helper.assertTrue(source.getFluidStorage().amount()
+                        == 400_000L - BUCKET - FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The unboosted transaction must withdraw only the amount actually accepted by the target");
 
         helper.setBlock(boosterPos, Blocks.AIR);
         helper.assertTrue(!fluidPipe.isBoostAvailable(helper.getLevel()),
                 "Removing the Booster must invalidate the Fluid Pipe's cached boost link");
         helper.succeed();
     }
-
     @GameTest
     public void pipeBoosterAcceleratesOnlySuccessfulItemPipeDelivery(GameTestHelper helper) {
         BlockPos samplePos = new BlockPos(4, 4, 4);
