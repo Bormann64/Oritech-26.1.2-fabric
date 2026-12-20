@@ -6,7 +6,7 @@ import com.geckolib.animation.RawAnimation;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.LightLayer;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.core.Vec3i;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -66,7 +66,7 @@ public final class BigSolarPanelBlockEntity extends FabricPoweredBlockEntity {
     public boolean isFolded() { return folded; }
 
     public long getAdjustedTimeOfDay() {
-        return level == null ? 0L : Math.floorMod(level.getDayTime() + getTimeOffset(), 24_000L);
+        return level == null ? 0L : Math.floorMod(level.getDefaultClockTime() + getTimeOffset(), 24_000L);
     }
 
     public int getTimeOffset() {
