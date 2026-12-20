@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.Vec3;
 import rearth.oritech.fabric.FabricPaintableBlock;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
@@ -273,18 +274,46 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         // EAST/SOUTH/WEST overlays are on the hidden sides of the model and a
                         // north-facing screenshot can only verify that those blockstates synced.
                         float yaw = direction.getOpposite().toYRot();
-                        player.setPos(
-                                modelPos.getX() + 0.5 + direction.getStepX() * 4.0,
-                                modelPos.getY() - 1.12,
-                                modelPos.getZ() + 0.5 + direction.getStepZ() * 4.0);
+                        double cameraX = modelPos.getX() + 0.5 + direction.getStepX() * 4.0;
+                        double cameraY = modelPos.getY() - 1.12;
+                        double cameraZ = modelPos.getZ() + 0.5 + direction.getStepZ() * 4.0;
+                        player.setPos(cameraX, cameraY, cameraZ);
                         player.setYRot(yaw);
                         player.setYHeadRot(yaw);
                         player.yHeadRotO = yaw;
                         player.setXRot(0.0F);
                         player.setOldPosAndRot();
-                        return true;
+                        return new double[] {cameraX, cameraY, cameraZ, yaw};
                     });
-                    context.waitTicks(5);
+                    double[] cameraPose = singleplayer.getServer().computeOnServer(server -> {
+                        ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                                .findFirst()
+                                .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                        return new double[] {
+                                player.getX(), player.getY(), player.getZ(), player.getYRot()
+                        };
+                    });
+                    context.runOnClient(minecraft -> {
+                        if (minecraft.player == null) {
+                            throw new AssertionError("Local client player is unavailable during Smart Splitter side render");
+                        }
+                        var cameraPlayer = minecraft.player;
+                        cameraPlayer.setPos(cameraPose[0], cameraPose[1], cameraPose[2]);
+                        cameraPlayer.setYRot((float) cameraPose[3]);
+                        cameraPlayer.setYHeadRot((float) cameraPose[3]);
+                        cameraPlayer.yHeadRotO = (float) cameraPose[3];
+                        cameraPlayer.setXRot(0.0F);
+                        cameraPlayer.setOldPosAndRot();
+
+                        Vec3 toBlock = Vec3.atCenterOf(modelPos)
+                                .subtract(cameraPlayer.getEyePosition(1.0F)).normalize();
+                        Vec3 view = cameraPlayer.getViewVector(1.0F).normalize();
+                        if (view.dot(toBlock) < 0.98) {
+                            throw new AssertionError("Local camera is not facing the Smart Splitter "
+                                    + direction.getName() + " side");
+                        }
+                    });
+                    context.waitTicks(3);
                     context.runOnClient(minecraft -> {
                         if (minecraft.level == null) {
                             throw new AssertionError("Client level is unavailable during Smart Splitter side render");
