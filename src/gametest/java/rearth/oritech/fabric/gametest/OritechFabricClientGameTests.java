@@ -77,6 +77,48 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             });
 
             publishScreenshot(context.takeScreenshot("oritech-item-filter-screen"), "oritech-item-filter-screen");
+
+            // Exercise the actual client button -> menu packet -> server BlockEntity path.
+            context.clickScreenButton("title.oritech.item_filter.whitelist");
+            context.waitTick();
+            context.runOnClient(client -> {
+                if (!(client.player != null && client.player.containerMenu instanceof ItemFilterMenu menu)
+                        || menu.useWhitelist()) {
+                    throw new AssertionError("Clicking the whitelist button did not update the client menu state");
+                }
+            });
+            boolean whitelistPersisted = singleplayer.getServer().computeOnServer(server ->
+                    server.getPlayerList().getPlayers().stream()
+                            .findFirst()
+                            .map(player -> player.serverLevel().getBlockEntity(filterPos))
+                            .filter(ItemFilterBlockEntity.class::isInstance)
+                            .map(ItemFilterBlockEntity.class::cast)
+                            .map(filter -> !filter.getFilterSettings().useWhitelist())
+                            .orElse(false));
+            if (!whitelistPersisted) {
+                throw new AssertionError("Whitelist button click did not persist through the server menu handler");
+            }
+
+            context.clickScreenButton("title.oritech.item_filter.component");
+            context.waitTick();
+            context.runOnClient(client -> {
+                if (!(client.player != null && client.player.containerMenu instanceof ItemFilterMenu menu)
+                        || menu.useComponents() || !menu.useNbt()) {
+                    throw new AssertionError("Component toggle did not update component/NBT mode on the client menu");
+                }
+            });
+            boolean componentsPersisted = singleplayer.getServer().computeOnServer(server ->
+                    server.getPlayerList().getPlayers().stream()
+                            .findFirst()
+                            .map(player -> player.serverLevel().getBlockEntity(filterPos))
+                            .filter(ItemFilterBlockEntity.class::isInstance)
+                            .map(ItemFilterBlockEntity.class::cast)
+                            .map(filter -> !filter.getFilterSettings().useComponents()
+                                    && filter.getFilterSettings().useNbt())
+                            .orElse(false));
+            if (!componentsPersisted) {
+                throw new AssertionError("Component toggle did not persist its settings on the server");
+            }
         }
     }
 

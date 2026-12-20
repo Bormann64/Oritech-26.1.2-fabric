@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 /** Screen for the Item Filter's twelve ghost slots and three matching options. */
 public final class ItemFilterScreen extends AbstractContainerScreen<ItemFilterMenu> {
     private static final Identifier BACKGROUND = OritechFabric.id("textures/gui/modular/gui_base.png");
+    private static final Identifier ITEM_SLOT = OritechFabric.id("textures/gui/modular/itemslot.png");
     private Button whitelistButton;
     private Button nbtButton;
     private Button componentsButton;
@@ -39,6 +40,17 @@ public final class ItemFilterScreen extends AbstractContainerScreen<ItemFilterMe
         super.extractBackground(graphics, mouseX, mouseY, delta);
         graphics.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, leftPos, topPos,
                 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+
+        // Match the original Oritech ItemSlotWidget frames around the 4x3 ghost grid.
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 4; column++) {
+                int slotX = 5 + column * 20;
+                int slotY = 18 + row * 20;
+                graphics.blit(RenderPipelines.GUI_TEXTURED, ITEM_SLOT,
+                        leftPos + slotX - 1, topPos + slotY - 1,
+                        0, 0, 18, 18, 18, 18, 18, 18);
+            }
+        }
         updateButtonLabels();
     }
 
