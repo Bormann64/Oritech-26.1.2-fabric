@@ -24,14 +24,7 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
     protected long storedEnergy;
     protected final long energyCapacity;
     protected boolean working;
-    private final FabricEnergyStorageAdapter energyStorage = new FabricEnergyStorageAdapter(
-            () -> storedEnergy,
-            value -> storedEnergy = value,
-            () -> energyCapacity,
-            this::getMaxEnergyInsertion,
-            this::getMaxEnergyExtraction,
-            this::setChanged
-    );
+    private final FabricEnergyStorageAdapter energyStorage;
 
     private final AnimationController<FabricPoweredBlockEntity> animationController =
             new AnimationController<FabricPoweredBlockEntity>("machine", 0,
@@ -40,6 +33,14 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
     protected FabricPoweredBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, long energyCapacity) {
         super(type, pos, state);
         this.energyCapacity = energyCapacity;
+        this.energyStorage = new FabricEnergyStorageAdapter(
+                () -> storedEnergy,
+                value -> storedEnergy = value,
+                () -> this.energyCapacity,
+                this::getMaxEnergyInsertion,
+                this::getMaxEnergyExtraction,
+                this::setChanged
+        );
     }
 
     /**
