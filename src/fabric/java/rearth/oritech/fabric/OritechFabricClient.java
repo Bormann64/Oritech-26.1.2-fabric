@@ -11,6 +11,8 @@ public final class OritechFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
         ClientTickEvents.END_CLIENT_TICK.register(client -> FabricClientZiplineHandler.onClientTick());
+        BlockEntityRenderers.register(OritechFabricContent.ENERGY_TRANSMISSION_POLE_TYPE,
+                FabricEnergyTransmissionPoleCableRenderer::new);
         LevelRenderEvents.END_MAIN.register(FabricEnergyTransmissionPoleCableRenderer::render);
         BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
                 context -> new GeoBlockRenderer<>(context,
