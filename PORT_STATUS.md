@@ -20,7 +20,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - сервер сообщил: **`28 GAME TESTS COMPLETE IN 1.334 s`** и **`All 28 required tests passed`**;
 - итог сборки: **`BUILD SUCCESSFUL in 1m 7s`**;
 - новые GameTests подтвердили source-side транзакцию Fluid Pipe: жидкость из `EXTRACT`-источника распределяется по нескольким частично свободным output storage; при отсутствии доступных output source не расходуется; Booster списывает энергию только после доставки; предыдущие проверки буферного multi-target вывода, round-robin, разных портов одной Refinery и инвалидации target cache остаются зелёными;
-- предыдущие тесты Fluid Pipe Interface и Pipe Booster остаются зелёными в полном наборе из 27 required tests;
+- предыдущие тесты Fluid Pipe Interface и Pipe Booster остаются зелёными в полном наборе из 28 required tests;
 - GeckoLib renderer и клиентская регистрация Pipe Booster скомпилированы. Workflow не запускает client GameTests, поэтому фактическое отображение модели, ориентация и анимации в запущенном клиенте визуально не подтверждены;
 - в загрузочных логах сохраняются известные ошибки неперенесённых ресурсов/рецептов; они не сорвали run #322;
 - запуск успешен для перечисленных серверных сценариев, но не доказывает полную совместимость всех машин, сложных сетей или клиентского рендеринга.
