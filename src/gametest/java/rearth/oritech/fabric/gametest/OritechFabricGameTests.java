@@ -256,7 +256,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             transaction.commit();
         }
 
-        helper.assertTrue(BuiltInRegistries.RECIPE_SERIALIZER.containsKey(Oritech.id("refinery")),
+        helper.assertTrue(BuiltInRegistries.RECIPE_SERIALIZER.containsKey(OritechFabric.id("refinery")),
                 "The Fabric Refinery recipe serializer must be registered before datapack loading");
         helper.assertTrue(helper.getLevel().getServer().getResourceManager()
                         .getResource(OritechFabric.id("recipe/refinery/lava.json")).isPresent(),
