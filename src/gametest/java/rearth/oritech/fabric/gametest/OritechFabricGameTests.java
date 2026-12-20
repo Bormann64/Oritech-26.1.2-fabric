@@ -853,7 +853,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         BlockPos boosterPos = new BlockPos(2, 0, 0);
         BlockState boosterState = OritechFabricContent.PIPE_BOOSTER_BLOCK.defaultBlockState()
-                .setValue(PipeBoosterBlock.FACING, Direction.EAST);
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
         helper.setBlock(boosterPos, boosterState);
         PipeBoosterBlockEntity booster =
                 helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
