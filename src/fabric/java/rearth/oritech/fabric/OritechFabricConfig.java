@@ -18,6 +18,9 @@ public final class OritechFabricConfig {
     public static final long DEFAULT_ENERGY_TRANSMISSION_POLE_CAPACITY = 5_000_000L;
     public static final int DEFAULT_ENERGY_TRANSMISSION_POLE_MIN_RANGE = 50;
     public static final int DEFAULT_ENERGY_TRANSMISSION_POLE_MAX_RANGE = 1_000;
+    public static final long DEFAULT_BIG_SOLAR_PANEL_CAPACITY = 250_000L;
+    public static final long DEFAULT_BIG_SOLAR_PANEL_MAX_EXTRACTION = 512L;
+    public static final long DEFAULT_BIG_SOLAR_PANEL_ENERGY_PER_TICK = 64L;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Oritech/Config");
     private static final String FILE_NAME = "oritech.properties";
@@ -27,6 +30,9 @@ public final class OritechFabricConfig {
     private static long energyTransmissionPoleCapacity = DEFAULT_ENERGY_TRANSMISSION_POLE_CAPACITY;
     private static int energyTransmissionPoleMinRange = DEFAULT_ENERGY_TRANSMISSION_POLE_MIN_RANGE;
     private static int energyTransmissionPoleMaxRange = DEFAULT_ENERGY_TRANSMISSION_POLE_MAX_RANGE;
+    private static long bigSolarPanelCapacity = DEFAULT_BIG_SOLAR_PANEL_CAPACITY;
+    private static long bigSolarPanelMaxExtraction = DEFAULT_BIG_SOLAR_PANEL_MAX_EXTRACTION;
+    private static long bigSolarPanelEnergyPerTick = DEFAULT_BIG_SOLAR_PANEL_ENERGY_PER_TICK;
 
     private OritechFabricConfig() {
     }
@@ -51,12 +57,18 @@ public final class OritechFabricConfig {
                     DEFAULT_ENERGY_TRANSMISSION_POLE_MIN_RANGE);
             energyTransmissionPoleMaxRange = readNonNegativeInt(values, "energyTransmissionPoleMaxRange",
                     DEFAULT_ENERGY_TRANSMISSION_POLE_MAX_RANGE);
+            bigSolarPanelCapacity = readNonNegative(values, "bigSolarPanelCapacity", DEFAULT_BIG_SOLAR_PANEL_CAPACITY);
+            bigSolarPanelMaxExtraction = readNonNegative(values, "bigSolarPanelMaxExtraction", DEFAULT_BIG_SOLAR_PANEL_MAX_EXTRACTION);
+            bigSolarPanelEnergyPerTick = readNonNegative(values, "bigSolarPanelEnergyPerTick", DEFAULT_BIG_SOLAR_PANEL_ENERGY_PER_TICK);
 
             values.setProperty("energyPipeTransferRate", Long.toString(energyPipeTransferRate));
             values.setProperty("superConductorTransferRate", Long.toString(superConductorTransferRate));
             values.setProperty("energyTransmissionPoleCapacity", Long.toString(energyTransmissionPoleCapacity));
             values.setProperty("energyTransmissionPoleMinRange", Integer.toString(energyTransmissionPoleMinRange));
             values.setProperty("energyTransmissionPoleMaxRange", Integer.toString(energyTransmissionPoleMaxRange));
+            values.setProperty("bigSolarPanelCapacity", Long.toString(bigSolarPanelCapacity));
+            values.setProperty("bigSolarPanelMaxExtraction", Long.toString(bigSolarPanelMaxExtraction));
+            values.setProperty("bigSolarPanelEnergyPerTick", Long.toString(bigSolarPanelEnergyPerTick));
             try (Writer writer = Files.newBufferedWriter(file)) {
                 values.store(writer, "Oritech Fabric common configuration; values are energy units per transfer tick.");
             }
@@ -66,6 +78,9 @@ public final class OritechFabricConfig {
             energyTransmissionPoleCapacity = DEFAULT_ENERGY_TRANSMISSION_POLE_CAPACITY;
             energyTransmissionPoleMinRange = DEFAULT_ENERGY_TRANSMISSION_POLE_MIN_RANGE;
             energyTransmissionPoleMaxRange = DEFAULT_ENERGY_TRANSMISSION_POLE_MAX_RANGE;
+            bigSolarPanelCapacity = DEFAULT_BIG_SOLAR_PANEL_CAPACITY;
+            bigSolarPanelMaxExtraction = DEFAULT_BIG_SOLAR_PANEL_MAX_EXTRACTION;
+            bigSolarPanelEnergyPerTick = DEFAULT_BIG_SOLAR_PANEL_ENERGY_PER_TICK;
             LOGGER.error("Could not load or write Oritech configuration at {}", file, exception);
         }
     }
@@ -105,6 +120,10 @@ public final class OritechFabricConfig {
     public static int energyTransmissionPoleMaxRange() {
         return energyTransmissionPoleMaxRange;
     }
+
+    public static long bigSolarPanelCapacity() { return bigSolarPanelCapacity; }
+    public static long bigSolarPanelMaxExtraction() { return bigSolarPanelMaxExtraction; }
+    public static long bigSolarPanelEnergyPerTick() { return bigSolarPanelEnergyPerTick; }
 
     private static int readNonNegativeInt(Properties values, String key, int fallback) {
         String raw = values.getProperty(key);
