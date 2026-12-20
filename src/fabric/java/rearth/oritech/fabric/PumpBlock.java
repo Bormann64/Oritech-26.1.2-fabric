@@ -21,6 +21,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * Surface pump controller. Its toolhead and trunk are managed by the
  * PumpBlockEntity; the machine itself remains a GeckoLib-rendered block.
@@ -83,8 +85,13 @@ public final class PumpBlock extends Block implements EntityBlock {
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, net.minecraft.world.InteractionHand hand,
                                           BlockHitResult hit) {
-        // Let vanilla fluid containers handle their normal interaction. The
-        // machine tank itself is exposed through Fabric FluidStorage and pipes.
+        if (level.getBlockEntity(pos) instanceof PumpBlockEntity pump) {
+            var tank = pump.getFluidStorage();
+            if (FabricFluidContainerInteraction.tryFluidBlockItemInteraction(
+                    level, pos, player, hand, List.of(tank), List.of(tank))) {
+                return InteractionResult.SUCCESS;
+            }
+        }
         return InteractionResult.PASS;
     }
 

@@ -25,6 +25,9 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class RefineryBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<RefineryBlock> CODEC = simpleCodec(RefineryBlock::new);
     public static final BooleanProperty ASSEMBLED = BooleanProperty.create("machine_assembled");
@@ -70,6 +73,31 @@ public final class RefineryBlock extends HorizontalDirectionalBlock implements E
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, net.minecraft.world.InteractionHand hand,
                                           BlockHitResult hit) {
+        if (level.getBlockEntity(pos) instanceof RefineryBlockEntity refinery) {
+            List<FabricFluidTank> insertionTargets = new ArrayList<>();
+            List<FabricFluidTank> extractionTargets = new ArrayList<>();
+
+            // The main refinery accepts container fluid in its input tank.
+            insertionTargets.add(refinery.getInputFluidTank());
+            extractionTargets.add(refinery.getOutputFluidTank());
+
+            // Installed chamber modules expose their own buffers to manual
+            // container interaction, just as in the original refinery.
+            if (refinery.getModuleCount() >= 1) {
+                insertionTargets.add(refinery.getModuleTank(0));
+                extractionTargets.add(refinery.getModuleTank(0));
+            }
+            if (refinery.getModuleCount() >= 2) {
+                insertionTargets.add(refinery.getModuleTank(1));
+                extractionTargets.add(refinery.getModuleTank(1));
+            }
+
+            if (FabricFluidContainerInteraction.tryFluidBlockItemInteraction(
+                    level, pos, player, hand, insertionTargets, extractionTargets)) {
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel serverLevel)
                 || !(level.getBlockEntity(pos) instanceof RefineryBlockEntity refinery)) {

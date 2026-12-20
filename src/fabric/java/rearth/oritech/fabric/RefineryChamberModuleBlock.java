@@ -22,6 +22,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 public final class RefineryChamberModuleBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<RefineryChamberModuleBlock> CODEC = simpleCodec(RefineryChamberModuleBlock::new);
     public static final net.minecraft.world.level.block.state.properties.BooleanProperty ASSEMBLED = RefineryBlock.ASSEMBLED;
@@ -57,6 +59,14 @@ public final class RefineryChamberModuleBlock extends HorizontalDirectionalBlock
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                           Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (level.getBlockEntity(pos) instanceof RefineryChamberModuleBlockEntity module) {
+            FabricFluidTank tank = module.getFluidStorage();
+            if (tank != null && FabricFluidContainerInteraction.tryFluidBlockItemInteraction(
+                    level, pos, player, hand, List.of(tank), List.of(tank))) {
+                return InteractionResult.SUCCESS;
+            }
+        }
+
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(level instanceof ServerLevel serverLevel)
                 || !(level.getBlockEntity(pos) instanceof RefineryChamberModuleBlockEntity module)) return InteractionResult.PASS;
