@@ -45,6 +45,8 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.PressurePlateBlock;
@@ -521,6 +523,58 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(drops.size() == 1
                         && drops.get(0).is(OritechFabricContent.ITEM_FILTER_ITEM),
                 "The curated Item Filter loot table must drop exactly its registered block item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemFilterOriginalCraftingRecipeAndAdvancementAreLoaded(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var resourceManager = server.getResourceManager();
+
+        helper.assertTrue(resourceManager.getResource(
+                        OritechFabric.id("recipe/crafting/itemfilter.json")).isPresent(),
+                "The original Item Filter crafting recipe must be copied into the runtime resource manager");
+        helper.assertTrue(resourceManager.getResource(
+                        OritechFabric.id("advancement/recipes/misc/crafting/itemfilter.json")).isPresent(),
+                "The original Item Filter recipe advancement JSON must be copied into the runtime resource manager");
+
+        var advancement = server.getAdvancements().get(
+                OritechFabric.id("recipes/misc/crafting/itemfilter"));
+        helper.assertTrue(advancement != null,
+                "The original Item Filter recipe-unlock advancement must be loaded by the server");
+
+        ItemStack processingUnit = new ItemStack(
+                BuiltInRegistries.ITEM.get(OritechFabric.id("processing_unit")));
+        helper.assertTrue(!processingUnit.isEmpty(),
+                "The original Item Filter recipe processing_unit ingredient must be registered");
+
+        // Exact upstream 3x3 pattern:
+        // f f f
+        // f c f
+        // s b s
+        // f/s = #minecraft:planks, c = processing_unit, b = #oritech:plating.
+        CraftingInput input = CraftingInput.of(3, 3, List.of(
+                new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS),
+                processingUnit,
+                new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(Items.OAK_PLANKS),
+                new ItemStack(OritechFabricContent.IRON_PLATING_ITEM),
+                new ItemStack(Items.OAK_PLANKS)));
+
+        var recipe = helper.getLevel().recipeAccess()
+                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .orElse(null);
+        helper.assertTrue(recipe != null,
+                "Minecraft RecipeManager must find the original shaped Item Filter recipe for its upstream ingredient pattern");
+        helper.assertTrue(recipe.value().matches(input, helper.getLevel()),
+                "The loaded Item Filter recipe must accept the exact original shaped crafting input");
+
+        ItemStack result = recipe.value().assemble(input);
+        helper.assertTrue(result.is(OritechFabricContent.ITEM_FILTER_ITEM) && result.getCount() == 1,
+                "The original shaped recipe must craft exactly one registered Item Filter block item");
         helper.succeed();
     }
 
