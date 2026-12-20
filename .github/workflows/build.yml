@@ -106,7 +106,7 @@ jobs:
           mkdir -p build/client-test-artifacts/screenshots
           while IFS= read -r -d '' screenshot; do
             cp "$screenshot" "build/client-test-artifacts/screenshots/$(basename "$screenshot")"
-          done < <(find . -type f \\( -name 'oritech-world-runtime.png' -o -name 'oritech-item-filter-screen.png' \\) \\
+          done < <(find . -type f \( -name 'oritech-world-runtime.png' -o -name 'oritech-item-filter-screen.png' \) \
             -not -path './.git/*' -not -path './.gradle/*' -print0)
           test -s build/client-test-artifacts/screenshots/oritech-world-runtime.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
