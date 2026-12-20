@@ -85,6 +85,29 @@ tasks.withType(ProcessResources).configureEach {
     ].each { machineRecipeDir ->
         exclude "data/oritech/recipe/${machineRecipeDir}/**"
     }
+    // The shared NeoForge resource tree contains legacy tag overlays for
+    // machines/items that have not yet been registered on Fabric. Loading those
+    // overlays would invalidate vanilla registries (e.g. enchantment tags).
+    // Keep the tags required by the already-ported resource nodes, tree cutter,
+    // and Pump; restore the remaining data as their referenced content is ported.
+    exclude { details ->
+        String resourcePath = details.path
+        if (resourcePath.startsWith('data/c/tags/')
+                || resourcePath.startsWith('data/minecraft/tags/')
+                || resourcePath.startsWith('data/industrialforegoing/tags/')
+                || resourcePath.startsWith('data/pneumaticcraft/tags/')) {
+            return true
+        }
+        if (resourcePath.startsWith('data/oritech/tags/')) {
+            return !(resourcePath in [
+                'data/oritech/tags/block/resource_nodes.json',
+                'data/oritech/tags/block/mineable/cutter_logs.json',
+                'data/oritech/tags/block/mineable/cutter_leaves.json',
+                'data/oritech/tags/fluid/pump/infinite.json'
+            ])
+        }
+        return false
+    }
 }
 
 tasks.withType(Jar).configureEach {
