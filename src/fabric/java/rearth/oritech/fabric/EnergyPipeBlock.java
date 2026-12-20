@@ -270,7 +270,10 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         if (state.getValue(BlockStateProperties.WATERLOGGED) && world instanceof ServerLevel serverLevel) {
             serverLevel.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        BlockState updated = refreshTopology(state, world, pos, false, directionToNeighbour);
+        boolean newMachineEndpoint = !isNetworkBlock(neighborState.getBlock())
+                && EnergyStorage.SIDED.find(world, neighborPos, directionToNeighbour.getOpposite()) != null;
+        BlockState updated = refreshTopology(state, world, pos, false,
+                newMachineEndpoint ? directionToNeighbour : null);
         if (!updated.equals(state)) EnergyPipeNetworkCache.invalidate(world);
         return updated;
     }
