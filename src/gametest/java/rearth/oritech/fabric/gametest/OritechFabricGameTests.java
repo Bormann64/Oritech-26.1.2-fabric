@@ -38,6 +38,7 @@ import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeNetworkCache;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.PipeTransferBackoff;
 import rearth.oritech.fabric.PipeBoosterBlock;
