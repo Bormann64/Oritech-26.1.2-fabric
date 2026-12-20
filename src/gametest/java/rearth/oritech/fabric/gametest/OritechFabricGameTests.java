@@ -42,6 +42,7 @@ import rearth.oritech.fabric.FluidPipeConnectionBlock;
 import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.EnergyPipeNetworkCache;
+import rearth.oritech.fabric.OritechFabricConfig;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeNetworkCache;
@@ -2217,6 +2218,104 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "A newly discovered Booster must restore the boost link with a sufficient charge");
         helper.succeed();
     }
+    @GameTest
+    public void energyPipeDuctsJoinOnlyTheirOwnTier(GameTestHelper helper) {
+        BlockPos energyLeftPos = new BlockPos(2, 2, 2);
+        BlockPos energyDuctPos = energyLeftPos.east();
+        BlockPos energyRightPos = energyDuctPos.east();
+        BlockPos energyLeftTargetPos = energyLeftPos.north();
+        BlockPos energyRightTargetPos = energyRightPos.north();
+
+        BlockPos superLeftPos = energyLeftPos.south();
+        BlockPos superDuctPos = superLeftPos.east();
+        BlockPos superRightPos = superDuctPos.east();
+        BlockPos superLeftTargetPos = superLeftPos.south();
+        BlockPos superRightTargetPos = superRightPos.south();
+
+        helper.setBlock(energyLeftPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(energyDuctPos, OritechFabricContent.ENERGY_PIPE_DUCT_BLOCK);
+        helper.setBlock(energyRightPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(energyLeftTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(energyRightTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        helper.setBlock(superLeftPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
+        helper.setBlock(superDuctPos, OritechFabricContent.SUPERCONDUCTOR_DUCT_BLOCK);
+        helper.setBlock(superRightPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
+        helper.setBlock(superLeftTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(superRightTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeBlockEntity energyLeft = helper.getBlockEntity(energyLeftPos, EnergyPipeBlockEntity.class);
+        EnergyPipeBlockEntity energyRight = helper.getBlockEntity(energyRightPos, EnergyPipeBlockEntity.class);
+        EnergyPipeBlockEntity superLeft = helper.getBlockEntity(superLeftPos, EnergyPipeBlockEntity.class);
+        EnergyPipeBlockEntity superRight = helper.getBlockEntity(superRightPos, EnergyPipeBlockEntity.class);
+        helper.assertTrue(energyLeft != null && energyRight != null
+                        && superLeft != null && superRight != null,
+                "Both pipe tiers must promote only their machine-facing ends to interface block entities");
+
+        EnergyPipeNetworkCache.NetworkSnapshot energyNetwork =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(energyLeftPos));
+        EnergyPipeNetworkCache.NetworkSnapshot energyShared =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(energyRightPos));
+        EnergyPipeNetworkCache.NetworkSnapshot superNetwork =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(superLeftPos));
+        EnergyPipeNetworkCache.NetworkSnapshot superShared =
+                EnergyPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(superRightPos));
+
+        helper.assertTrue(energyNetwork == energyShared && superNetwork == superShared,
+                "Each tier must share one snapshot across both ends of its duct-connected network");
+        helper.assertTrue(energyNetwork.nodes().size() == 3 && energyNetwork.targets().size() == 2
+                        && energyNetwork.nodes().contains(helper.absolutePos(energyDuctPos)),
+                "The Energy Pipe network must traverse its full-block duct and discover both machine ports");
+        helper.assertTrue(superNetwork.nodes().size() == 3 && superNetwork.targets().size() == 2
+                        && superNetwork.nodes().contains(helper.absolutePos(superDuctPos)),
+                "The SuperConductor network must traverse its own duct and discover both machine ports");
+        helper.assertTrue(energyNetwork != superNetwork
+                        && !energyNetwork.superConductor() && superNetwork.superConductor()
+                        && !energyNetwork.nodes().contains(helper.absolutePos(superLeftPos))
+                        && !superNetwork.nodes().contains(helper.absolutePos(energyLeftPos)),
+                "Physically adjacent Energy Pipe and SuperConductor tiers must never merge");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeTiersUseTheirConfiguredCapacityAndPersistEnergy(GameTestHelper helper) {
+        BlockPos energyPos = new BlockPos(2, 2, 2);
+        BlockPos energyTargetPos = energyPos.north();
+        BlockPos superPos = energyPos.east();
+        BlockPos superTargetPos = superPos.north();
+
+        helper.setBlock(energyPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(energyTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(superPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
+        helper.setBlock(superTargetPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeBlockEntity energy = helper.getBlockEntity(energyPos, EnergyPipeBlockEntity.class);
+        EnergyPipeBlockEntity superConductor = helper.getBlockEntity(superPos, EnergyPipeBlockEntity.class);
+        helper.assertTrue(energy != null && superConductor != null,
+                "Both tier-specific interface entities must be created beside energy-capable machines");
+        helper.assertTrue(energy.getEnergyStorage().getCapacity() == OritechFabricConfig.energyPipeTransferRate()
+                        && superConductor.getEnergyStorage().getCapacity()
+                        == OritechFabricConfig.superConductorTransferRate(),
+                "Each tier's storage capacity and transfer limit must follow the matching config property");
+        helper.assertTrue(energy.getEnergyStorage().getCapacity()
+                        == OritechFabricConfig.DEFAULT_ENERGY_PIPE_TRANSFER_RATE
+                        && superConductor.getEnergyStorage().getCapacity()
+                        == OritechFabricConfig.DEFAULT_SUPERCONDUCTOR_TRANSFER_RATE,
+                "Default capacities must match the original Oritech values of 25,000 and 4,194,304");
+
+        helper.assertTrue(superConductor.receiveEnergy(2_375L) == 2_375L,
+                "The SuperConductor interface must accept a persisted energy buffer");
+        var saved = superConductor.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredEntity = BlockEntity.loadStatic(
+                superConductor.getBlockPos(), superConductor.getBlockState(), saved,
+                helper.getLevel().registryAccess());
+        helper.assertTrue(restoredEntity instanceof EnergyPipeBlockEntity
+                        && ((EnergyPipeBlockEntity) restoredEntity).isSuperConductor()
+                        && ((EnergyPipeBlockEntity) restoredEntity).getStoredEnergy() == 2_375L,
+                "SuperConductor tier identity and stored energy must survive a full BlockEntity save/load");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
         context.setBlock(0, 0, 0, net.minecraft.world.level.block.Blocks.AIR);

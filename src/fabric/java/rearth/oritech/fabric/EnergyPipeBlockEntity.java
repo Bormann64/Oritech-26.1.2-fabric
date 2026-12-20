@@ -14,33 +14,45 @@ import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 import java.util.List;
 
+/** Energy buffer and transactional router for machine-facing pipe interfaces. */
 public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEnergyReceiver {
-    public static final long CAPACITY = 25_000L;
-    public static final long TRANSFER_PER_TICK = 25_000L;
+    public static final long CAPACITY = OritechFabricConfig.DEFAULT_ENERGY_PIPE_TRANSFER_RATE;
+    public static final long TRANSFER_PER_TICK = OritechFabricConfig.DEFAULT_ENERGY_PIPE_TRANSFER_RATE;
+    public static final long SUPERCONDUCTOR_CAPACITY = OritechFabricConfig.DEFAULT_SUPERCONDUCTOR_TRANSFER_RATE;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("Oritech/EnergyPipe");
 
-    private final SimpleEnergyStorage energyStorage = new SimpleEnergyStorage(
-            CAPACITY, TRANSFER_PER_TICK, TRANSFER_PER_TICK) {
-        @Override
-        protected void onFinalCommit() {
-            EnergyPipeBlockEntity.this.setChanged();
-        }
-    };
+    private final boolean superConductor;
+    private final SimpleEnergyStorage energyStorage;
     private final PipeTransferBackoff transferBackoff;
     private long cachedNetworkGeneration = Long.MIN_VALUE;
     private List<EnergyPipeNetworkCache.Target> cachedTargets = List.of();
     private int nextTargetIndex;
 
-    private record TransferResult(long moved, boolean handlerMisbehaved, int nextTargetIndex) {}
+    private record TransferResult(long moved, boolean handlerMisbehaved, int nextTargetIndex) {
+    }
 
     public EnergyPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.ENERGY_PIPE_TYPE, pos, state);
+        superConductor = state.getBlock() instanceof SuperConductorBlock;
+        long capacity = superConductor
+                ? OritechFabricConfig.superConductorTransferRate()
+                : OritechFabricConfig.energyPipeTransferRate();
+        energyStorage = new SimpleEnergyStorage(capacity, capacity, capacity) {
+            @Override
+            protected void onFinalCommit() {
+                EnergyPipeBlockEntity.this.setChanged();
+            }
+        };
         transferBackoff = new PipeTransferBackoff(100, 40, pos.hashCode());
     }
 
     public SimpleEnergyStorage getEnergyStorage() {
         return energyStorage;
+    }
+
+    public boolean isSuperConductor() {
+        return superConductor;
     }
 
     @Override
@@ -61,9 +73,6 @@ public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEn
         serverTick(level, level.getGameTime());
     }
 
-    /**
-     * Explicit time keeps the upstream 1-tick pipe cadence deterministic in GameTests.
-     */
     public void serverTick(ServerLevel level, long gameTime) {
         if (energyStorage.amount <= 0L) {
             transferBackoff.reset();
@@ -80,12 +89,10 @@ public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEn
         TransferResult result = transferSourceToNetwork(level, energyStorage, targets, nextTargetIndex);
         nextTargetIndex = result.nextTargetIndex();
         if (result.handlerMisbehaved()) {
-            LOGGER.warn("Energy Pipe transaction rolled back after an energy handler mismatch at {}",
-                    worldPosition);
+            LOGGER.warn("Energy Pipe transaction rolled back after an energy handler mismatch at {}", worldPosition);
             transferBackoff.recordAttempt(gameTime, 1, false);
             return;
         }
-
         transferBackoff.recordAttempt(gameTime, 1, result.moved() > 0L);
     }
 
@@ -102,11 +109,6 @@ public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEn
         return cachedTargets;
     }
 
-    /**
-     * Transfers energy to every cached endpoint in one root transaction, rotating
-     * the starting endpoint on each attempt. A target/source mismatch aborts all
-     * prior inserts and extracts from this transfer cycle.
-     */
     private TransferResult transferSourceToNetwork(
             ServerLevel level,
             EnergyStorage source,
@@ -150,7 +152,6 @@ public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEn
 
             if (totalMoved > 0L) {
                 transaction.commit();
-                // Rejected targets do not receive an extra turn after a successful endpoint.
                 nextStart = (lastSuccessfulTargetIndex + 1) % targetCount;
             }
         }
@@ -167,6 +168,15 @@ public final class EnergyPipeBlockEntity extends BlockEntity implements FabricEn
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        energyStorage.amount = Math.max(0L, Math.min(CAPACITY, input.getLongOr("OritechEnergy", 0L)));
+        long capacity = superConductor
+                ? OritechFabricConfig.superConductorTransferRate()
+                : OritechFabricConfig.energyPipeTransferRate();
+        energyStorage.amount = Math.max(0L, Math.min(capacity, input.getLongOr("OritechEnergy", 0L)));
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        EnergyPipeNetworkCache.invalidate(level);
     }
 }

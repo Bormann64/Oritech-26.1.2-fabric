@@ -1,5 +1,7 @@
 package rearth.oritech.fabric;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -15,6 +17,10 @@ public final class OritechFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        OritechFabricConfig.load();
+        // Runtime network snapshots are rebuilt whenever a chunk enters or leaves the server world.
+        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> EnergyPipeNetworkCache.invalidate(world));
+        ServerChunkEvents.CHUNK_UNLOAD.register((world, chunk) -> EnergyPipeNetworkCache.invalidate(world));
         // Custom fluids must exist before recipe JSON and their liquid blocks are initialized.
         OritechFabricFluids.initialize();
         // Recipe types and serializers must exist before datapack recipes are loaded.

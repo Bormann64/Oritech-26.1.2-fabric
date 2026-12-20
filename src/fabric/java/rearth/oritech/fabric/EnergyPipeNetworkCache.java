@@ -3,6 +3,7 @@ package rearth.oritech.fabric;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import team.reborn.energy.api.EnergyStorage;
@@ -16,14 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/**
- * Runtime cache for one connected Energy Pipe component.
- *
- * Each pipe segment in a component shares the same immutable node/endpoint
- * snapshot. Targets are keyed by machine position and input face, preserving
- * distinct sided capabilities on one block. The cache is invalidated by pipe
- * placement/removal and rebuilt lazily on the next transfer.
- */
+/** Runtime topology cache for one energy tier; endpoints retain their input face. */
 public final class EnergyPipeNetworkCache {
     public static final int MAX_SEARCH_COUNT = 2_048;
 
@@ -46,16 +40,12 @@ public final class EnergyPipeNetworkCache {
         synchronized (LEVEL_CACHES) {
             cache = LEVEL_CACHES.computeIfAbsent(level, ignored -> new LevelCache());
         }
-
         synchronized (cache) {
             NetworkSnapshot existing = cache.networksByNode.get(start);
             if (existing != null) return existing;
-
             NetworkSnapshot rebuilt = rebuild(level, start, cache.generation);
             cache.buildCount++;
-            for (BlockPos node : rebuilt.nodes()) {
-                cache.networksByNode.put(node, rebuilt);
-            }
+            for (BlockPos node : rebuilt.nodes()) cache.networksByNode.put(node, rebuilt);
             return rebuilt;
         }
     }
@@ -71,45 +61,65 @@ public final class EnergyPipeNetworkCache {
     }
 
     private static NetworkSnapshot rebuild(ServerLevel level, BlockPos start, long generation) {
+        BlockState startState = level.getBlockState(start);
+        BlockEntity startEntity = level.getBlockEntity(start);
+        if (!(startState.getBlock() instanceof EnergyPipeBlock startPipe)
+                || !startPipe.isInterfaceVariant()
+                || !(startEntity instanceof EnergyPipeBlockEntity)) {
+            return new NetworkSnapshot(generation, false, Set.of(), List.of());
+        }
+
+        boolean superConductor = startPipe.isSuperConductor();
         LinkedHashSet<BlockPos> nodes = new LinkedHashSet<>();
         LinkedHashMap<EndpointKey, Target> targets = new LinkedHashMap<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-
-        if (!(level.getBlockEntity(start) instanceof EnergyPipeBlockEntity)
-                || !(level.getBlockState(start).getBlock() instanceof EnergyPipeBlock)) {
-            return new NetworkSnapshot(generation, nodes, List.of());
-        }
 
         nodes.add(start.immutable());
         queue.add(start.immutable());
 
         while (!queue.isEmpty() && nodes.size() <= MAX_SEARCH_COUNT) {
             BlockPos current = queue.removeFirst();
+            BlockState currentState = level.getBlockState(current);
+            Block currentBlock = currentState.getBlock();
+            if (!EnergyPipeBlock.isSameTierNode(currentBlock, superConductor)) continue;
+
             for (Direction side : Direction.values()) {
                 BlockPos neighborPos = current.relative(side);
-                BlockEntity neighborEntity = level.getBlockEntity(neighborPos);
                 BlockState neighborState = level.getBlockState(neighborPos);
+                Block neighborBlock = neighborState.getBlock();
 
-                if (neighborEntity instanceof EnergyPipeBlockEntity
-                        && neighborState.getBlock() instanceof EnergyPipeBlock) {
-                    if (nodes.size() < MAX_SEARCH_COUNT && nodes.add(neighborPos.immutable())) {
+                if (EnergyPipeBlock.isSameTierNode(neighborBlock, superConductor)) {
+                    if (isSideConnected(currentBlock, currentState, side)
+                            && isSideConnected(neighborBlock, neighborState, side.getOpposite())
+                            && nodes.size() < MAX_SEARCH_COUNT
+                            && nodes.add(neighborPos.immutable())) {
                         queue.addLast(neighborPos.immutable());
                     }
+                    continue;
+                }
+
+                if (EnergyPipeBlock.isNetworkBlock(neighborBlock)
+                        || !(currentBlock instanceof EnergyPipeBlock pipe)
+                        || !pipe.isConnected(currentState, side)) {
                     continue;
                 }
 
                 Direction insertedFrom = side.getOpposite();
                 EnergyStorage storage = EnergyStorage.SIDED.find(level, neighborPos, insertedFrom);
                 if (storage == null || !storage.supportsInsertion()) continue;
-
                 EndpointKey key = new EndpointKey(neighborPos.immutable(), insertedFrom);
                 targets.computeIfAbsent(key, ignored ->
                         new Target(neighborPos, insertedFrom, current,
-                                neighborState, neighborEntity, storage));
+                                neighborState, level.getBlockEntity(neighborPos), storage));
             }
         }
 
-        return new NetworkSnapshot(generation, nodes, new ArrayList<>(targets.values()));
+        return new NetworkSnapshot(generation, superConductor, nodes, new ArrayList<>(targets.values()));
+    }
+
+    private static boolean isSideConnected(Block block, BlockState state, Direction side) {
+        if (block instanceof EnergyPipeDuctBlock) return true;
+        return block instanceof EnergyPipeBlock pipe && pipe.isConnected(state, side);
     }
 
     private static final class LevelCache {
@@ -151,9 +161,6 @@ public final class EnergyPipeNetworkCache {
             return pipePos;
         }
 
-        /**
-         * Re-resolves the sided energy API after a block or BlockEntity replacement.
-         */
         public EnergyStorage resolveStorage(ServerLevel level) {
             BlockState currentState = level.getBlockState(machinePos);
             BlockEntity currentEntity = level.getBlockEntity(machinePos);
@@ -169,17 +176,24 @@ public final class EnergyPipeNetworkCache {
 
     public static final class NetworkSnapshot {
         private final long generation;
+        private final boolean superConductor;
         private final Set<BlockPos> nodes;
         private final List<Target> targets;
 
-        private NetworkSnapshot(long generation, Set<BlockPos> nodes, List<Target> targets) {
+        private NetworkSnapshot(long generation, boolean superConductor,
+                                Set<BlockPos> nodes, List<Target> targets) {
             this.generation = generation;
+            this.superConductor = superConductor;
             this.nodes = Set.copyOf(nodes);
             this.targets = List.copyOf(targets);
         }
 
         public long generation() {
             return generation;
+        }
+
+        public boolean superConductor() {
+            return superConductor;
         }
 
         public Set<BlockPos> nodes() {

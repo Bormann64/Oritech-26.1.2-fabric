@@ -194,6 +194,21 @@ public final class OritechFabricContent {
 
     public static final Block ENERGY_PIPE_BLOCK = registerBlock(
             "energy_pipe", EnergyPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block ENERGY_PIPE_CONNECTION_BLOCK = registerBlock(
+            "energy_pipe_connection", EnergyPipeConnectionBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block ENERGY_PIPE_DUCT_BLOCK = registerBlock(
+            "energy_pipe_duct", EnergyPipeDuctBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block SUPERCONDUCTOR_BLOCK = registerBlock(
+            "superconductor", SuperConductorBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block SUPERCONDUCTOR_CONNECTION_BLOCK = registerBlock(
+            "superconductor_connection", SuperConductorConnectionBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block SUPERCONDUCTOR_DUCT_BLOCK = registerBlock(
+            "superconductor_duct", SuperConductorDuctBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
 
     public static final Block ITEM_PIPE_BLOCK = registerBlock(
             "item_pipe", ItemPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
@@ -265,7 +280,8 @@ public final class OritechFabricContent {
 
     public static final BlockEntityType<EnergyPipeBlockEntity> ENERGY_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("energy_pipe"),
-            FabricBlockEntityTypeBuilder.create(EnergyPipeBlockEntity::new, ENERGY_PIPE_BLOCK).build());
+            FabricBlockEntityTypeBuilder.create(EnergyPipeBlockEntity::new,
+                    ENERGY_PIPE_CONNECTION_BLOCK, SUPERCONDUCTOR_CONNECTION_BLOCK).build());
 
     public static final BlockEntityType<ItemPipeBlockEntity> ITEM_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_pipe"),
@@ -375,6 +391,12 @@ public final class OritechFabricContent {
 
     public static final Item ENERGY_PIPE_ITEM = registerItem("energy_pipe",
             properties -> new BlockItem(ENERGY_PIPE_BLOCK, properties), new Item.Properties());
+    public static final Item ENERGY_PIPE_DUCT_ITEM = registerItem("energy_pipe_duct",
+            properties -> new BlockItem(ENERGY_PIPE_DUCT_BLOCK, properties), new Item.Properties());
+    public static final Item SUPERCONDUCTOR_ITEM = registerItem("superconductor",
+            properties -> new BlockItem(SUPERCONDUCTOR_BLOCK, properties), new Item.Properties());
+    public static final Item SUPERCONDUCTOR_DUCT_ITEM = registerItem("superconductor_duct",
+            properties -> new BlockItem(SUPERCONDUCTOR_DUCT_BLOCK, properties), new Item.Properties());
 
     public static final Item ITEM_PIPE_ITEM = registerItem("item_pipe",
             properties -> new BlockItem(ITEM_PIPE_BLOCK, properties), new Item.Properties());
@@ -472,6 +494,9 @@ public final class OritechFabricContent {
                         output.accept(PULVERIZER_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
+                        output.accept(ENERGY_PIPE_DUCT_ITEM);
+                        output.accept(SUPERCONDUCTOR_ITEM);
+                        output.accept(SUPERCONDUCTOR_DUCT_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
                         output.accept(ITEM_PIPE_DUCT_ITEM);
                         output.accept(PIPE_BOOSTER_ITEM);
