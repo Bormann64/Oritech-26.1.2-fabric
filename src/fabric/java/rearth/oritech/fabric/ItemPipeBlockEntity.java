@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -34,6 +36,8 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     public static final int PIPE_IDLE_THRESHOLD_TICKS = 100;
     public static final int PIPE_MAX_IDLE_INTERVAL_TICKS = 40;
     public static final int MAX_NETWORK_NODES = 512;
+    private static final int EXTRACTION_WINDOW_THRESHOLD = 16;
+    private static final int EXTRACTION_WINDOW_SIZE = 8;
 
     private final SimpleContainer inventory = new SimpleContainer(1) {
         @Override
@@ -43,6 +47,8 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     };
     private BlockPos lastSourcePos;
     private final PipeTransferBackoff transferBackoff;
+    private final java.util.EnumMap<Direction, Integer> extractionWindowStarts =
+            new java.util.EnumMap<>(Direction.class);
 
     private record Endpoint(BlockPos pos, Storage<ItemVariant> storage) {}
 
@@ -103,6 +109,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             }
         } else if (interfaceBlock != null && !findEndpoints(level).isEmpty()) {
             // Do not extract into the local buffer if the network has no output inventory.
+            Storage<ItemVariant> bufferStorage = ContainerStorage.of(inventory, null);
             for (Direction side : Direction.values()) {
                 if (!interfaceBlock.isSideExtracting(interfaceState, side)) continue;
 
@@ -113,12 +120,21 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         level, sourcePos, side.getOpposite());
                 if (source == null) continue;
 
-                long moved = StorageUtil.move(
-                        source,
-                        ContainerStorage.of(inventory, null),
-                        variant -> true,
-                        TRANSFER_AMOUNT,
-                        null);
+                long moved;
+                if (source instanceof SlottedStorage<?> rawSlottedSource) {
+                    @SuppressWarnings("unchecked")
+                    SlottedStorage<ItemVariant> slottedSource =
+                            (SlottedStorage<ItemVariant>) rawSlottedSource;
+                    moved = extractFromSlottedSource(slottedSource, side, bufferStorage);
+                } else {
+                    // Some Fabric item providers expose only an aggregate Storage.
+                    // Keep those inventories functional, but windowing is only possible
+                    // when the provider exposes indexed slots.
+                    extractionWindowStarts.remove(side);
+                    moved = StorageUtil.move(
+                            source, bufferStorage, variant -> true, TRANSFER_AMOUNT, null);
+                }
+
                 if (moved > 0) {
                     lastSourcePos = sourcePos.immutable();
                     inventory.setChanged();
@@ -129,6 +145,51 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         }
 
         transferBackoff.recordAttempt(gameTime, TRANSFER_INTERVAL_TICKS, transferred);
+    }
+
+    private long extractFromSlottedSource(
+            SlottedStorage<ItemVariant> source,
+            Direction sourceSide,
+            Storage<ItemVariant> bufferStorage) {
+        int slotCount = source.getSlotCount();
+        boolean windowedExtraction = slotCount > EXTRACTION_WINDOW_THRESHOLD;
+        int firstSlot = 0;
+        int lastSlot = slotCount;
+
+        if (windowedExtraction) {
+            firstSlot = extractionWindowStarts.getOrDefault(sourceSide, 0);
+            if (firstSlot >= slotCount) firstSlot = 0;
+            lastSlot = Math.min(firstSlot + EXTRACTION_WINDOW_SIZE, slotCount);
+        } else {
+            extractionWindowStarts.remove(sourceSide);
+        }
+
+        long moved = 0;
+        try (Transaction transaction = Transaction.openOuter()) {
+            for (int slotIndex = firstSlot;
+                 slotIndex < lastSlot && moved < TRANSFER_AMOUNT;
+                 slotIndex++) {
+                moved += StorageUtil.move(
+                        source.getSlot(slotIndex),
+                        bufferStorage,
+                        variant -> true,
+                        TRANSFER_AMOUNT - moved,
+                        transaction);
+            }
+
+            if (moved > 0) {
+                transaction.commit();
+            }
+        }
+
+        // Match the upstream rule: a successful window stays selected; only a
+        // completely unsuccessful window advances, wrapping at the end.
+        if (moved <= 0 && windowedExtraction) {
+            extractionWindowStarts.put(
+                    sourceSide, lastSlot >= slotCount ? 0 : lastSlot);
+        }
+
+        return moved;
     }
 
     private List<Endpoint> findEndpoints(ServerLevel level) {

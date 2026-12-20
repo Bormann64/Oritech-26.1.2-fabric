@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,6 +23,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 import rearth.oritech.fabric.FabricFluidTank;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
@@ -604,6 +606,100 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
         helper.assertTrue(destination.getItem(0).getCount() == 24,
                 "The full 24-item stack must reach the destination across three transfer cycles");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeScansLargeInventoriesInEightSlotWindows(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, Blocks.CHEST);
+        helper.setBlock(1, 0, 2, Blocks.BARREL);
+
+        ChestBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), ChestBlockEntity.class);
+        BarrelBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(1, 0, 2), BarrelBlockEntity.class);
+        helper.assertTrue(source != null && destination != null,
+                "The large source chest and output barrel must be present");
+
+        Storage<?> sourceStorage = ItemStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(new BlockPos(0, 0, 0)), Direction.EAST);
+        helper.assertTrue(sourceStorage instanceof SlottedStorage<?>,
+                "The source chest must expose indexed Fabric item slots");
+        SlottedStorage<?> sourceSlots = (SlottedStorage<?>) sourceStorage;
+        helper.assertTrue(sourceSlots.getSlotCount() > 16,
+                "The test source must expose more than the sixteen-slot window threshold");
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockPos interfacePos = new BlockPos(1, 0, 0);
+        BlockPos outputPipePos = new BlockPos(1, 0, 1);
+        BlockState interfacePlacement = itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(interfacePos));
+        helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
+                "The source-facing pipe must be placed as an inventory interface");
+        helper.setBlock(1, 0, 0, interfacePlacement);
+        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(outputPipePos)));
+
+        ItemPipeBlockEntity pipe =
+                helper.getBlockEntity(interfacePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(pipe != null,
+                "The source-facing item pipe block entity must be present");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(interfacePos), Direction.WEST),
+                "The chest-facing side must be switched to EXTRACT");
+
+        source.setItem(8, new ItemStack(Items.IRON_INGOT, 8));
+        source.setItem(26, new ItemStack(Items.GOLD_INGOT, 8));
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
+        helper.assertTrue(source.getItem(8).getCount() == 8
+                        && source.getItem(26).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The initial window must not touch populated slots eight or twenty-six");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 1));
+        helper.assertTrue(source.getItem(8).isEmpty()
+                        && pipe.getAutomationInventory().getItem(0).is(Items.IRON_INGOT)
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "After an unsuccessful first window, the next eight-slot window must extract slot eight");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 2));
+        helper.assertTrue(destination.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The extracted stack must be delivered before the next source scan");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 3));
+        helper.assertTrue(source.getItem(26).getCount() == 8,
+                "The window beginning at eight must not inspect slot twenty-six");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 4));
+        helper.assertTrue(source.getItem(26).getCount() == 8,
+                "The window beginning at sixteen must still leave slot twenty-six untouched");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
+        helper.assertTrue(source.getItem(26).isEmpty()
+                        && pipe.getAutomationInventory().getItem(0).is(Items.GOLD_INGOT)
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The window beginning at twenty-four must include the final partial range");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 6));
+        helper.assertTrue(destination.getItem(1).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The second extracted stack must also reach the output inventory");
+
+        source.setItem(0, new ItemStack(Items.DIAMOND, 8));
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 7));
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "After an unsuccessful final window, scanning must wrap to the start without touching slot zero early");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 8));
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && pipe.getAutomationInventory().getItem(0).is(Items.DIAMOND)
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "The wrapped window must return to slots zero through seven");
         helper.succeed();
     }
 
