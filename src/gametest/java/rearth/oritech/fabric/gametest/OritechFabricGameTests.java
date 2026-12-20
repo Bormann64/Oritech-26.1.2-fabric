@@ -1763,7 +1763,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         SlottedStorage<ItemVariant> slottedSource =
                 (SlottedStorage<ItemVariant>) freshSourceStorage;
         helper.assertTrue(slottedSource.getSlotCount() > 0
-                        && slottedSource.getSlot(0).getResource().matches(Items.IRON_INGOT)
+                        && slottedSource.getSlot(0).getResource().equals(ItemVariant.of(Items.IRON_INGOT))
                         && slottedSource.getSlot(0).getAmount() == 64L,
                 "The source-facing handler must still expose the expected iron stack before extraction");
         try (Transaction probe = Transaction.openOuter()) {
