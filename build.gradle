@@ -78,7 +78,7 @@ tasks.withType(ProcessResources).configureEach {
     // These machine recipe trees remain excluded until their individual
     // Fabric processing and (where applicable) fluid adapters are ported.
     [
-        'atomicforge', 'biogen', 'centrifuge', 'deepdrill',
+        'atomicforge', 'biogen', 'deepdrill',
         'fuelgen', 'industrial_chiller',
         'laser', 'lavagen', 'particle',
         'reactorgen', 'steamgen'
@@ -92,10 +92,6 @@ tasks.withType(ProcessResources).configureEach {
     // and Pump; restore the remaining data as their referenced content is ported.
     exclude { details ->
         String resourcePath = details.path
-        if (resourcePath.contains('refinery/lava.json')) {
-            logger.lifecycle("ORITECH_REFINERY_FILTER_PATH='${resourcePath}'")
-            return false
-        }
         if (resourcePath.startsWith('data/c/tags/')
                 || resourcePath.startsWith('data/minecraft/tags/')
                 || resourcePath.startsWith('data/industrialforegoing/tags/')
@@ -127,7 +123,8 @@ tasks.withType(ProcessResources).configureEach {
                     || recipePath.startsWith('assembler/')
                     || recipePath.startsWith('pulverizer/')
                     || recipePath.startsWith('fragment_forge/')
-                    || recipePath.startsWith('refinery/'))
+                    || recipePath.startsWith('refinery/')
+                    || recipePath.startsWith('centrifuge/'))
         }
         return false
     }
@@ -158,19 +155,18 @@ def curatedResourcePatterns = [
         'data/c/tags/fluid/sulfuric_acid.json'
 ]
 
-// These curated upstream resources are deliberately copied to a separate
-// resource output after the filtered legacy source set. Keeping this as a
-// dedicated Copy task is compatible with Gradle's configuration cache.
-def curatedResourcesDir = layout.buildDirectory.dir('generated/curatedResources')
+// Re-introduce only explicitly ported upstream resources into the same
+// resource root that Fabric's dev ResourceManager scans. This is a separate
+// Copy task (rather than project.copy in doLast) to preserve configuration
+// cache compatibility, and it runs after the normal filtered processResources.
 def copyCuratedRuntimeResources = tasks.register('copyCuratedRuntimeResources', Copy) {
+    dependsOn(tasks.named('processResources'))
     from(mainResourceRootPaths) {
         curatedResourcePatterns.each { include(it) }
     }
-    into(curatedResourcesDir)
+    into(layout.buildDirectory.dir('resources/main'))
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
-
-sourceSets.main.output.dir([builtBy: copyCuratedRuntimeResources], curatedResourcesDir)
 
 tasks.named('jar') {
     dependsOn(copyCuratedRuntimeResources)
