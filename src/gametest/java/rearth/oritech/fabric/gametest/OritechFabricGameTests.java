@@ -370,8 +370,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     public void itemPipeTransfersBufferedItemsBetweenInventories(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
         helper.setBlock(1, 0, 2, Blocks.BARREL);
-        helper.setBlock(1, 0, 0, OritechFabricContent.ITEM_PIPE_BLOCK);
-        helper.setBlock(1, 0, 1, OritechFabricContent.ITEM_PIPE_BLOCK);
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockPos interfacePos = new BlockPos(1, 0, 0);
+        BlockPos secondPipePos = new BlockPos(1, 0, 1);
+        helper.setBlock(1, 0, 0, itemPipeBlock.getPlacementState(helper.getLevel(), interfacePos));
+        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(helper.getLevel(), secondPipePos));
 
         BarrelBlockEntity source =
                 helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);

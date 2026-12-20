@@ -85,7 +85,15 @@ public class ItemPipeBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return updateConnections(defaultBlockState(), context.getLevel(), context.getClickedPos());
+        return getPlacementState(context.getLevel(), context.getClickedPos());
+    }
+
+    public BlockState getPlacementState(Level level, BlockPos pos) {
+        if (!(this instanceof ItemPipeConnectionBlock) && hasInventoryNeighbor(level, pos)) {
+            BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
+            return updateConnections(connectionState, level, pos);
+        }
+        return updateConnections(defaultBlockState(), level, pos);
     }
 
     @Override
