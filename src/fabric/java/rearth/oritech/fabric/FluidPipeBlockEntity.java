@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.StorageUtil;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,10 +32,16 @@ import java.util.Set;
 public final class FluidPipeBlockEntity extends BlockEntity {
     public static final long CAPACITY = 4L * 81_000L;
     public static final long TRANSFER_PER_TICK = 8_100L;
+    public static final long BUCKET_DROPLETS = 81_000L;
+    // Upstream default: half a bucket per cycle, multiplied by 100 while boosted.
+    public static final long UPSTREAM_DEFAULT_TRANSFER_AMOUNT = BUCKET_DROPLETS / 2L;
+    public static final long BOOST_TRANSFER_AMOUNT = UPSTREAM_DEFAULT_TRANSFER_AMOUNT * 100L;
     public static final int MAX_NETWORK_NODES = 512;
 
     private final FabricFluidTank tank = new FabricFluidTank(CAPACITY, this::setChanged);
     private BlockPos lastSourcePos;
+    private BlockPos connectedBoosterPos;
+    private PipeBoosterBlockEntity cachedBooster;
 
     private record Endpoint(BlockPos pos, Storage<FluidVariant> storage) {}
     private record EndpointKey(BlockPos pos, Direction face) {}
@@ -47,7 +54,43 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         return tank;
     }
 
+    void setConnectedBooster(BlockPos boosterPos) {
+        connectedBoosterPos = boosterPos.immutable();
+        cachedBooster = null;
+    }
+
+    void clearConnectedBooster(BlockPos boosterPos) {
+        if (boosterPos.equals(connectedBoosterPos)) {
+            connectedBoosterPos = null;
+            cachedBooster = null;
+        }
+    }
+
+    public boolean isBoostAvailable(ServerLevel level) {
+        PipeBoosterBlockEntity booster = getConnectedBooster(level);
+        return booster != null && booster.canUseBoost();
+    }
+
+    private PipeBoosterBlockEntity getConnectedBooster(ServerLevel level) {
+        if (cachedBooster != null && cachedBooster.isRemoved()) {
+            cachedBooster = null;
+            connectedBoosterPos = null;
+        }
+        if (connectedBoosterPos == null) return null;
+        if (cachedBooster == null) {
+            if (level.getBlockEntity(connectedBoosterPos) instanceof PipeBoosterBlockEntity booster) {
+                cachedBooster = booster;
+            } else {
+                connectedBoosterPos = null;
+            }
+        }
+        return cachedBooster;
+    }
+
     public void serverTick(ServerLevel level) {
+        PipeBoosterBlockEntity booster = getConnectedBooster(level);
+        boolean boosted = booster != null && booster.canUseBoost();
+        long transferAmount = boosted ? BOOST_TRANSFER_AMOUNT : TRANSFER_PER_TICK;
         if (!tank.fluid().isBlank() && tank.amount() > 0) {
             for (Endpoint endpoint : findEndpoints(level)) {
                 if (endpoint.pos().equals(lastSourcePos)) continue;
@@ -56,12 +99,13 @@ public final class FluidPipeBlockEntity extends BlockEntity {
                         tank,
                         endpoint.storage(),
                         variant -> true,
-                        TRANSFER_PER_TICK,
+                        transferAmount,
                         null
                 );
                 if (moved > 0) {
                     if (tank.amount() == 0) lastSourcePos = null;
                     setChanged();
+                    if (boosted) booster.consumeBoost();
                     return;
                 }
             }
@@ -78,11 +122,15 @@ public final class FluidPipeBlockEntity extends BlockEntity {
                     level, sourcePos, side.getOpposite());
             if (source == null) continue;
 
+            long sourceTransferAmount = transferAmount;
+            if (boosted && level.getBlockState(sourcePos).is(BlockTags.CAULDRONS)) {
+                sourceTransferAmount = BUCKET_DROPLETS;
+            }
             long moved = StorageUtil.move(
                     source,
                     tank,
                     variant -> true,
-                    TRANSFER_PER_TICK,
+                    sourceTransferAmount,
                     null
             );
             if (moved > 0) {

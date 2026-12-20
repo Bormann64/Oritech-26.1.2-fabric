@@ -12,8 +12,8 @@ import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 /**
- * Server-side Pipe Booster: discovers the Item Pipe interface behind its facing
- * and provides the upstream energy budget and boost-consumption rules.
+ * Server-side Pipe Booster: discovers an Item Pipe or Fluid Pipe endpoint behind
+ * its facing and provides the upstream energy budget and boost-consumption rules.
  */
 public final class PipeBoosterBlockEntity extends BlockEntity implements FabricEnergyReceiver {
     public static final long ENERGY_CAPACITY = 50_000L;
@@ -86,12 +86,15 @@ public final class PipeBoosterBlockEntity extends BlockEntity implements FabricE
         BlockState state = level.getBlockState(worldPosition);
         Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
         BlockPos targetPos = PipeBoosterBlock.getTargetPipePos(worldPosition, facing);
-        if (level.getBlockState(targetPos).getBlock() instanceof ItemPipeConnectionBlock
-                && level.getBlockEntity(targetPos) instanceof ItemPipeBlockEntity pipe) {
-            if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) {
-                disconnectFromPipe(level);
-            }
-            pipe.setConnectedBooster(worldPosition);
+        BlockEntity candidate = level.getBlockEntity(targetPos);
+        if (candidate instanceof ItemPipeBlockEntity itemPipe
+                && level.getBlockState(targetPos).getBlock() instanceof ItemPipeConnectionBlock) {
+            if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
+            itemPipe.setConnectedBooster(worldPosition);
+            connectedPipePos = targetPos.immutable();
+        } else if (candidate instanceof FluidPipeBlockEntity fluidPipe) {
+            if (connectedPipePos != null && !connectedPipePos.equals(targetPos)) disconnectFromPipe(level);
+            fluidPipe.setConnectedBooster(worldPosition);
             connectedPipePos = targetPos.immutable();
         } else {
             disconnectFromPipe(level);
@@ -99,9 +102,13 @@ public final class PipeBoosterBlockEntity extends BlockEntity implements FabricE
     }
 
     private void disconnectFromPipe(ServerLevel level) {
-        if (connectedPipePos != null
-                && level.getBlockEntity(connectedPipePos) instanceof ItemPipeBlockEntity pipe) {
-            pipe.clearConnectedBooster(worldPosition);
+        if (connectedPipePos != null) {
+            BlockEntity pipe = level.getBlockEntity(connectedPipePos);
+            if (pipe instanceof ItemPipeBlockEntity itemPipe) {
+                itemPipe.clearConnectedBooster(worldPosition);
+            } else if (pipe instanceof FluidPipeBlockEntity fluidPipe) {
+                fluidPipe.clearConnectedBooster(worldPosition);
+            }
         }
         connectedPipePos = null;
     }

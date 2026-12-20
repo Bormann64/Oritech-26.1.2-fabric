@@ -835,6 +835,93 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void fluidPipeBoosterAcceleratesOnlySuccessfulFluidDelivery(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(1, 0, 0, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(1, 0, 1, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(1, 0, 2, OritechFabricContent.PUMP_BLOCK);
+
+        BlockPos fluidPipePos = new BlockPos(1, 0, 0);
+        BlockPos boosterPos = new BlockPos(2, 0, 0);
+        BlockState boosterState = OritechFabricContent.PIPE_BOOSTER_BLOCK.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        helper.setBlock(boosterPos, boosterState);
+
+        PumpBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), PumpBlockEntity.class);
+        FluidPipeBlockEntity fluidPipe =
+                helper.getBlockEntity(fluidPipePos, FluidPipeBlockEntity.class);
+        PumpBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(1, 0, 2), PumpBlockEntity.class);
+        PipeBoosterBlockEntity booster =
+                helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(source != null && fluidPipe != null && destination != null && booster != null,
+                "Source Pump, Fluid Pipe segments, destination Pump and Booster must all be present");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(source.getFluidStorage().insert(WATER, 400_000L, transaction) == 400_000L,
+                    "The source Pump must receive enough water for an accelerated buffer fill");
+            helper.assertTrue(destination.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY, transaction) == PumpBlockEntity.FLUID_CAPACITY,
+                    "The destination Pump must start completely full to block fluid delivery");
+            transaction.commit();
+        }
+
+        helper.assertTrue(booster.receiveEnergy(PipeBoosterBlockEntity.BOOST_ENERGY_COST)
+                        == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "The Booster must accept one charge before the fluid transfer test");
+        booster.serverTick(helper.getLevel(), 0L);
+        helper.assertTrue(fluidPipe.isBoostAvailable(helper.getLevel()),
+                "A Booster facing east must attach to the Fluid Pipe directly behind it");
+        helper.assertTrue(FluidPipeBlockEntity.BOOST_TRANSFER_AMOUNT
+                        == FluidPipeBlockEntity.UPSTREAM_DEFAULT_TRANSFER_AMOUNT * 100L,
+                "Boosted fluid amount must preserve the upstream one-hundred-times multiplier");
+
+        fluidPipe.serverTick(helper.getLevel());
+        helper.assertTrue(fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY,
+                "Boosted extraction must fill the complete four-bucket local Fluid Pipe buffer");
+        helper.assertTrue(source.getFluidStorage().amount() == 400_000L - FluidPipeBlockEntity.CAPACITY,
+                "The Booster must extract up to the local buffer capacity in one extraction cycle");
+        helper.assertTrue(booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "Filling the internal buffer is not a completed delivery and must not spend energy");
+
+        fluidPipe.serverTick(helper.getLevel());
+        helper.assertTrue(fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY
+                        && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "A completely full destination must block delivery without consuming Booster energy");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(destination.getFluidStorage().extract(WATER, BUCKET, transaction) == BUCKET,
+                    "Freeing one bucket in the destination must succeed");
+            transaction.commit();
+        }
+        fluidPipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY
+                        && fluidPipe.getFluidStorage().amount() == FluidPipeBlockEntity.CAPACITY - BUCKET,
+                "The boosted pipe must use its enlarged transfer budget to refill the freed bucket");
+        helper.assertTrue(booster.getStoredEnergy() == 0L,
+                "Exactly 32 energy must be spent after successful boosted fluid delivery");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(destination.getFluidStorage().extract(WATER, BUCKET, transaction) == BUCKET,
+                    "The destination must free another bucket for the unboosted regression");
+            transaction.commit();
+        }
+        fluidPipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getFluidStorage().amount()
+                        == PumpBlockEntity.FLUID_CAPACITY - BUCKET + FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "After the Booster charge is exhausted, Fluid Pipe must return to its existing 8,100-droplet tick limit");
+        helper.assertTrue(fluidPipe.getFluidStorage().amount()
+                        == FluidPipeBlockEntity.CAPACITY - BUCKET - FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "Unboosted fluid transfer must retain the remaining buffered amount");
+
+        helper.setBlock(boosterPos, Blocks.AIR);
+        helper.assertTrue(!fluidPipe.isBoostAvailable(helper.getLevel()),
+                "Removing the Booster must invalidate the Fluid Pipe's cached boost link");
+        helper.succeed();
+    }
+
+    @GameTest
     public void pipeBoosterAcceleratesOnlySuccessfulItemPipeDelivery(GameTestHelper helper) {
         BlockPos samplePos = new BlockPos(4, 4, 4);
         for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
