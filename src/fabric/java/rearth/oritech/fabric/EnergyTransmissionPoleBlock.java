@@ -47,8 +47,7 @@ public final class EnergyTransmissionPoleBlock extends HorizontalDirectionalBloc
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(ASSEMBLED, COLOR);
+        builder.add(BlockStateProperties.HORIZONTAL_FACING, ASSEMBLED, COLOR);
     }
 
     @Nullable
