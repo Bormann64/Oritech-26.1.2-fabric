@@ -62,7 +62,8 @@ public final class FabricClientZiplineEffects {
     private static void spawnParticles(Player player) {
         var random = player.level().getRandom();
         double speed = player.getDeltaMovement().length();
-        if (speed < 0.1 || random.nextFloat() >= speed / 2.0) return;
+        if (speed < 0.1 || random.nextFloat() >= speed / 2.0
+                || !OritechFabricClientConfig.spawnParticle(random)) return;
 
         double wireY = player.getY() + FabricClientZiplineHandler.HANG_OFFSET + 0.38;
         var velocity = player.getDeltaMovement();
