@@ -304,6 +304,10 @@ public final class OritechFabricContent {
             "superconductor_duct", SuperConductorDuctBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
 
+    public static final Block ITEM_FILTER_BLOCK = registerBlock(
+            "item_filter", ItemFilterBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+
     public static final Block ITEM_PIPE_BLOCK = registerBlock(
             "item_pipe", ItemPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
     public static final Block FRAMED_ITEM_PIPE_BLOCK = registerBlock(
@@ -406,6 +410,10 @@ public final class OritechFabricContent {
                     ITEM_PIPE_BLOCK, ITEM_PIPE_CONNECTION_BLOCK,
                     FRAMED_ITEM_PIPE_BLOCK, FRAMED_ITEM_PIPE_CONNECTION_BLOCK,
                     TRANSPARENT_ITEM_PIPE_BLOCK, TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK).build());
+
+    public static final BlockEntityType<ItemFilterBlockEntity> ITEM_FILTER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_filter"),
+            FabricBlockEntityTypeBuilder.create(ItemFilterBlockEntity::new, ITEM_FILTER_BLOCK).build());
 
     public static final BlockEntityType<PipeBoosterBlockEntity> PIPE_BOOSTER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pipe_booster"),
@@ -749,6 +757,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> ContainerStorage.of(pipe.getAutomationInventory(), side),
                 ITEM_PIPE_TYPE);
+        ItemStorage.SIDED.registerForBlockEntity(
+                (filter, side) -> filter.getItemStorage(),
+                ITEM_FILTER_TYPE);
         EnergyStorage.SIDED.registerForBlockEntity(
                 (booster, side) -> booster.getEnergyStorage(),
                 PIPE_BOOSTER_TYPE);

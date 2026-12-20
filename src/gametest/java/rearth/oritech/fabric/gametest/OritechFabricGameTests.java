@@ -80,6 +80,9 @@ import rearth.oritech.fabric.OritechFabricWrench;
 import rearth.oritech.fabric.OritechFabricConfig;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
+import rearth.oritech.fabric.ItemFilterBlock;
+import rearth.oritech.fabric.ItemFilterBlockEntity;
+import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemPipeNetworkCache;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.PipeTransferBackoff;
@@ -425,6 +428,67 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
         helper.assertTrue(thinWidth < thickWidth && thickWidth < framedWidth && framedWidth == 1.0,
                 "Pipe geometry must preserve the original thin, thick-transparent and full-cube framed shapes");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemFilterActsAsDirectionalInventoryProxyAndAppliesWhitelistBlacklist(GameTestHelper helper) {
+        BlockPos filterPos = new BlockPos(0, 1, 0);
+        BlockPos backingPos = new BlockPos(1, 1, 0);
+        helper.setBlock(backingPos, Blocks.BARREL);
+        helper.setBlock(filterPos, OritechFabricContent.ITEM_FILTER_BLOCK.defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.EAST));
+
+        ItemFilterBlockEntity filter = helper.getBlockEntity(filterPos, ItemFilterBlockEntity.class);
+        BarrelBlockEntity backing = helper.getBlockEntity(backingPos, BarrelBlockEntity.class);
+        helper.assertTrue(filter != null && backing != null,
+                "Item Filter placement must create its BlockEntity beside the backing barrel");
+
+        ItemStorage.SIDED.registerForBlockEntity((entity, side) -> entity.getItemStorage(),
+                OritechFabricContent.ITEM_FILTER_TYPE);
+        Storage<ItemVariant> proxy = ItemStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(filterPos), Direction.UP);
+        helper.assertTrue(proxy instanceof ItemFilterStorage,
+                "Item Filter must expose its filtered Storage wrapper through Fabric ItemStorage");
+
+        filter.setFilterSettings(new ItemFilterBlockEntity.FilterData(true, true, false,
+                java.util.Map.of(0, new ItemStack(Items.IRON_INGOT))));
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = proxy.insert(ItemVariant.of(Items.IRON_INGOT), 4, transaction);
+            helper.assertTrue(inserted == 4L,
+                    "Whitelist must accept the configured item and forward insertion to the backing inventory");
+            transaction.commit();
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = proxy.insert(ItemVariant.of(Items.DIAMOND), 3, transaction);
+            helper.assertTrue(inserted == 0L,
+                    "Whitelist must reject items that are not present in its filter slots");
+        }
+
+        backing.setItem(1, new ItemStack(Items.DIAMOND, 5));
+        try (Transaction transaction = Transaction.openOuter()) {
+            long extracted = proxy.extract(ItemVariant.of(Items.DIAMOND), 2, transaction);
+            helper.assertTrue(extracted == 2L,
+                    "Item Filter must not apply its insertion rule to extraction from the backing inventory");
+            transaction.commit();
+        }
+        helper.assertTrue(backing.getItem(1).getCount() == 3
+                        && backing.getItem(0).getCount() == 4,
+                "Accepted insertions and unfiltered extractions must mutate the backing barrel");
+
+        filter.setFilterSettings(new ItemFilterBlockEntity.FilterData(false, false, false,
+                java.util.Map.of(0, new ItemStack(Items.IRON_INGOT))));
+        try (Transaction transaction = Transaction.openOuter()) {
+            long blocked = proxy.insert(ItemVariant.of(Items.IRON_INGOT), 1, transaction);
+            helper.assertTrue(blocked == 0L,
+                    "Blacklist must reject its configured item");
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            long accepted = proxy.insert(ItemVariant.of(Items.DIAMOND), 2, transaction);
+            helper.assertTrue(accepted == 2L,
+                    "Blacklist must allow items that are not present in its filter slots");
+            transaction.commit();
+        }
         helper.succeed();
     }
 

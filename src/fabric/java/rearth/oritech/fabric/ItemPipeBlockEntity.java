@@ -233,6 +233,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             List<ItemPipeNetworkCache.Target> targets,
             int transferAmount
     ) {
+        // Item Filter is an insertion gate in front of an existing inventory.
+        // When a pipe extracts through it, unwrap the backend so SlottedStorage
+        // windows and the upstream source-side extraction behavior are preserved.
+        if (source instanceof ItemFilterStorage filterStorage) {
+            source = filterStorage.getBackingStorage();
+            if (source == null) return new SourceTransferResult(0L, false);
+        }
+
         if (source instanceof SlottedStorage<?> rawSlottedSource) {
             @SuppressWarnings("unchecked")
             SlottedStorage<ItemVariant> slottedSource =
