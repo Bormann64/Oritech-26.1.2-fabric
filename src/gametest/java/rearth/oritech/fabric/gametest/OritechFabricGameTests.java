@@ -2631,7 +2631,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest(timeoutTicks = 400)
+    @GameTest(maxTicks = 400)
     public void energyPipeCacheRebuildsAfterPhysicalChunkUnloadAndReload(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos testOrigin = helper.absolutePos(BlockPos.ZERO);
