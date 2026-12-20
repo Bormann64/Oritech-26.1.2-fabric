@@ -52,6 +52,13 @@ tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.Client
     useXVFB = true
 }
 
+// Loom's generated task includes the dedicated gametest source set/mod, unlike
+// the production task above. Run the actual client-side test entrypoint here.
+tasks.named("runClientGameTest") {
+    useXvfb.set(true)
+    jvmArgs("-Doritech.visual.screenshotDirectory=${clientVisualScreenshotDirectory}")
+}
+
 dependencies {
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     productionRuntimeMods "teamreborn:energy:${energy_api_version}"

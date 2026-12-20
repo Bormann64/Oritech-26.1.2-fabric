@@ -96,7 +96,9 @@ jobs:
           grep -qi "llvmpipe" build/client-test-artifacts/mesa-renderer.txt
       - name: Make wrapper executable
         run: chmod +x ./gradlew
-      - name: Run production Minecraft client GameTests
+      - name: Run actual Minecraft client GameTests
+        run: ./gradlew runClientGameTest --stacktrace
+      - name: Smoke-test production remapped Minecraft client
         run: ./gradlew runProductionClientGameTest --stacktrace
       - name: Verify client screenshots
         if: always()
@@ -113,6 +115,6 @@ jobs:
           name: oritech-fabric-client-visual
           path: |
             build/client-test-artifacts/**
-            build/runClientGameTest/**
+            build/run/clientGameTest/**
             run/**
           if-no-files-found: warn
