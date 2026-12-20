@@ -3,9 +3,9 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последняя зелёная проверенная кодовая ревизия:** `bdd4743e697c233881089f834e737db9f6c66c9a` (Actions [#414](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830): success, `BUILD SUCCESSFUL in 53s`, 74/74 required GameTests).
-**Последний кодовый HEAD:** `bdd4743e697c233881089f834e737db9f6c66c9a` (framed/transparent Item Pipe variants).
-**Последний CI:** Actions [#414](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830) для `bdd4743` завершился **success**: `BUILD SUCCESSFUL in 53s`, `74 GAME TESTS COMPLETE`, `All 74 required tests passed`.
+**Последняя зелёная проверенная кодовая ревизия:** `b5e204ff1cdb5202e64cacdf2e0effea9e899c04` (Actions [#419](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674469187): success, `BUILD SUCCESSFUL in 1m 9s`, 76/76 required GameTests).
+**Последний кодовый HEAD:** `b5e204ff1cdb5202e64cacdf2e0effea9e899c04` (Item Filter backend + persistence/pipe integration tests; implementation `d2b4e03`).
+**Последний CI:** Actions [#419](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674469187) для `b5e204f` завершился **success**: `BUILD SUCCESSFUL in 1m 9s`, `76 GAME TESTS COMPLETE IN 4.341 s`, `All 76 required tests passed`.
 **Предыдущий запуск:** Actions [#411](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50670704734) для `a6a6cfe` завершился failure из-за отсутствующего в runtime item tag `oritech:plating`; проблема исправлена добавлением тега в curated runtime patterns и подтверждена успешным #412.
 **Предыдущая зелёная ревизия:** `7c317719fe9b7e24adb2c640464351efe3d2c69a`, Actions #412 success, 72/72 required GameTests.
 **Предыдущий запуск:** Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для `a00433c` завершился failure на `compileGametestJava`: тест вызывал protected `BlockBehaviour.getShape` через поля, объявленные типом `Block`. Исправлено в `bdd4743`: доступ к форме выполняется через явный `ItemPipeBlock` cast; геометрические assertions сохранены.
@@ -14,10 +14,10 @@
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #414 — 50672813830](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830), commit `bdd4743e697c233881089f834e737db9f6c66c9a`.
+Последний проверенный запуск: [Actions run #419 — 50674469187](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674469187), commit `b5e204ff1cdb5202e64cacdf2e0effea9e899c04`.
 
 Результат:
-- workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 53s`;
+- workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 1m 9s`;
 - production Java, клиентская часть и GameTest source set скомпилированы;
 - серверный GameTest сообщил: **`74 GAME TESTS COMPLETE IN 3.195 s`** и **`All 74 required tests passed`**;
 - в этом запуске больше нет предупреждений `Found mismatched block entity`: обычные pipe segments теперь действительно обычные `Block`, а BlockEntity создают только interface variants;
@@ -60,7 +60,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - **Нефтепереработка:** Refinery и Refinery Chamber Modules.
 - **Добыча:** Pump и pump trunk.
 - **Генерация мира:** resource nodes, oil spring и uranium patch.
-- **Логистика предметов:** Item Pipe, framed/transparent variants и их интерфейсные соединения, duct, оконный обход больших хранилищ, серверная логика Pipe Booster и Wrench для ручного переключения pipe/inventory connections; Item Filter и Smart Splitter пока отсутствуют.
+- **Логистика предметов:** Item Pipe, framed/transparent variants и интерфейсные соединения, duct, оконный обход больших хранилищ, Pipe Booster/Wrench; Item Filter имеет серверный backend (направленный inventory proxy, whitelist/blacklist и persistence), но GUI/network payload и survival-доступ пока не перенесены; Smart Splitter отсутствует.
 
 Точный список зарегистрированных блоков, предметов, BlockEntity, жидкостей и рецептов сверять в первую очередь с `OritechFabricContent.java`, `OritechFabricFluids.java`, `OritechFabricWorldgen.java` и соответствующими классами.
 
@@ -121,6 +121,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 53. Energy Transmission Pole SavedData disk reload: две независимые network components с буферами 15 000 и 23 000 FE сохраняют топологию и разные amounts через SavedDataStorage.saveAndJoin() и независимое повторное чтение с диска.
 54. Energy Transmission Pole output transfer: server tick обнаруживает соседний Pump через Team Reborn sided lookup, передаёт принятые 1 000 FE и списывает ровно столько из общей pole network.
 55. Energy Transmission Pole machine-core sided capability: после multiblock assembly обычные стороны USED core вставляют энергию в shared network, а заданная pole output side только извлекает её.
+56. Item Filter backend: Fabric ItemStorage proxy проксирует направленную соседнюю inventory, проверяет whitelist/blacklist при insert, пропускает extract; Item Pipe может извлекать через фильтр. Проверены сохранение filter flags/entries и pipe source path.
 41. Energy Pipe Wrench player `useOn`: mock ServerPlayer faces the active cable arm, the actual item path selects the ray-hit east side, toggles it, applies the eight-tick cooldown, rejects a use during cooldown, and reconnects after cooldown expiry; the test also checks the registered `wrench_turn` sound event ID.
 42. Energy Pipe Wrench adjacent-block and Shift-break path: clicking the neighboring Booster's opposite face resolves the pipe face correctly; Shift-useOn removes the pipe and drops its item.
 43. Energy Pipe physical chunk lifecycle: a remote forced chunk is saved, unforced and allowed to unload; actual Fabric BlockEntity unload/load events are required for the interface, then the test checks the 2 345 FE buffer, a fresh network snapshot, its endpoint, and a live sided storage lookup.
@@ -172,7 +173,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Оригинальная NeoForge-часть: **509 Java-файлов**; фактически компилируемая Fabric-часть: **68 Java-файлов**; серверные GameTests собраны в одном Java-файле (26 явно аннотированных методов `@GameTest`).
 - В src/main/resources находится **928 JSON-файлов**, в src/generated/resources — **2027 JSON-файлов**. Наличие ресурса в дереве не означает, что он попадает в Fabric runtime: Gradle-фильтры продолжают действовать.
 - Fabric уже содержит базовые реализации машин, жидкостной подсистемы, Pump/Refinery и трёх worldgen features. Они имеют разный уровень полноты; считать перенос завершённым только по наличию класса нельзя.
-- В текущий runtime recipe allowlist включены только foundry, assembler, pulverizer, fragment_forge, refinery, centrifuge. Отключены деревья atomicforge, biogen, deepdrill, fuelgen, industrial_chiller, laser, lavagen, particle, reactorgen, steamgen.
+- В текущий runtime recipe allowlist включены только foundry, assembler, pulverizer, fragment_forge, refinery, centrifuge. Отключены деревья atomicforge, biogen, deepdrill, fuelgen, industrial_chiller, laser, lavagen, particle, reactorgen, steamgen. Recipe Item Filter намеренно не включён до реализации GUI и безопасного пользовательского редактирования фильтра.
 - Из тегов oritech в runtime сейчас разрешены только resource nodes, cutter logs/leaves и pump infinite fluids. Остальные оригинальные теги, loot tables и advancements в основном исключены, за исключением отдельных curated ресурсов.
 - В оригинальном реестре заметно больше контента, чем сейчас зарегистрировано в Fabric: дополнительные генераторы (bio/lava/fuel/steam/solar), Atomic Forge и Industrial Chiller, reactor, accelerator, arcane/augmenter machines, storage и расширенные pipe-компоненты. Их ресурсы и рецепты нельзя включать глобально до переноса соответствующих registry entries.
 
@@ -215,7 +216,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Порядок Item Pipe targets соответствует оригиналу: endpoints сортируются по Manhattan distance от интерфейса; Item Pipe не вращает target cursor. Round-robin используется в Fluid Pipe и оригинальном Energy Pipe, но не должен добавляться в Item Pipe как несовпадающая с upstream механика.
 - Adversarial GameTest Item Pipe проверяет источник, который симулирует полный объём, успешно выполняет первое частичное извлечение, а затем возвращает половину второго; root transaction откатывает обе вставки и восстанавливает исходный source stack. Actions #332 прошёл со всеми 34 required GameTests.
 - Визуальное перемещение предметов/частиц пока не реализовано; реальный клик игрока (`useWithoutItem`) для переключения EXTRACT не симулируется в GameTest, хотя изменение состояния через метод интерфейса покрыто тестами.
-- Framed/transparent Item Pipe variants перенесены и подтверждены Actions #414; Item Filter и Smart Splitter остаются неперенесёнными.
+- Framed/transparent Item Pipe variants перенесены и подтверждены Actions #414. Item Filter имеет серверный backend, но не является завершённой игровой функцией до добавления меню/экрана, C2S payload, BlockItem и curated recipe. Smart Splitter остаётся неперенесённым.
 
 ## 7. Следующий этап разработки
 
@@ -265,9 +266,20 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Actions #413 завершился failure на компиляции GameTest source set только из-за вызова protected `getShape` через поля content-типа `Block`. В commit `bdd4743e697c233881089f834e737db9f6c66c9a` тестовые вызовы приведены к `ItemPipeBlock` type; геометрические assertions не ослаблялись.
 - Actions [#414](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830) для `bdd4743` завершился **success**: `BUILD SUCCESSFUL in 53s`, **74/74 required GameTests passed** (`74 GAME TESTS COMPLETE IN 3.195 s`).
 
-### Следующий inventory pass
+### Item Filter — серверный backend перенесён и подтверждён
 
-- Следующий этап — отдельный inventory-pass и перенос Item Filter: сверить оригинальные filter matching, persistence, GUI/network payload и Fabric inventory adapter; до завершения реализации и тестов не включать его recipes. Smart Splitter оставить отдельной следующей подсистемой.
+- Кодовая реализация: commit `d2b4e03ad297b59d0f410881c9f715960d1466eb`; расширение GameTests: `b5e204ff1cdb5202e64cacdf2e0effea9e899c04`.
+- Зарегистрирован исходный блок `oritech:item_filter` с `FACING`, цветами `orange`, `diamond`, `camo`, `fluxite`, `white`, `industrial`, `netherite`, `redstone`, `sculk` и направленной геометрией исходного корпуса.
+- `ItemFilterBlockEntity` хранит `useWhitelist`, `useNbt`, `useComponents` и 12 ячеек filter items в BlockEntity data. Fabric `ItemFilterStorage` выступает proxy к инвентарю перед фильтром: `insert` применяет оригинальные whitelist/blacklist, item type, components patch и Custom Data matching; `extract` проходит напрямую.
+- Item Pipe видит фильтр как inventory endpoint через `ItemStorage.SIDED`. При извлечении из фильтра Item Pipe разворачивает proxy до backing Storage, чтобы не терять `SlottedStorage` и исходный обход больших хранилищ окнами по 8 слотов.
+- GameTests проверяют whitelist acceptance/rejection, blacklist acceptance/rejection, extraction pass-through, сериализацию фильтра через `saveWithFullMetadata` / `loadStatic` и извлечение Item Pipe из бочки через Item Filter с пустым whitelist.
+- Actions [#418](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674184789) подтвердил backend: 75/75 тестов. Actions [#419](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50674469187) после добавления persistence и pipe-through tests завершился **success**: `BUILD SUCCESSFUL in 1m 9s`, **76/76 required GameTests** (`76 GAME TESTS COMPLETE IN 4.341 s`).
+- Это backend-only milestone, не готовая игровая функция: BlockItem, recipe, loot/runtime allowlist, creative tab, MenuType/Screen, GUI-open sync и serverbound filter payload пока не реализованы. Без GUI нельзя менять default whitelist с пустым списком; предмет фильтра пока не выдаётся игроку. Опциональная совместимость с FTB Filter System также не переносилась.
+
+### Следующий этап
+
+- Закончить Item Filter как игровую функцию: menu/screen (сетка 4×3, ghost slots, whitelist/blacklist, NBT/components), безопасный serverbound payload с проверкой открытого menu/дистанции/позиции, clientbound initial sync; затем BlockItem, creative tab, curated recipe/loot/advancement и соответствующие GameTests.
+- После полного Item Filter вернуться к отдельному Smart Splitter inventory pass; не смешивать его с фильтром, поскольку это самостоятельная BlockEntity/GUI/network подсистема.
 - Остальные recipe trees машин остаются отфильтрованными. Визуальные клиентские проверки и Athena CTM rendering новых plating blocks не подтверждены dedicated-server GameTests.
 
 ## 8. Непереговорные правила работы
