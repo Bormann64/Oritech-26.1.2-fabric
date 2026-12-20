@@ -6,6 +6,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
@@ -17,6 +18,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
@@ -377,6 +379,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getBlockEntity(new BlockPos(1, 0, 2), BarrelBlockEntity.class);
         helper.assertTrue(source != null && destination != null,
                 "Both barrel block entities must be present before pipe placement");
+        boolean sourceIsContainer = source instanceof Container;
+        boolean sourceHasItemStorage = ItemStorage.SIDED.find(
+                helper.getLevel(), new BlockPos(0, 0, 0), Direction.EAST) != null;
+        helper.assertTrue(sourceIsContainer || sourceHasItemStorage,
+                "The adjacent barrel must expose an item inventory (Container=" + sourceIsContainer
+                        + ", ItemStorage=" + sourceHasItemStorage + ")");
 
         ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
         BlockPos interfacePos = new BlockPos(1, 0, 0);
