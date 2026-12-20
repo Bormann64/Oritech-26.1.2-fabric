@@ -32,6 +32,8 @@ import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
+import rearth.oritech.fabric.FluidPipeBlock;
+import rearth.oritech.fabric.FluidPipeConnectionBlock;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
@@ -867,6 +869,160 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
+    @GameTest
+    public void fluidPipeInterfaceTracksSixIndependentExtractSides(GameTestHelper helper) {
+        BlockPos interfacePos = new BlockPos(3, 3, 3);
+        for (Direction side : Direction.values()) {
+            helper.setBlock(interfacePos.relative(side), OritechFabricContent.PUMP_BLOCK);
+        }
+        helper.setBlock(interfacePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        BlockPos absoluteInterfacePos = helper.absolutePos(interfacePos);
+        BlockState interfaceState = helper.getLevel().getBlockState(absoluteInterfacePos);
+        helper.assertTrue(interfaceState.getBlock() instanceof FluidPipeConnectionBlock,
+                "A Fluid Pipe next to a fluid handler must promote to its dedicated interface block");
+
+        FluidPipeConnectionBlock interfaceBlock =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(interfaceBlock.toggleExtractSide(
+                            helper.getLevel(), absoluteInterfacePos, side),
+                    "Every connected fluid handler side must be independently switchable to EXTRACT: " + side);
+            interfaceState = helper.getLevel().getBlockState(absoluteInterfacePos);
+            for (Direction checkedSide : Direction.values()) {
+                int expected = interfaceBlock.isSideExtracting(interfaceState, checkedSide)
+                        ? FluidPipeConnectionBlock.EXTRACT : FluidPipeBlock.CONNECTION;
+                helper.assertTrue(interfaceState.getValue(FluidPipeBlock.property(checkedSide)) == expected,
+                        "Changing " + side + " must not alter the state on " + checkedSide);
+            }
+        }
+
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(interfaceBlock.isSideExtracting(
+                            helper.getLevel().getBlockState(absoluteInterfacePos), side),
+                    "All six directions must retain their independently selected EXTRACT state");
+        }
+
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(interfaceBlock.toggleExtractSide(
+                            helper.getLevel(), absoluteInterfacePos, side),
+                    "Every EXTRACT side must be switchable back to CONNECTION: " + side);
+        }
+        interfaceState = helper.getLevel().getBlockState(absoluteInterfacePos);
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(interfaceState.getValue(FluidPipeBlock.property(side)) == FluidPipeBlock.CONNECTION,
+                    "Toggling all sides off must restore ordinary connections");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeExtractsOnlyFromSelectedExtractSides(GameTestHelper helper) {
+        BlockPos interfacePos = new BlockPos(2, 2, 2);
+        BlockPos westSourcePos = interfacePos.relative(Direction.WEST);
+        BlockPos northSourcePos = interfacePos.relative(Direction.NORTH);
+        helper.setBlock(westSourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(northSourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(interfacePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity westSource =
+                helper.getBlockEntity(westSourcePos, PumpBlockEntity.class);
+        PumpBlockEntity northSource =
+                helper.getBlockEntity(northSourcePos, PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe =
+                helper.getBlockEntity(interfacePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(westSource != null && northSource != null && pipe != null,
+                "Both source Pumps and the Fluid Pipe interface must have BlockEntities");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(westSource.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
+                    "The west source must receive its test fluid");
+            helper.assertTrue(northSource.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
+                    "The north source must receive its test fluid");
+            transaction.commit();
+        }
+
+        BlockPos absoluteInterfacePos = helper.absolutePos(interfacePos);
+        FluidPipeConnectionBlock interfaceBlock =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), absoluteInterfacePos, Direction.WEST),
+                "The west side must be configured as an extraction source");
+
+        BlockState state = helper.getLevel().getBlockState(absoluteInterfacePos);
+        helper.assertTrue(interfaceBlock.isSideExtracting(state, Direction.WEST)
+                        && !interfaceBlock.isSideExtracting(state, Direction.NORTH),
+                "Only the selected west side may be configured for extraction");
+
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(pipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "One ordinary extraction cycle must fill the pipe by its existing 8,100-droplet budget");
+        helper.assertTrue(westSource.getFluidStorage().amount() == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The selected EXTRACT side must be the only side that drains fluid");
+        helper.assertTrue(northSource.getFluidStorage().amount() == 20_000L,
+                "A neighboring CONNECTION side must never be used as an extraction source");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeDoesNotRouteIntoExtractingInterfaces(GameTestHelper helper) {
+        BlockPos sourcePos = new BlockPos(0, 1, 1);
+        BlockPos firstPipePos = new BlockPos(1, 1, 1);
+        BlockPos middlePipePos = new BlockPos(2, 1, 1);
+        BlockPos lastPipePos = new BlockPos(3, 1, 1);
+        BlockPos fullConnectionPos = new BlockPos(2, 1, 0);
+        BlockPos extractOnlyConnectionPos = new BlockPos(4, 1, 1);
+
+        helper.setBlock(sourcePos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(fullConnectionPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(extractOnlyConnectionPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(firstPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(middlePipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(lastPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity source = helper.getBlockEntity(sourcePos, PumpBlockEntity.class);
+        PumpBlockEntity fullConnection = helper.getBlockEntity(fullConnectionPos, PumpBlockEntity.class);
+        PumpBlockEntity extractOnlyConnection =
+                helper.getBlockEntity(extractOnlyConnectionPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity firstPipe = helper.getBlockEntity(firstPipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(source != null && fullConnection != null && extractOnlyConnection != null && firstPipe != null,
+                "The source, network interfaces and both output candidates must exist");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(source.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
+                    "The extraction source must contain water");
+            helper.assertTrue(fullConnection.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY,
+                    "The ordinary CONNECTION endpoint must start full and reject further fluid");
+            transaction.commit();
+        }
+
+        FluidPipeConnectionBlock interfaceBlock =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(firstPipePos), Direction.WEST),
+                "The first interface must mark the source side as EXTRACT");
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(lastPipePos), Direction.EAST),
+                "The last interface must mark the remote pump as an EXTRACT-only source");
+
+        firstPipe.serverTick(helper.getLevel());
+        helper.assertTrue(firstPipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The first cycle must stage fluid from the selected source into the pipe buffer");
+
+        firstPipe.serverTick(helper.getLevel());
+        helper.assertTrue(firstPipe.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "A full ordinary output must leave the staged fluid in the pipe buffer");
+        helper.assertTrue(extractOnlyConnection.getFluidStorage().amount() == 0L,
+                "A remote EXTRACT interface must not be treated as an output target");
+        helper.assertTrue(source.getFluidStorage().amount()
+                        == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The originally drained source must not receive its extracted fluid back");
+        helper.succeed();
+    }
+
     @GameTest
     public void fluidPipeBoosterAcceleratesOnlySuccessfulFluidDelivery(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
@@ -890,6 +1046,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
         helper.assertTrue(source != null && fluidPipe != null && destination != null && booster != null,
                 "Source Pump, Fluid Pipe segments, destination Pump and Booster must all be present");
+
+        FluidPipeConnectionBlock sourceInterface =
+                (FluidPipeConnectionBlock) OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(sourceInterface.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(fluidPipePos), Direction.WEST),
+                "The Booster regression source must be explicitly configured as an EXTRACT interface");
 
         try (Transaction transaction = Transaction.openOuter()) {
             helper.assertTrue(source.getFluidStorage().insert(WATER, 400_000L, transaction) == 400_000L,

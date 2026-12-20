@@ -112,9 +112,14 @@ public final class FluidPipeBlockEntity extends BlockEntity {
             return;
         }
 
-        // Pull only from directly adjacent machines/tanks. Pipe segments are
-        // network nodes and each manages its own buffer independently.
+        // Only a dedicated interface can pull from machines, and only through
+        // sides explicitly marked EXTRACT. Plain pipe segments remain relay nodes.
+        BlockState pipeState = level.getBlockState(worldPosition);
+        if (!(pipeState.getBlock() instanceof FluidPipeConnectionBlock interfaceBlock)) return;
+
         for (Direction side : Direction.values()) {
+            if (!interfaceBlock.isSideExtracting(pipeState, side)) continue;
+
             BlockPos sourcePos = worldPosition.relative(side);
             if (level.getBlockEntity(sourcePos) instanceof FluidPipeBlockEntity) continue;
 
@@ -153,12 +158,18 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         while (!queue.isEmpty() && visitedPipes.size() <= MAX_NETWORK_NODES) {
             BlockPos current = queue.removeFirst();
 
+            BlockState currentState = level.getBlockState(current);
             for (Direction side : Direction.values()) {
                 BlockPos neighborPos = current.relative(side);
                 if (level.getBlockEntity(neighborPos) instanceof FluidPipeBlockEntity) {
                     if (visitedPipes.add(neighborPos)) queue.addLast(neighborPos);
                     continue;
                 }
+
+                // An EXTRACT interface is a source-only port. Never route
+                // fluid back into a machine side configured to be drained.
+                if (currentState.getBlock() instanceof FluidPipeConnectionBlock interfaceBlock
+                        && interfaceBlock.isSideExtracting(currentState, side)) continue;
 
                 // A machine can expose different handlers on different faces
                 // (for example Refinery input on top and output elsewhere).

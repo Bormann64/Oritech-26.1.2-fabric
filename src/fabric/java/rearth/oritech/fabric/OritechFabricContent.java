@@ -212,6 +212,9 @@ public final class OritechFabricContent {
 
     public static final Block FLUID_PIPE_BLOCK = registerBlock(
             "fluid_pipe", FluidPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
+    public static final Block FLUID_PIPE_CONNECTION_BLOCK = registerBlock(
+            "fluid_pipe_connection", FluidPipeConnectionBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
     public static final Block PUMP_BLOCK = registerBlock(
             "pump", PumpBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
@@ -274,7 +277,8 @@ public final class OritechFabricContent {
 
     public static final BlockEntityType<FluidPipeBlockEntity> FLUID_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fluid_pipe"),
-            FabricBlockEntityTypeBuilder.create(FluidPipeBlockEntity::new, FLUID_PIPE_BLOCK).build());
+            FabricBlockEntityTypeBuilder.create(
+                    FluidPipeBlockEntity::new, FLUID_PIPE_BLOCK, FLUID_PIPE_CONNECTION_BLOCK).build());
 
     public static final BlockEntityType<PumpBlockEntity> PUMP_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pump"),
