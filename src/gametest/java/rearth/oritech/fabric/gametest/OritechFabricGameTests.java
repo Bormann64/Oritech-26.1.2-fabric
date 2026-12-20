@@ -19,6 +19,14 @@ import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -2516,6 +2524,172 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(pipe.getStoredEnergy() == 2_345L,
                 "Invalidating transient topology snapshots must not change the saved interface energy buffer");
         helper.succeed();
+    }
+
+
+    @GameTest
+    public void energyPipeWrenchUseOnSelectsRayHitFaceAndHonorsCooldown(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos boosterPos = pipePos.east();
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absolutePipePos = helper.absolutePos(pipePos);
+        BlockState initial = level.getBlockState(absolutePipePos);
+        helper.assertTrue(initial.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && initial.getValue(EnergyPipeBlock.EAST) == 1,
+                "The test requires an active east-facing machine interface before wrench interaction");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(absolutePipePos.getX() + 2.0, absolutePipePos.getY() - 1.12,
+                absolutePipePos.getZ() + 0.5);
+        player.setYRot(90.0F);
+        player.setXRot(0.0F);
+        helper.assertTrue(player.getViewVector(0.0F).x < -0.99,
+                "The mock player must look west from the east side of the cable");
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(absolutePipePos), Direction.EAST, absolutePipePos, false);
+        UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND, hit);
+
+        InteractionResult firstUse = OritechFabricContent.WRENCH_ITEM.useOn(context);
+        BlockState disconnected = level.getBlockState(absolutePipePos);
+        helper.assertTrue(firstUse == InteractionResult.SUCCESS
+                        && disconnected.getBlock() == OritechFabricContent.ENERGY_PIPE_BLOCK
+                        && disconnected.getValue(EnergyPipeBlock.EAST) == 0,
+                "useOn must ray-select the east cable arm and disconnect that exact machine face");
+        helper.assertTrue(player.getCooldowns().isOnCooldown(wrench),
+                "A successful wrench interaction must start the eight-tick item cooldown");
+
+        InteractionResult blockedUse = OritechFabricContent.WRENCH_ITEM.useOn(context);
+        helper.assertTrue(blockedUse == InteractionResult.FAIL
+                        && level.getBlockState(absolutePipePos).getValue(EnergyPipeBlock.EAST) == 0,
+                "A second useOn during cooldown must fail without changing the pipe");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        helper.assertTrue(!player.getCooldowns().isOnCooldown(wrench),
+                "The wrench cooldown must expire after exactly eight cooldown ticks");
+
+        InteractionResult reconnectUse = OritechFabricContent.WRENCH_ITEM.useOn(context);
+        BlockState reconnected = level.getBlockState(absolutePipePos);
+        helper.assertTrue(reconnectUse == InteractionResult.SUCCESS
+                        && reconnected.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && reconnected.getValue(EnergyPipeBlock.EAST) == 1,
+                "The same player ray must reconnect the previously disabled east endpoint after cooldown");
+        helper.assertTrue(OritechFabric.id("wrench_turn")
+                        .equals(BuiltInRegistries.SOUND_EVENT.getKey(OritechFabricContent.WRENCH_TURN_SOUND)),
+                "The successful interaction path must reference the registered wrench-turn sound event");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeWrenchUseOnNeighborAndShiftBreakDropsPipe(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos boosterPos = pipePos.east();
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absolutePipePos = helper.absolutePos(pipePos);
+        BlockPos absoluteBoosterPos = helper.absolutePos(boosterPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+
+        BlockHitResult neighborHit = new BlockHitResult(
+                Vec3.atCenterOf(absoluteBoosterPos), Direction.WEST, absoluteBoosterPos, false);
+        InteractionResult neighborUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, neighborHit));
+        BlockState disconnected = level.getBlockState(absolutePipePos);
+        helper.assertTrue(neighborUse == InteractionResult.SUCCESS
+                        && disconnected.getBlock() == OritechFabricContent.ENERGY_PIPE_BLOCK
+                        && disconnected.getValue(EnergyPipeBlock.EAST) == 0,
+                "Clicking the adjacent Booster's west face must address the pipe's east face");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        player.setShiftKeyDown(true);
+        BlockHitResult pipeHit = new BlockHitResult(
+                Vec3.atCenterOf(absolutePipePos), Direction.UP, absolutePipePos, false);
+        InteractionResult breakUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pipeHit));
+
+        helper.assertTrue(breakUse == InteractionResult.SUCCESS
+                        && level.getBlockState(absolutePipePos).isAir(),
+                "Shift-useOn must break the selected pipe block");
+        boolean droppedPipe = level.getEntitiesOfClass(ItemEntity.class,
+                        new AABB(absolutePipePos).inflate(3.0))
+                .stream().anyMatch(item -> item.getItem().is(OritechFabricContent.ENERGY_PIPE_BLOCK.asItem()));
+        helper.assertTrue(droppedPipe,
+                "Shift-breaking an Energy Pipe with the wrench must drop the pipe item");
+        helper.succeed();
+    }
+
+    @GameTest(timeoutTicks = 400)
+    public void energyPipeCacheRebuildsAfterPhysicalChunkUnloadAndReload(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos testOrigin = helper.absolutePos(BlockPos.ZERO);
+        int chunkX = Math.floorDiv(testOrigin.getX(), 16) + 48;
+        int chunkZ = Math.floorDiv(testOrigin.getZ(), 16) + 48;
+        BlockPos remotePipePos = new BlockPos((chunkX << 4) + 4, 80, (chunkZ << 4) + 4);
+        BlockPos remoteBoosterPos = remotePipePos.north();
+
+        helper.assertTrue(level.setChunkForced(chunkX, chunkZ, true),
+                "The test must acquire a force-load ticket for a remote chunk");
+        level.getChunkAt(remotePipePos);
+        level.setBlock(remoteBoosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK.defaultBlockState(), 3);
+        level.setBlock(remotePipePos, OritechFabricContent.ENERGY_PIPE_BLOCK.defaultBlockState(), 3);
+
+        EnergyPipeBlockEntity originalPipe = (EnergyPipeBlockEntity) level.getBlockEntity(remotePipePos);
+        helper.assertTrue(originalPipe != null && originalPipe.receiveEnergy(2_345L) == 2_345L,
+                "The remote pipe interface must accept energy before being unloaded");
+        EnergyPipeNetworkCache.NetworkSnapshot beforeUnload =
+                EnergyPipeNetworkCache.getNetworkSnapshot(level, remotePipePos);
+        helper.assertTrue(beforeUnload.nodes().contains(remotePipePos)
+                        && beforeUnload.targets().size() == 1,
+                "The first real chunk load must build a snapshot containing its machine endpoint");
+
+        // Flush the chunk's BlockEntity data before removing the only ticket that keeps it loaded.
+        level.getChunkSource().save(true);
+        helper.assertTrue(level.setChunkForced(chunkX, chunkZ, false),
+                "The test must release the remote chunk's force-load ticket");
+
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(!level.hasChunkAt(remotePipePos),
+                        "The remote chunk must become physically unavailable after its ticket is removed"))
+                .thenExecute(() -> {
+                    helper.assertTrue(originalPipe.isRemoved(),
+                            "The original interface BlockEntity must be removed by real chunk unload");
+                    helper.assertTrue(level.setChunkForced(chunkX, chunkZ, true),
+                            "The test must reacquire a force-load ticket to reload the chunk");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(level.hasChunkAt(remotePipePos),
+                        "The remote chunk must become available again after being force-loaded"))
+                .thenExecute(() -> {
+                    EnergyPipeBlockEntity reloadedPipe =
+                            (EnergyPipeBlockEntity) level.getBlockEntity(remotePipePos);
+                    helper.assertTrue(reloadedPipe != null && reloadedPipe != originalPipe,
+                            "Reloading the chunk must construct a new Energy Pipe BlockEntity instance");
+                    helper.assertTrue(reloadedPipe.getStoredEnergy() == 2_345L,
+                            "The interface's committed energy buffer must survive the actual disk unload/reload");
+
+                    EnergyPipeNetworkCache.NetworkSnapshot afterReload =
+                            EnergyPipeNetworkCache.getNetworkSnapshot(level, remotePipePos);
+                    helper.assertTrue(afterReload != beforeUnload
+                                    && afterReload.nodes().contains(remotePipePos)
+                                    && afterReload.targets().size() == 1,
+                            "A physical reload must rebuild a fresh topology snapshot with the machine endpoint");
+                    helper.assertTrue(afterReload.targets().getFirst().resolveStorage(level) != null,
+                            "The rebuilt endpoint must resolve to a live sided energy storage");
+                    level.setChunkForced(chunkX, chunkZ, false);
+                    helper.succeed();
+                });
     }
 
     @Override
