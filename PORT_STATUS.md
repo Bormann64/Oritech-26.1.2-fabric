@@ -4,10 +4,11 @@
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
 **Последняя зелёная проверенная кодовая ревизия:** `7c317719fe9b7e24adb2c640464351efe3d2c69a` (Actions [#412](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50671400180): success, `BUILD SUCCESSFUL`, 72/72 required GameTests).
-**Фактический HEAD кодовой ветки перед documentation-only commit:** `a00433cc7a1685e3c475dab0f17f82424e67273d` (перенос framed/transparent Item Pipe variants; полное дерево проекта восстановлено, 7 906 путей).
-**Последняя попытка CI:** Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для code HEAD `a00433cc7a1685e3c475dab0f17f82424e67273d` — `in_progress`; checkout и setup Java 25 прошли, выполняется `Build Fabric mod`; GameTest итог ещё не подтверждён.
+**Фактический HEAD кодовой ветки перед documentation-only commit:** `bdd4743e697c233881089f834e737db9f6c66c9a` (framed/transparent Item Pipe variants; исправлена компиляция нового geometry GameTest).
+**Последняя попытка CI:** Actions [#414](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830) для code HEAD `bdd4743e697c233881089f834e737db9f6c66c9a` находится в `queued`; итог build/GameTests неизвестен.
 **Предыдущий запуск:** Actions [#411](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50670704734) для `a6a6cfe` завершился failure из-за отсутствующего в runtime item tag `oritech:plating`; проблема исправлена добавлением тега в curated runtime patterns и подтверждена успешным #412.
 **Последняя зелёная ревизия:** `7c317719fe9b7e24adb2c640464351efe3d2c69a`, Actions #412 success, 72/72 required GameTests. Не подменять её ожидающим результатом #413.
+**Предыдущий запуск:** Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для `a00433c` завершился failure на `compileGametestJava`: тест вызывал protected `BlockBehaviour.getShape` через поля, объявленные типом `Block`. Исправлено в `bdd4743`: доступ к форме выполняется через явный `ItemPipeBlock` cast; геометрические assertions сохранены.
 **Важно:** этот документ обновляется отдельным documentation-only commit; workflow не запускается на Markdown-only изменения. При продолжении сначала проверь фактический HEAD и последний Actions run.
 ## 1. Сборка и автоматические игровые тесты
 
@@ -253,16 +254,16 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - GameTest `platingVariantsRegisterWithVanillaBlockTypesAndBlockItems` проверяет точные block/item registry IDs и настоящие vanilla block types для всех 12 вариантов. Тест базовых блоков и item tag сохранён без ослабления.
 - Actions [#412](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50671400180) для `7c31771` завершился **success**: `BUILD SUCCESSFUL in 1m 23s`, **72/72 required GameTests passed**. В логах: `72 GAME TESTS COMPLETE IN 4.888 s` и `All 72 required tests passed`.
 
-### Framed / Transparent Item Pipe variants — код отправлен, CI #413 выполняется
+### Framed / Transparent Item Pipe variants — код отправлен, CI #414 ожидает запуска
 
-- На code HEAD `a00433cc7a1685e3c475dab0f17f82424e67273d` добавлены оригинальные registry IDs `framed_item_pipe`, `framed_item_pipe_connection`, `transparent_item_pipe`, `transparent_item_pipe_connection`. BlockEntity type использует общий `ItemPipeBlockEntity`, как upstream; отдельные транспортные сети и буферы не вводились.
-- Framed-варианты сохраняют full-cube shape/collision и свою пару normal/interface при автоматическом promotion/demotion возле инвентаря. Transparent-варианты сохраняют более толстую форму и собственную пару normal/interface. Базовый Item Pipe переведён на polymorphic variant hooks для выбора семейства во время смены blockstate.
-- Добавлены BlockItems только для двух normal variants (connection blocks остаются без Item как в оригинале), предметы включены в Machines creative tab, четыре блока variants добавлены в Wrench mining rules.
-- Использованы существующие blockstate/model/item/loot assets. В curated runtime patterns включены исходные recipes `item_pipe`, `item_pipe_duct`, `framed_item_pipe`, `transparent_item_pipe`, четыре loot tables variant blocks и четыре recipe advancements.
-- Рецепт transparent pipe использует `#c:glass_blocks`; так как этот item tag отсутствовал в Fabric runtime, добавлен отдельный additive tag с vanilla glass, tinted glass и stained glass. Другие common tags не включались.
-- Добавлены два GameTests: регистрация/ID, promotion/demotion normal↔interface обеих семейств, shared ItemPipeBlockEntity, различие thin/thick/full-cube geometry; смешанная сеть normal → framed → transparent → barrel.
-- Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для `a00433c` находится в `in_progress`. Результат сборки и число passed/failed GameTests пока неизвестны; не считать перенос завершённым до итогового лога.
-- **Остаётся отдельным этапом:** Item Filter и Smart Splitter. Они имеют собственные BlockEntity и механику фильтрации/маршрутизации, поэтому не включались в текущую реализацию.
+- На code HEAD `a00433cc7a1685e3c475dab0f17f82424e67273d` добавлены исходные IDs `framed_item_pipe`, `framed_item_pipe_connection`, `transparent_item_pipe`, `transparent_item_pipe_connection`. Все шесть normal/interface блоков зарегистрированы в общем `ITEM_PIPE_TYPE` и используют общий `ItemPipeBlockEntity`, как upstream.
+- Framed-варианты сохраняют full-cube shape/collision и свою пару normal/interface при promotion/demotion возле инвентаря. Transparent-варианты сохраняют более толстую форму и собственную пару normal/interface. Базовый Item Pipe использует polymorphic hooks, чтобы автоматическая смена blockstate не возвращала variant к базовому семейству.
+- Для normal variants зарегистрированы BlockItems; interface blocks остаются без собственных BlockItems как в оригинале. Предметы добавлены в Machines creative tab, все четыре новых блока добавлены в Wrench mining rules.
+- Использованы существующие blockstate/model/item/loot assets. В curated runtime patterns включены исходные recipes `item_pipe`, `item_pipe_duct`, `framed_item_pipe`, `transparent_item_pipe`, четыре loot tables framed/transparent normal/interface blocks и четыре recipe advancements.
+- Transparent recipe использует `#c:glass_blocks`; поскольку item tag отсутствовал в Fabric resource set, добавлен аддитивный `data/c/tags/item/glass_blocks.json` с vanilla glass, tinted glass и stained glass.
+- Добавлены два GameTests: регистрация/IDs, promotion/demotion normal↔interface для обеих семей, shared ItemPipeBlockEntity и thin/thick/full-cube geometry; смешанная сеть normal → framed → transparent → barrel.
+- Actions #413 завершился failure на компиляции GameTest source set только из-за вызова protected `getShape` через поля content-типа `Block`. В commit `bdd4743e697c233881089f834e737db9f6c66c9a` тестовые вызовы приведены к `ItemPipeBlock` type; геометрические assertions не ослаблялись.
+- Actions [#414](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672813830) для `bdd4743` находится в `queued`; результат сборки и число passed/failed GameTests ещё неизвестны. Не считать этап завершённым до успешного лога.
 
 ### Следующий inventory pass
 
