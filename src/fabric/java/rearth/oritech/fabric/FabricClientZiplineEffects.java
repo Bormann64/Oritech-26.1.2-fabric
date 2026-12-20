@@ -1,7 +1,6 @@
 package rearth.oritech.fabric;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +39,7 @@ public final class FabricClientZiplineEffects {
         while (iterator.hasNext()) {
             Map.Entry<UUID, FabricZiplineSoundInstance> entry = iterator.next();
             if (!activePlayers.contains(entry.getKey()) || entry.getValue().isStopped()) {
-                entry.getValue().stop();
+                Minecraft.getInstance().getSoundManager().stop(entry.getValue());
                 iterator.remove();
             }
         }
@@ -80,7 +79,10 @@ public final class FabricClientZiplineEffects {
     }
 
     private static void stopAllSounds() {
-        for (SoundInstance sound : ACTIVE_SOUNDS.values()) sound.stop();
+        Minecraft minecraft = Minecraft.getInstance();
+        for (FabricZiplineSoundInstance sound : ACTIVE_SOUNDS.values()) {
+            minecraft.getSoundManager().stop(sound);
+        }
         ACTIVE_SOUNDS.clear();
     }
 }
