@@ -32,7 +32,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 ServerPlayer player = server.getPlayerList().getPlayers().stream()
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
-                ServerLevel level = player.serverLevel();
+                ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().relative(player.getDirection(), 2);
 
                 level.setBlock(pos, OritechFabricContent.ITEM_FILTER_BLOCK.defaultBlockState(), 3);
