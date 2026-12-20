@@ -92,6 +92,10 @@ tasks.withType(ProcessResources).configureEach {
     // and Pump; restore the remaining data as their referenced content is ported.
     exclude { details ->
         String resourcePath = details.path
+        if (resourcePath.contains('refinery/lava.json')) {
+            logger.lifecycle("ORITECH_REFINERY_FILTER_PATH='${resourcePath}'")
+            return false
+        }
         if (resourcePath.startsWith('data/c/tags/')
                 || resourcePath.startsWith('data/minecraft/tags/')
                 || resourcePath.startsWith('data/industrialforegoing/tags/')
