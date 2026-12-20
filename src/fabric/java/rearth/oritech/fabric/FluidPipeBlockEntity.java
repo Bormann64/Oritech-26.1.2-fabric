@@ -15,11 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Buffered fluid relay for Oritech's fluid-pipe network.
@@ -36,10 +32,13 @@ public final class FluidPipeBlockEntity extends BlockEntity {
     // Upstream default: half a bucket per cycle, multiplied by 100 while boosted.
     public static final long UPSTREAM_DEFAULT_TRANSFER_AMOUNT = BUCKET_DROPLETS / 2L;
     public static final long BOOST_TRANSFER_AMOUNT = UPSTREAM_DEFAULT_TRANSFER_AMOUNT * 100L;
-    public static final int MAX_NETWORK_NODES = 512;
+    public static final int MAX_NETWORK_NODES = FluidPipeNetworkCache.MAX_SEARCH_COUNT;
 
     private final FabricFluidTank tank = new FabricFluidTank(CAPACITY, this::setChanged);
     private BlockPos lastSourcePos;
+    private Direction lastSourceFace;
+    private int nextTargetIndex;
+    private long cachedNetworkGeneration = Long.MIN_VALUE;
     private BlockPos connectedBoosterPos;
     private PipeBoosterBlockEntity cachedBooster;
 
@@ -92,22 +91,63 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         boolean boosted = booster != null && booster.canUseBoost();
         long transferAmount = boosted ? BOOST_TRANSFER_AMOUNT : TRANSFER_PER_TICK;
         if (!tank.fluid().isBlank() && tank.amount() > 0) {
-            for (Endpoint endpoint : findEndpoints(level)) {
-                if (endpoint.pos().equals(lastSourcePos)) continue;
+            FluidPipeNetworkCache.NetworkSnapshot network =
+                    FluidPipeNetworkCache.getNetworkSnapshot(level, worldPosition);
+            List<FluidPipeNetworkCache.Target> targets = network.targets();
+            if (targets.isEmpty()) return;
 
-                long moved = StorageUtil.move(
-                        tank,
-                        endpoint.storage(),
-                        variant -> true,
-                        transferAmount,
-                        null
-                );
-                if (moved > 0) {
-                    if (tank.amount() == 0) lastSourcePos = null;
-                    setChanged();
-                    if (boosted) booster.consumeBoost();
-                    return;
+            if (cachedNetworkGeneration != network.generation()) {
+                cachedNetworkGeneration = network.generation();
+                nextTargetIndex = Math.floorMod(worldPosition.hashCode(), targets.size());
+            }
+
+            int targetCount = targets.size();
+            int startTargetIndex = Math.floorMod(nextTargetIndex, targetCount);
+            // Advance on every attempt, including blocked attempts, so a full
+            // endpoint cannot permanently monopolize the beginning of the list.
+            nextTargetIndex = (startTargetIndex + 1) % targetCount;
+
+            long remaining = transferAmount;
+            long totalMoved = 0L;
+            try (Transaction transaction = Transaction.openOuter()) {
+                for (int targetOffset = 0; targetOffset < targetCount && remaining > 0L; targetOffset++) {
+                    FluidPipeNetworkCache.Target target =
+                            targets.get((startTargetIndex + targetOffset) % targetCount);
+
+                    // Skip only the exact face that supplied this buffered batch.
+                    // Other faces of the same machine remain valid output targets.
+                    if (lastSourcePos != null
+                            && target.machinePos().equals(lastSourcePos)
+                            && (lastSourceFace == null || target.insertedFrom() == lastSourceFace)) {
+                        continue;
+                    }
+
+                    Storage<FluidVariant> targetStorage = target.resolveStorage(level);
+                    if (targetStorage == null) continue;
+
+                    long moved = StorageUtil.move(
+                            tank,
+                            targetStorage,
+                            variant -> true,
+                            remaining,
+                            transaction
+                    );
+                    if (moved > 0L) {
+                        totalMoved += moved;
+                        remaining -= moved;
+                    }
                 }
+
+                if (totalMoved > 0L) transaction.commit();
+            }
+
+            if (totalMoved > 0L) {
+                if (tank.amount() == 0L) {
+                    lastSourcePos = null;
+                    lastSourceFace = null;
+                }
+                setChanged();
+                if (boosted) booster.consumeBoost();
             }
             return;
         }
@@ -140,51 +180,11 @@ public final class FluidPipeBlockEntity extends BlockEntity {
             );
             if (moved > 0) {
                 lastSourcePos = sourcePos.immutable();
+                lastSourceFace = side.getOpposite();
                 setChanged();
                 return;
             }
         }
-    }
-
-    private List<Endpoint> findEndpoints(ServerLevel level) {
-        ArrayList<Endpoint> endpoints = new ArrayList<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        Set<BlockPos> visitedPipes = new HashSet<>();
-        Set<EndpointKey> visitedEndpoints = new HashSet<>();
-
-        queue.add(worldPosition);
-        visitedPipes.add(worldPosition);
-
-        while (!queue.isEmpty() && visitedPipes.size() <= MAX_NETWORK_NODES) {
-            BlockPos current = queue.removeFirst();
-
-            BlockState currentState = level.getBlockState(current);
-            for (Direction side : Direction.values()) {
-                BlockPos neighborPos = current.relative(side);
-                if (level.getBlockEntity(neighborPos) instanceof FluidPipeBlockEntity) {
-                    if (visitedPipes.add(neighborPos)) queue.addLast(neighborPos);
-                    continue;
-                }
-
-                // An EXTRACT interface is a source-only port. Never route
-                // fluid back into a machine side configured to be drained.
-                if (currentState.getBlock() instanceof FluidPipeConnectionBlock interfaceBlock
-                        && interfaceBlock.isSideExtracting(currentState, side)) continue;
-
-                // A machine can expose different handlers on different faces
-                // (for example Refinery input on top and output elsewhere).
-                // Track each port separately instead of globally marking the
-                // entire block position as visited.
-                EndpointKey key = new EndpointKey(neighborPos, side.getOpposite());
-                if (!visitedEndpoints.add(key)) continue;
-
-                Storage<FluidVariant> storage = FluidStorage.SIDED.find(
-                        level, neighborPos, side.getOpposite());
-                if (storage != null) endpoints.add(new Endpoint(neighborPos, storage));
-            }
-        }
-
-        return endpoints;
     }
 
     @Override
@@ -196,7 +196,10 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         output.putString("Fluid", fluidId);
         output.putLong("Amount", tank.amount());
         output.putBoolean("HasLastSource", lastSourcePos != null);
-        if (lastSourcePos != null) output.putLong("LastSourcePos", lastSourcePos.asLong());
+        if (lastSourcePos != null) {
+            output.putLong("LastSourcePos", lastSourcePos.asLong());
+            output.putInt("LastSourceFace", lastSourceFace == null ? -1 : lastSourceFace.ordinal());
+        }
     }
 
     @Override
@@ -218,5 +221,10 @@ public final class FluidPipeBlockEntity extends BlockEntity {
         lastSourcePos = input.getBooleanOr("HasLastSource", false)
                 ? BlockPos.of(input.getLongOr("LastSourcePos", 0L))
                 : null;
+        int lastFace = input.getIntOr("LastSourceFace", -1);
+        lastSourceFace = lastFace >= 0 && lastFace < Direction.values().length
+                ? Direction.values()[lastFace] : null;
+        nextTargetIndex = 0;
+        cachedNetworkGeneration = Long.MIN_VALUE;
     }
 }

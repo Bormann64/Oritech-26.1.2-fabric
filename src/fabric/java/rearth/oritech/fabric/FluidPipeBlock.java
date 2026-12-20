@@ -105,6 +105,7 @@ public class FluidPipeBlock extends BaseEntityBlock {
     @Override
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
         if (oldState.getBlock() == state.getBlock()) return;
+        FluidPipeNetworkCache.invalidate(level);
 
         if (!(this instanceof FluidPipeConnectionBlock) && hasFluidHandlerNeighbor(level, pos)) {
             BlockState interfaceState = updateConnections(
@@ -132,15 +133,27 @@ public class FluidPipeBlock extends BaseEntityBlock {
         if (!(level instanceof Level world)) return state;
 
         boolean hasHandler = hasFluidHandlerNeighbor(world, pos);
+        BlockState updated;
         if (!(this instanceof FluidPipeConnectionBlock) && hasHandler) {
             BlockState interfaceState = OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK.defaultBlockState();
-            return updateConnections(interfaceState, world, pos);
-        }
-        if (this instanceof FluidPipeConnectionBlock && !hasHandler) {
+            updated = updateConnections(interfaceState, world, pos);
+        } else if (this instanceof FluidPipeConnectionBlock && !hasHandler) {
             BlockState pipeState = OritechFabricContent.FLUID_PIPE_BLOCK.defaultBlockState();
-            return updateConnections(pipeState, world, pos);
+            updated = updateConnections(pipeState, world, pos);
+        } else {
+            updated = updateConnections(state, world, pos);
         }
-        return updateConnections(state, world, pos);
+        if (!updated.equals(state)) FluidPipeNetworkCache.invalidate(world);
+        return updated;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos,
+                            BlockState newState, boolean movedByPiston) {
+        if (newState.getBlock() != state.getBlock()) {
+            FluidPipeNetworkCache.invalidate(level);
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     public BlockState updateConnections(BlockState state, Level level, BlockPos pos) {

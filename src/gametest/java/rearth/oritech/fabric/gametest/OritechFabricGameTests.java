@@ -34,6 +34,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlock;
 import rearth.oritech.fabric.FluidPipeConnectionBlock;
+import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
@@ -1020,6 +1021,189 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(source.getFluidStorage().amount()
                         == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK,
                 "The originally drained source must not receive its extracted fluid back");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void fluidPipeDistributesOneTransferAcrossMultipleTargets(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos northPumpPos = pipePos.relative(Direction.NORTH);
+        BlockPos eastPumpPos = pipePos.relative(Direction.EAST);
+        helper.setBlock(northPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(eastPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity northPump = helper.getBlockEntity(northPumpPos, PumpBlockEntity.class);
+        PumpBlockEntity eastPump = helper.getBlockEntity(eastPumpPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe = helper.getBlockEntity(pipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(northPump != null && eastPump != null && pipe != null,
+                "Both output Pumps and their shared Fluid Pipe interface must exist");
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(pipePos)).getBlock()
+                        instanceof FluidPipeConnectionBlock,
+                "The multi-output pipe must be promoted to a Fluid Pipe interface");
+
+        long halfTransfer = FluidPipeBlockEntity.TRANSFER_PER_TICK / 2L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(northPump.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY - halfTransfer, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY - halfTransfer,
+                    "The north output must have exactly half a transfer of free capacity");
+            helper.assertTrue(eastPump.getFluidStorage().insert(
+                            WATER, PumpBlockEntity.FLUID_CAPACITY - halfTransfer, transaction)
+                            == PumpBlockEntity.FLUID_CAPACITY - halfTransfer,
+                    "The east output must have exactly half a transfer of free capacity");
+            helper.assertTrue(pipe.getFluidStorage().insert(
+                            WATER, FluidPipeBlockEntity.TRANSFER_PER_TICK, transaction)
+                            == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                    "The pipe buffer must contain one complete normal transfer");
+            transaction.commit();
+        }
+
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "The network cache must preserve both machine endpoints");
+
+        pipe.serverTick(helper.getLevel());
+        helper.assertTrue(northPump.getFluidStorage().amount()
+                        == PumpBlockEntity.FLUID_CAPACITY
+                        && eastPump.getFluidStorage().amount() == PumpBlockEntity.FLUID_CAPACITY,
+                "One shared pipe transaction must split its 8,100-droplet budget across both outputs");
+        helper.assertTrue(pipe.getFluidStorage().amount() == 0L,
+                "The full transfer budget must leave the pipe buffer after both inserts commit");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeRotatesCachedTargetsBetweenTransferAttempts(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos northPumpPos = pipePos.relative(Direction.NORTH);
+        BlockPos eastPumpPos = pipePos.relative(Direction.EAST);
+        helper.setBlock(northPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(eastPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity northPump = helper.getBlockEntity(northPumpPos, PumpBlockEntity.class);
+        PumpBlockEntity eastPump = helper.getBlockEntity(eastPumpPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe = helper.getBlockEntity(pipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(northPump != null && eastPump != null && pipe != null,
+                "Both output Pumps and the Fluid Pipe interface must exist");
+
+        for (int transfer = 0; transfer < 2; transfer++) {
+            try (Transaction transaction = Transaction.openOuter()) {
+                helper.assertTrue(pipe.getFluidStorage().insert(
+                                WATER, FluidPipeBlockEntity.TRANSFER_PER_TICK, transaction)
+                                == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                        "Each round-robin attempt must start with one complete transfer in the buffer");
+                transaction.commit();
+            }
+            pipe.serverTick(helper.getLevel());
+        }
+
+        helper.assertTrue(northPump.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK
+                        && eastPump.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "The transfer cursor must rotate so two available destinations each receive one cycle");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeKeepsDifferentFacesOfOneMachineAsSeparateTargets(GameTestHelper helper) {
+        BlockPos refineryPos = new BlockPos(3, 3, 3);
+        BlockPos sideInterfacePos = refineryPos.west();
+        BlockPos middlePipePos = sideInterfacePos.above();
+        BlockPos topInterfacePos = refineryPos.above();
+
+        helper.setBlock(refineryPos, OritechFabricContent.REFINERY_BLOCK);
+        helper.setBlock(sideInterfacePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(middlePipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(topInterfacePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        RefineryBlockEntity refinery = helper.getBlockEntity(refineryPos, RefineryBlockEntity.class);
+        FluidPipeBlockEntity sidePipe =
+                helper.getBlockEntity(sideInterfacePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(refinery != null && sidePipe != null,
+                "The Refinery and its side-facing Fluid Pipe interface must exist");
+        helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(sideInterfacePos)).getBlock()
+                        instanceof FluidPipeConnectionBlock
+                        && helper.getLevel().getBlockState(helper.absolutePos(topInterfacePos)).getBlock()
+                        instanceof FluidPipeConnectionBlock,
+                "Both Refinery ports must have dedicated Fluid Pipe interfaces");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(refinery.getInputFluidTank().insert(
+                            WATER, refinery.getInputFluidTank().capacity(), transaction)
+                            == refinery.getInputFluidTank().capacity(),
+                    "The top-facing input port must be full so it cannot accept the test transfer");
+            helper.assertTrue(sidePipe.getFluidStorage().insert(
+                            WATER, FluidPipeBlockEntity.TRANSFER_PER_TICK, transaction)
+                            == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                    "The side interface buffer must contain one transfer");
+            transaction.commit();
+        }
+
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(sideInterfacePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "Both Refinery fluid ports must be represented in the network target cache");
+        helper.assertTrue(network.targets().stream().allMatch(target -> target.machinePos().equals(helper.absolutePos(refineryPos)))
+                        && network.targets().stream().anyMatch(target -> target.insertedFrom() == Direction.UP)
+                        && network.targets().stream().anyMatch(target -> target.insertedFrom() == Direction.WEST),
+                "The same machine position must retain distinct UP and WEST target faces");
+
+        sidePipe.serverTick(helper.getLevel());
+        helper.assertTrue(refinery.getOutputFluidTank().amount()
+                        == FluidPipeBlockEntity.TRANSFER_PER_TICK,
+                "When the UP input port is full, routing must continue to the WEST output port");
+        helper.assertTrue(refinery.getInputFluidTank().amount()
+                        == refinery.getInputFluidTank().capacity(),
+                "The full input port must remain unchanged");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeNetworkCacheInvalidatesOnEndpointTopologyChanges(GameTestHelper helper) {
+        BlockPos firstPipePos = new BlockPos(2, 2, 2);
+        BlockPos secondPipePos = firstPipePos.east();
+        BlockPos westPumpPos = firstPipePos.west();
+        BlockPos northPumpPos = firstPipePos.north();
+
+        helper.setBlock(westPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(firstPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(secondPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        FluidPipeNetworkCache.NetworkSnapshot firstSnapshot =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        int firstBuildCount = FluidPipeNetworkCache.getBuildCount(helper.getLevel());
+        FluidPipeNetworkCache.NetworkSnapshot sharedSnapshot =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+        helper.assertTrue(firstSnapshot == sharedSnapshot,
+                "Every pipe segment in the same component must reuse one shared network snapshot");
+        helper.assertTrue(firstSnapshot.targets().size() == 1,
+                "The initial network must contain exactly the west Pump endpoint");
+
+        helper.setBlock(northPumpPos, OritechFabricContent.PUMP_BLOCK);
+        BlockState withNewEndpoint = helper.getLevel().getBlockState(helper.absolutePos(firstPipePos));
+        helper.assertTrue(withNewEndpoint.getValue(FluidPipeBlock.NORTH) != FluidPipeBlock.NO_CONNECTION,
+                "Adding a neighboring Pump must update the interface's north connection");
+        FluidPipeNetworkCache.NetworkSnapshot afterAddition =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+        int afterAdditionBuildCount = FluidPipeNetworkCache.getBuildCount(helper.getLevel());
+        helper.assertTrue(afterAddition != firstSnapshot
+                        && afterAdditionBuildCount > firstBuildCount
+                        && afterAddition.targets().size() == 2,
+                "Adding an endpoint must invalidate and rebuild the shared network target cache");
+
+        helper.setBlock(northPumpPos, Blocks.AIR);
+        BlockState afterRemovalState = helper.getLevel().getBlockState(helper.absolutePos(firstPipePos));
+        helper.assertTrue(afterRemovalState.getValue(FluidPipeBlock.NORTH) == FluidPipeBlock.NO_CONNECTION,
+                "Removing the neighboring Pump must clear its interface connection");
+        FluidPipeNetworkCache.NetworkSnapshot afterRemoval =
+                FluidPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        helper.assertTrue(afterRemoval != afterAddition
+                        && FluidPipeNetworkCache.getBuildCount(helper.getLevel()) > afterAdditionBuildCount
+                        && afterRemoval.targets().size() == 1,
+                "Removing an endpoint must invalidate and rebuild the network cache without the stale target");
         helper.succeed();
     }
 

@@ -54,6 +54,7 @@ public final class FluidPipeConnectionBlock extends FluidPipeBlock {
         int next = current == EXTRACT ? CONNECTION : EXTRACT;
         level.setBlock(pos, state.setValue(property, next),
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+        FluidPipeNetworkCache.invalidate(level);
         return true;
     }
 
