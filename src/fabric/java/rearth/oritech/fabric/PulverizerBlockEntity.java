@@ -39,6 +39,11 @@ public final class PulverizerBlockEntity extends FabricPoweredBlockEntity {
     }
 
     @Override
+    protected long getMaxEnergyInsertion() {
+        return 256L;
+    }
+
+    @Override
     public long receiveEnergy(long maxReceive) {
         // Original Oritech pulverizer insertion rate: 32 * 8 energy per tick.
         return super.receiveEnergy(Math.min(maxReceive, 256L));
