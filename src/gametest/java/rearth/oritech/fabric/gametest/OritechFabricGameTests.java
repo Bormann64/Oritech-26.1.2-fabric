@@ -414,13 +414,13 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Transparent Item Pipe interface must demote to its transparent normal segment when the inventory is removed");
 
         var level = helper.getLevel();
-        double thinWidth = OritechFabricContent.ITEM_PIPE_BLOCK.getShape(
+        double thinWidth = ((ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK).getShape(
                 OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState(), level,
                 helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
-        double thickWidth = OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK.getShape(
+        double thickWidth = ((ItemPipeBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK).getShape(
                 OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK.defaultBlockState(), level,
                 helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
-        double framedWidth = OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK.getShape(
+        double framedWidth = ((ItemPipeBlock) OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK).getShape(
                 OritechFabricContent.FRAMED_ITEM_PIPE_BLOCK.defaultBlockState(), level,
                 helper.absolutePos(new BlockPos(0, 0, 0)), CollisionContext.empty()).bounds().getXsize();
         helper.assertTrue(thinWidth < thickWidth && thickWidth < framedWidth && framedWidth == 1.0,
