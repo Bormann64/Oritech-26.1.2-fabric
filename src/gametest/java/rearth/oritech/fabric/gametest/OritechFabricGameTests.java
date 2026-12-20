@@ -2718,6 +2718,276 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 });
     }
 
+
+    @GameTest
+    public void itemPipeWrenchUseOnTogglesInventoryFaceAndDropsItem(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos barrelPos = pipePos.east();
+        helper.setBlock(barrelPos, Blocks.BARREL);
+        ItemPipeBlock itemPipe = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        helper.setBlock(pipePos, itemPipe.getPlacementState(
+                helper.getLevel(), helper.absolutePos(pipePos)));
+
+        var level = helper.getLevel();
+        BlockPos absolutePipePos = helper.absolutePos(pipePos);
+        BlockPos absoluteBarrelPos = helper.absolutePos(barrelPos);
+        BlockState initial = level.getBlockState(absolutePipePos);
+        helper.assertTrue(initial.getBlock() == OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK
+                        && initial.getValue(ItemPipeBlock.EAST) == 1,
+                "The Item Pipe must promote to an inventory-facing interface beside the barrel");
+        helper.assertTrue(ItemPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos).targets().size() == 1,
+                "The initial Item Pipe snapshot must include the barrel inventory endpoint");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(absolutePipePos.getX() + 2.0, absolutePipePos.getY() - 1.12,
+                absolutePipePos.getZ() + 0.5);
+        player.setYRot(90.0F);
+        player.setYHeadRot(90.0F);
+        player.yHeadRotO = 90.0F;
+        player.setXRot(0.0F);
+        player.setOldPosAndRot();
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+
+        BlockHitResult pipeHit = new BlockHitResult(
+                Vec3.atCenterOf(absolutePipePos), Direction.EAST, absolutePipePos, false);
+        InteractionResult disconnect = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pipeHit));
+        BlockState disconnected = level.getBlockState(absolutePipePos);
+        ItemPipeNetworkCache.NetworkSnapshot disconnectedNetwork =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(disconnect == InteractionResult.SUCCESS
+                        && disconnected.getValue(ItemPipeBlock.EAST) == 0
+                        && disconnectedNetwork.targets().isEmpty(),
+                "Wrench useOn must disconnect the selected Item Pipe inventory face and remove its cached output target");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        BlockHitResult barrelHit = new BlockHitResult(
+                Vec3.atCenterOf(absoluteBarrelPos), Direction.WEST, absoluteBarrelPos, false);
+        InteractionResult reconnect = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, barrelHit));
+        BlockState reconnected = level.getBlockState(absolutePipePos);
+        ItemPipeNetworkCache.NetworkSnapshot reconnectedNetwork =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(reconnect == InteractionResult.SUCCESS
+                        && reconnected.getValue(ItemPipeBlock.EAST) == 1
+                        && reconnectedNetwork.targets().size() == 1,
+                "Clicking the adjacent barrel's west face must reconnect the Item Pipe east endpoint");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        player.setShiftKeyDown(true);
+        InteractionResult breakUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pipeHit));
+        helper.assertTrue(breakUse == InteractionResult.SUCCESS && level.getBlockState(absolutePipePos).isAir(),
+                "Shift-useOn must break the Item Pipe interface");
+        boolean droppedPipe = level.getEntitiesOfClass(ItemEntity.class, new AABB(absolutePipePos).inflate(3.0))
+                .stream().anyMatch(entity -> entity.getItem().is(OritechFabricContent.ITEM_PIPE_ITEM));
+        helper.assertTrue(droppedPipe, "Breaking an Item Pipe with Wrench must drop its registered pipe item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeWrenchDisconnectsAndReconnectsReciprocalNetworkFaces(GameTestHelper helper) {
+        BlockPos leftPos = new BlockPos(1, 2, 2);
+        BlockPos rightPos = leftPos.east();
+        BlockPos barrelPos = rightPos.east();
+        helper.setBlock(barrelPos, Blocks.BARREL);
+        ItemPipeBlock itemPipe = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        helper.setBlock(rightPos, itemPipe.getPlacementState(helper.getLevel(), helper.absolutePos(rightPos)));
+        helper.setBlock(leftPos, itemPipe.getPlacementState(helper.getLevel(), helper.absolutePos(leftPos)));
+
+        var level = helper.getLevel();
+        BlockPos absoluteLeft = helper.absolutePos(leftPos);
+        BlockPos absoluteRight = helper.absolutePos(rightPos);
+        BlockState leftInitial = level.getBlockState(absoluteLeft);
+        BlockState rightInitial = level.getBlockState(absoluteRight);
+        helper.assertTrue(leftInitial.getValue(ItemPipeBlock.EAST) == 1
+                        && rightInitial.getValue(ItemPipeBlock.WEST) == 1,
+                "Adjacent Item Pipe segments must begin with reciprocal active faces");
+        ItemPipeNetworkCache.NetworkSnapshot initial =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(initial.nodes().size() == 2 && initial.targets().size() == 1,
+                "The initial route must traverse both pipe nodes and reach the barrel endpoint");
+
+        helper.assertTrue(itemPipe.toggleSideConnection(level, absoluteLeft, Direction.EAST),
+                "Wrench must be able to disable one Item Pipe segment face");
+        BlockState leftOff = level.getBlockState(absoluteLeft);
+        BlockState rightOff = level.getBlockState(absoluteRight);
+        ItemPipeNetworkCache.NetworkSnapshot disconnected =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(leftOff.getValue(ItemPipeBlock.EAST) == 0
+                        && rightOff.getValue(ItemPipeBlock.WEST) == 0
+                        && disconnected.nodes().size() == 1
+                        && disconnected.targets().isEmpty(),
+                "Disabling one Item Pipe segment face must sync its opposite and split the cached network");
+
+        helper.assertTrue(itemPipe.toggleSideConnection(level, absoluteLeft, Direction.EAST),
+                "The Item Pipe segment face must be reconnectable");
+        BlockState leftOn = level.getBlockState(absoluteLeft);
+        BlockState rightOn = level.getBlockState(absoluteRight);
+        ItemPipeNetworkCache.NetworkSnapshot reconnected =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(leftOn.getValue(ItemPipeBlock.EAST) == 1
+                        && rightOn.getValue(ItemPipeBlock.WEST) == 1
+                        && reconnected.nodes().size() == 2
+                        && reconnected.targets().size() == 1,
+                "Reconnecting one Item Pipe face must restore its reciprocal state and full network route");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeWrenchUseOnTogglesMachineFaceAndDropsPipe(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos pumpPos = pipePos.east();
+        helper.setBlock(pumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absolutePipePos = helper.absolutePos(pipePos);
+        BlockPos absolutePumpPos = helper.absolutePos(pumpPos);
+        BlockState initial = level.getBlockState(absolutePipePos);
+        helper.assertTrue(initial.getBlock() == OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK
+                        && initial.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.CONNECTION,
+                "A Fluid Pipe beside a Pump must promote to a connected fluid interface");
+        helper.assertTrue(FluidPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos).targets().size() == 1,
+                "The initial Fluid Pipe snapshot must include the Pump fluid storage endpoint");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(absolutePipePos.getX() + 2.0, absolutePipePos.getY() - 1.12,
+                absolutePipePos.getZ() + 0.5);
+        player.setYRot(90.0F);
+        player.setYHeadRot(90.0F);
+        player.yHeadRotO = 90.0F;
+        player.setXRot(0.0F);
+        player.setOldPosAndRot();
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+
+        BlockHitResult pipeHit = new BlockHitResult(
+                Vec3.atCenterOf(absolutePipePos), Direction.EAST, absolutePipePos, false);
+        InteractionResult disconnect = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pipeHit));
+        BlockState disconnected = level.getBlockState(absolutePipePos);
+        FluidPipeNetworkCache.NetworkSnapshot disconnectedNetwork =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(disconnect == InteractionResult.SUCCESS
+                        && disconnected.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.NO_CONNECTION
+                        && disconnectedNetwork.targets().isEmpty(),
+                "Wrench useOn must disconnect the selected Fluid Pipe machine face and remove its cached endpoint");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        BlockHitResult pumpHit = new BlockHitResult(
+                Vec3.atCenterOf(absolutePumpPos), Direction.WEST, absolutePumpPos, false);
+        InteractionResult reconnect = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pumpHit));
+        BlockState reconnected = level.getBlockState(absolutePipePos);
+        FluidPipeNetworkCache.NetworkSnapshot reconnectedNetwork =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(reconnect == InteractionResult.SUCCESS
+                        && reconnected.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.CONNECTION
+                        && reconnectedNetwork.targets().size() == 1,
+                "Clicking the adjacent Pump's west face must reconnect the Fluid Pipe east endpoint");
+
+        for (int tick = 0; tick < OritechFabricWrench.ACTION_COOLDOWN; tick++) {
+            player.getCooldowns().tick();
+        }
+        player.setShiftKeyDown(true);
+        InteractionResult breakUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, pipeHit));
+        helper.assertTrue(breakUse == InteractionResult.SUCCESS && level.getBlockState(absolutePipePos).isAir(),
+                "Shift-useOn must break the Fluid Pipe interface");
+        boolean droppedPipe = level.getEntitiesOfClass(ItemEntity.class, new AABB(absolutePipePos).inflate(3.0))
+                .stream().anyMatch(entity -> entity.getItem().is(OritechFabricContent.FLUID_PIPE_ITEM));
+        helper.assertTrue(droppedPipe, "Breaking a Fluid Pipe with Wrench must drop its registered pipe item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeWrenchDisconnectsAndReconnectsReciprocalNetworkFaces(GameTestHelper helper) {
+        BlockPos leftPos = new BlockPos(1, 2, 2);
+        BlockPos rightPos = leftPos.east();
+        BlockPos pumpPos = rightPos.east();
+        helper.setBlock(pumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(rightPos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(leftPos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absoluteLeft = helper.absolutePos(leftPos);
+        BlockPos absoluteRight = helper.absolutePos(rightPos);
+        BlockState leftInitial = level.getBlockState(absoluteLeft);
+        BlockState rightInitial = level.getBlockState(absoluteRight);
+        helper.assertTrue(leftInitial.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.CONNECTION
+                        && rightInitial.getValue(FluidPipeBlock.WEST) == FluidPipeBlock.CONNECTION
+                        && rightInitial.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.CONNECTION,
+                "Adjacent Fluid Pipe segments must connect reciprocally and expose the Pump endpoint");
+        FluidPipeNetworkCache.NetworkSnapshot initial =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(initial.nodes().size() == 2 && initial.targets().size() == 1,
+                "The initial route must traverse both Fluid Pipe nodes and reach the Pump endpoint");
+
+        FluidPipeBlock fluidPipe = (FluidPipeBlock) OritechFabricContent.FLUID_PIPE_BLOCK;
+        helper.assertTrue(fluidPipe.toggleSideConnection(level, absoluteLeft, Direction.EAST),
+                "Wrench must be able to disable one Fluid Pipe segment face");
+        BlockState leftOff = level.getBlockState(absoluteLeft);
+        BlockState rightOff = level.getBlockState(absoluteRight);
+        FluidPipeNetworkCache.NetworkSnapshot disconnected =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(leftOff.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.NO_CONNECTION
+                        && rightOff.getValue(FluidPipeBlock.WEST) == FluidPipeBlock.NO_CONNECTION
+                        && disconnected.nodes().size() == 1
+                        && disconnected.targets().isEmpty(),
+                "Disabling one Fluid Pipe segment face must sync its opposite and split the cached route");
+
+        helper.assertTrue(fluidPipe.toggleSideConnection(level, absoluteLeft, Direction.EAST),
+                "The Fluid Pipe segment face must be reconnectable");
+        BlockState leftOn = level.getBlockState(absoluteLeft);
+        BlockState rightOn = level.getBlockState(absoluteRight);
+        FluidPipeNetworkCache.NetworkSnapshot reconnected =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteLeft);
+        helper.assertTrue(leftOn.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.CONNECTION
+                        && rightOn.getValue(FluidPipeBlock.WEST) == FluidPipeBlock.CONNECTION
+                        && reconnected.nodes().size() == 2
+                        && reconnected.targets().size() == 1,
+                "Reconnecting one Fluid Pipe face must restore its reciprocal state and full network route");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeDuctWrenchOnlyBreaksWhenShiftIsHeld(GameTestHelper helper) {
+        BlockPos ductPos = new BlockPos(2, 2, 2);
+        helper.setBlock(ductPos, OritechFabricContent.ITEM_PIPE_DUCT_BLOCK);
+        BlockPos absoluteDuctPos = helper.absolutePos(ductPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(absoluteDuctPos), Direction.UP, absoluteDuctPos, false);
+
+        InteractionResult ordinaryUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(ordinaryUse == InteractionResult.PASS
+                        && !helper.getLevel().getBlockState(absoluteDuctPos).isAir(),
+                "Wrench use on an Item Pipe duct without Shift must pass through without changing the duct");
+
+        player.setShiftKeyDown(true);
+        InteractionResult shiftUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(shiftUse == InteractionResult.SUCCESS
+                        && helper.getLevel().getBlockState(absoluteDuctPos).isAir(),
+                "Shift-Wrench use must break an Item Pipe duct");
+        boolean droppedDuct = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                        new AABB(absoluteDuctPos).inflate(3.0))
+                .stream().anyMatch(entity -> entity.getItem().is(OritechFabricContent.ITEM_PIPE_DUCT_ITEM));
+        helper.assertTrue(droppedDuct, "Breaking an Item Pipe duct with Wrench must drop its duct item");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
         context.setBlock(0, 0, 0, net.minecraft.world.level.block.Blocks.AIR);
