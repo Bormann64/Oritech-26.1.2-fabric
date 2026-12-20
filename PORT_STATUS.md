@@ -4,9 +4,9 @@
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
 **Последняя зелёная проверенная кодовая ревизия:** `51ee37def22f1ff20094a10b2a61fdcccad5c4f5` (Actions #400: success, `BUILD SUCCESSFUL`, 65/65 required GameTests).  
-**Фактический HEAD ветки перед этим обновлением статуса:** `db41539a24b09a11774182108af59f1151089589` (кодовый коммит с исправлением тестовой подготовки Big Solar Panel).  
-**Последняя попытка CI для кода:** commit `db41539a24b09a11774182108af59f1151089589`, Actions [#408](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50668491511) — `in_progress`; сборка и итог GameTests ещё не подтверждены. Предыдущий запуск Actions #407 для `56a1524a` завершился failure: 68 GameTests, 1 failed (`bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak` на расходовании 15 machine cores).  
-**Важно:** этот документ обновляется отдельным documentation-only commit поверх указанной кодовой ревизии; workflow не запускается на Markdown-only изменения. При возобновлении работы всё равно следует проверить фактический HEAD ветки и завершение Actions #408.
+**Фактический HEAD ветки перед этим обновлением статуса:** `898a3e729f384af3b0c8d05a3aebf7087108f58a` (последний кодовый commit заменил неподходящий creative ServerPlayer mock на `helper.makeMockPlayer(SURVIVAL)`).  
+**Последняя попытка CI:** commit `db41539a24b09a11774182108af59f1151089589`, Actions [#408](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50668491511) — failure: build-компиляция прошла до запуска dedicated server; 68 GameTests, 1 required test failed на проверке `!player.isCreative()`. Причина: `makeMockServerPlayerInLevel()` в Minecraft 26.1.2 создаёт creative mock и не переключает его на Survival вызовами `setGameMode`/изменением abilities. Новый commit `898a3e72` использует `makeMockPlayer(GameType.SURVIVAL)`; Actions для него пока не обнаружен, результат сборки/GameTests неизвестен.  
+**Важно:** этот документ обновляется отдельным documentation-only commit; workflow не запускается на Markdown-only изменения. При возобновлении работы сначала проверь CI для `898a3e72`.
 
 ## 1. Сборка и автоматические игровые тесты
 
@@ -222,13 +222,14 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Player pose: `ZiplineRenderState` и три client mixins переносят riding state в `AvatarRenderState` и выставляют руки/ноги/корпус в hanging pose. Код и mixin metadata компилируются, но runtime injection не проверен запуском клиента.
 - Actions #400 (`50657174832`) для кодового HEAD `51ee37de` завершился success: `BUILD SUCCESSFUL`, 65/65 required GameTests passed. Важно: это compile + dedicated-server test подтверждение, не доказательство клиентского runtime поведения.
 
-### Блокирующий шаг: подтверждение исправления Big Solar Panel GameTest
+### Блокирующий шаг: подтвердить Survival-сценарий Big Solar Panel GameTest
 
-- Предыдущая попытка `56a1524a` / Actions #407 завершилась failure: dedicated server запустился, завершились 68 GameTests, 1 required test failed — `bigSolarPanelPlacesAndAssemblesAllCoresAndTearsDownOnCoreBreak`, проверка расходования 15 cores.
-- Причина локализована в тестовой подготовке игрока. `BigSolarPanelBlockEntity.placeNextCore` списывает предмет только при `!player.isCreative()`; upstream `MultiblockMachineController.tryPlaceNextCore` использует тот же контракт и main-hand stack. В GameTest одного `setGameMode(SURVIVAL)` оказалось недостаточно: mock player сохранил creative ability flag.
-- В кодовом commit `db41539a24b09a11774182108af59f1151089589` изменён только `src/gametest/java/rearth/oritech/fabric/gametest/OritechFabricGameTests.java`: тест явно выставляет `player.getAbilities().instabuild = false`, проверяет `!player.isCreative()`, помещает 15 cores в main hand и передаёт в `placeNextCore` текущий held stack. Проверка полного списания сохранена и усилена проверкой main-hand stack.
-- Actions [#408](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50668491511) для commit `db41539a` уже создан и находится в `in_progress`. На момент обновления статуса итог сборки и число passed/failed GameTests ещё неизвестны; этот коммит пока не считать зелёным.
-- **Следующее конкретное действие:** проверить завершение Actions #408 и job `build`. При success записать фактический итог GameTests и продолжить inventory-pass ниже; при failure получить только лог проблемного job, определить новую первопричину и исправить отдельным небольшим коммитом.
+- Actions #407 для `56a1524a`: 68 tests, 1 failed — расходование 15 cores.
+- Actions #408 для `db41539a`: 68 tests, 1 failed раньше цикла размещения, на `!player.isCreative()`. Смена mode и прямое изменение abilities у `makeMockServerPlayerInLevel()` не исправили ситуацию.
+- Причина выяснена по API Minecraft 26.1.2: `GameTestHelper.makeMockServerPlayerInLevel()` — устаревший helper, который создаёт creative ServerPlayer; `makeMockPlayer(GameType)` создаёт простой Player с заданным режимом. Upstream `MultiblockMachineController.tryPlaceNextCore` также проверяет `!player.isCreative()` и использует main-hand stack.
+- Последнее кодовое исправление: commit `898a3e729f384af3b0c8d05a3aebf7087108f58a`, изменён только `src/gametest/java/rearth/oritech/fabric/gametest/OritechFabricGameTests.java`. Тест использует `helper.makeMockPlayer(GameType.SURVIVAL)`, проверяет survival-семантику, ставит 15 cores в main hand, затем сохраняет проверку полного списания и tear-down на разрушении core. Production-код не менялся.
+- Для `898a3e72` Actions run ещё не появился при последней проверке API (commit уже стал HEAD). Сборка и GameTests не подтверждены; не считать ревизию зелёной.
+- **Следующее конкретное действие:** проверить появление/завершение Fabric build для `898a3e72`. Если он всё ещё падает — извлечь конкретную причину из job и корректировать тест без ослабления проверки механики. После зелёного запуска продолжить inventory-pass оставшегося оригинального контента.
 
 ### Следующий этап
 
