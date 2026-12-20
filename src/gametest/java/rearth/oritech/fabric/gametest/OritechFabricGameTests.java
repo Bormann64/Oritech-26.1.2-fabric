@@ -14,8 +14,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.item.ItemStack;
 
 import rearth.oritech.fabric.FabricFluidTank;
+import rearth.oritech.fabric.FabricOritechRecipeInput;
+import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
@@ -250,6 +253,16 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             transaction.commit();
         }
 
+        FabricOritechRecipeInput recipeInput = new FabricOritechRecipeInput(
+                List.of(ItemStack.EMPTY), refinery.getInputFluidTank().fluid(),
+                refinery.getInputFluidTank().amount());
+        var recipeHolder = helper.getLevel().recipeAccess().getRecipeFor(
+                FabricOritechRecipes.type("refinery"), recipeInput, helper.getLevel()).orElse(null);
+        helper.assertTrue(recipeHolder != null,
+                "RecipeManager must load and find the Oritech Refinery lava recipe");
+        helper.assertTrue(recipeHolder.value().matches(recipeInput, helper.getLevel()),
+                "The loaded Refinery lava recipe must match the tank's fluid-only input");
+
         // The upstream lava recipe has no item inputs. It consumes one bucket
         // of lava and, without chamber modules, returns twice its primary
         // 4,000 mB steam result into the main output tank.
@@ -298,6 +311,16 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(inserted == BUCKET, "Refinery must accept one bucket of lava");
             transaction.commit();
         }
+
+        FabricOritechRecipeInput recipeInput = new FabricOritechRecipeInput(
+                List.of(ItemStack.EMPTY), refinery.getInputFluidTank().fluid(),
+                refinery.getInputFluidTank().amount());
+        var recipeHolder = helper.getLevel().recipeAccess().getRecipeFor(
+                FabricOritechRecipes.type("refinery"), recipeInput, helper.getLevel()).orElse(null);
+        helper.assertTrue(recipeHolder != null,
+                "RecipeManager must load and find the three-output Oritech Refinery lava recipe");
+        helper.assertTrue(recipeHolder.value().matches(recipeInput, helper.getLevel()),
+                "The three-output Refinery recipe must match the current fluid input");
 
         for (int tick = 0; tick < 50; tick++) {
             helper.assertTrue(refinery.receiveEnergy(RefineryBlockEntity.ENERGY_PER_TICK)
