@@ -311,6 +311,24 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         level.setBlockAndUpdate(pos, updated);
     }
 
+    /** Called when a same-tier duct is placed beside an existing pipe node. */
+    public static void connectToNewDuct(Level level, BlockPos pipePos, Direction side, boolean superConductor) {
+        if (level.isClientSide()) return;
+        BlockState current = level.getBlockState(pipePos);
+        if (!(current.getBlock() instanceof EnergyPipeBlock pipe)
+                || pipe.superConductor != superConductor) {
+            return;
+        }
+
+        BlockState updated = current.setValue(property(side), 1);
+        updated = pipe.refreshTopology(updated, level, pipePos, false, null);
+        if (!updated.equals(current)) {
+            replacePipeState(level, pipePos, current, updated);
+        }
+        pipe.syncAdjacentPipeConnections(level, pipePos);
+        EnergyPipeNetworkCache.invalidate(level);
+    }
+
     private void syncAdjacentPipeConnections(Level level, BlockPos pos) {
         BlockState ownState = level.getBlockState(pos);
         if (!(ownState.getBlock() instanceof EnergyPipeBlock ownPipe)) return;

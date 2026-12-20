@@ -35,7 +35,13 @@ public class EnergyPipeDuctBlock extends Block implements EnergyPipeWrenchable {
 
     @Override
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
-        if (oldState.getBlock() != state.getBlock()) EnergyPipeNetworkCache.invalidate(level);
+        if (oldState.getBlock() == state.getBlock()) return;
+        EnergyPipeNetworkCache.invalidate(level);
+        if (level.isClientSide()) return;
+
+        for (Direction side : Direction.values()) {
+            EnergyPipeBlock.connectToNewDuct(level, pos.relative(side), side.getOpposite(), superConductor);
+        }
     }
 
     @Override
