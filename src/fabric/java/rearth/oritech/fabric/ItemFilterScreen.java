@@ -9,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
-import java.util.List;
 
 /**
  * Item Filter screen using the original Oritech slot and toggle artwork.
@@ -188,8 +187,10 @@ public final class ItemFilterScreen extends AbstractContainerScreen<ItemFilterMe
             default -> null;
         };
         if (tooltipKey != null) {
-            graphics.setTooltipForNextFrame(Minecraft.getInstance().font,
-                    List.of(Component.translatable(tooltipKey)), mouseX, mouseY);
+            var font = Minecraft.getInstance().font;
+            int maxWidth = Math.max(80, Math.min(280, graphics.guiWidth() - 24));
+            graphics.setTooltipForNextFrame(font,
+                    font.split(Component.translatable(tooltipKey), maxWidth), mouseX, mouseY);
         }
     }
 }
