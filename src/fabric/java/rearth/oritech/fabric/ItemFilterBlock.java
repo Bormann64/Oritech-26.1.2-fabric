@@ -4,7 +4,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -23,26 +22,15 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
-
-public final class ItemFilterBlock extends Block implements EntityBlock {
+public final class ItemFilterBlock extends Block implements EntityBlock, FabricPaintableBlock {
     public static final MapCodec<ItemFilterBlock> CODEC = simpleCodec(ItemFilterBlock::new);
-    public static final EnumProperty<FilterColor> COLOR = EnumProperty.create("color", FilterColor.class);
+    public static final EnumProperty<FabricPaintableBlock.ColorVariant> COLOR = FabricPaintableBlock.COLOR;
     private static final VoxelShape[] SHAPES = createShapes();
-
-    public enum FilterColor implements StringRepresentable {
-        ORANGE, DIAMOND, CAMO, FLUXITE, WHITE, INDUSTRIAL, NETHERITE, REDSTONE, SCULK;
-
-        @Override
-        public String getSerializedName() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
 
     public ItemFilterBlock(Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState()
-                .setValue(COLOR, FilterColor.ORANGE)
+                .setValue(COLOR, FabricPaintableBlock.ColorVariant.ORANGE)
                 .setValue(BlockStateProperties.FACING, Direction.NORTH));
     }
 

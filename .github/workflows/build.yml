@@ -107,6 +107,8 @@ jobs:
           set -euo pipefail
           test -s build/client-test-artifacts/screenshots/oritech-world-runtime.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-cartridges.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-tooltip.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()

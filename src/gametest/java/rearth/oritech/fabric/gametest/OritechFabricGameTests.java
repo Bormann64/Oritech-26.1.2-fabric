@@ -39,6 +39,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.inventory.ContainerInput;
@@ -88,6 +89,7 @@ import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
+import rearth.oritech.fabric.FabricPaintableBlock;
 import rearth.oritech.fabric.ItemPipeNetworkCache;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.PipeTransferBackoff;
@@ -575,6 +577,136 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         ItemStack result = recipe.value().assemble(input);
         helper.assertTrue(result.is(OritechFabricContent.ITEM_FILTER_ITEM) && result.getCount() == 1,
                 "The original shaped recipe must craft exactly one registered Item Filter block item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void originalIndustrialGlassRecipeAndLootAreAvailable(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        helper.assertTrue(server.getResourceManager().getResource(
+                        OritechFabric.id("recipe/industrial_glass.json")).isPresent(),
+                "The original industrial glass crafting recipe must be copied into the runtime resource manager");
+
+        CraftingInput input = CraftingInput.of(3, 3, List.of(
+                new ItemStack(Items.GLASS),
+                new ItemStack(item("steel_ingot")),
+                new ItemStack(Items.GLASS),
+                new ItemStack(item("steel_ingot")),
+                new ItemStack(OritechFabricContent.IRON_PLATING_ITEM),
+                new ItemStack(item("steel_ingot")),
+                new ItemStack(Items.GLASS),
+                new ItemStack(item("steel_ingot")),
+                new ItemStack(Items.GLASS)));
+        var recipe = helper.getLevel().recipeAccess()
+                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .orElse(null);
+        helper.assertTrue(recipe != null && recipe.value().matches(input, helper.getLevel()),
+                "The original industrial glass recipe must match its 3x3 upstream ingredient pattern");
+        ItemStack result = recipe.value().assemble(input);
+        helper.assertTrue(result.is(OritechFabricContent.INDUSTRIAL_GLASS_ITEM) && result.getCount() == 4,
+                "Industrial glass recipe must produce four registered industrial glass blocks");
+
+        BlockPos glassLocalPos = new BlockPos(1, 1, 1);
+        helper.setBlock(glassLocalPos, OritechFabricContent.INDUSTRIAL_GLASS_BLOCK);
+        BlockPos glassPos = helper.absolutePos(glassLocalPos);
+        List<ItemStack> drops = Block.getDrops(
+                helper.getLevel().getBlockState(glassPos), helper.getLevel(), glassPos, null);
+        helper.assertTrue(drops.size() == 1 && drops.get(0).is(OritechFabricContent.INDUSTRIAL_GLASS_ITEM),
+                "The original industrial glass loot table must drop its registered BlockItem");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void allOriginalPaintRecipesAndAdvancementsAreLoaded(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        TagKey<Item> paintTag = TagKey.create(Registries.ITEM, OritechFabric.id("paint"));
+        List<PaintRecipeCase> cases = List.of(
+                new PaintRecipeCase("orange_paint", item("electrum_dust"), item("copper_dust"), OritechFabricContent.ORANGE_PAINT_ITEM),
+                new PaintRecipeCase("diamond_paint", item("adamant_dust"), Items.CYAN_DYE, OritechFabricContent.DIAMOND_PAINT_ITEM),
+                new PaintRecipeCase("camo_paint", item("biomass"), Items.GREEN_DYE, OritechFabricContent.CAMO_PAINT_ITEM),
+                new PaintRecipeCase("fluxite_paint", item("fluxite"), Items.MAGENTA_DYE, OritechFabricContent.FLUXITE_PAINT_ITEM),
+                new PaintRecipeCase("white_paint", item("quartz_dust"), Items.WHITE_DYE, OritechFabricContent.WHITE_PAINT_ITEM),
+                new PaintRecipeCase("industrial_paint", OritechFabricContent.INDUSTRIAL_GLASS_ITEM, Items.YELLOW_DYE, OritechFabricContent.INDUSTRIAL_PAINT_ITEM),
+                new PaintRecipeCase("netherite_paint", item("carbon_fibre_strands"), Items.NETHERITE_INGOT, OritechFabricContent.NETHERITE_PAINT_ITEM),
+                new PaintRecipeCase("redstone_paint", Items.REDSTONE, Items.RED_DYE, OritechFabricContent.REDSTONE_PAINT_ITEM),
+                new PaintRecipeCase("sculk_paint", item("enderic_compound"), Items.SCULK, OritechFabricContent.SCULK_PAINT_ITEM));
+
+        Item plasticPlate = item("plastic_sheet");
+        for (PaintRecipeCase paint : cases) {
+            helper.assertTrue(server.getResourceManager().getResource(
+                            OritechFabric.id("recipe/" + paint.name() + ".json")).isPresent(),
+                    "Original paint recipe JSON must be available at runtime: " + paint.name());
+            helper.assertTrue(server.getAdvancements().get(
+                            OritechFabric.id("recipes/misc/" + paint.name())) != null,
+                    "Original paint recipe advancement must be loaded: " + paint.name());
+            helper.assertTrue(new ItemStack(paint.output()).is(paintTag),
+                    "Every original paint cartridge must be present in #oritech:paint: " + paint.name());
+
+            CraftingInput input = CraftingInput.of(3, 3, List.of(
+                    ItemStack.EMPTY, new ItemStack(paint.dye()), ItemStack.EMPTY,
+                    new ItemStack(plasticPlate), new ItemStack(paint.base()), new ItemStack(plasticPlate),
+                    ItemStack.EMPTY, new ItemStack(paint.dye()), ItemStack.EMPTY));
+            var recipe = helper.getLevel().recipeAccess()
+                    .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                    .orElse(null);
+            helper.assertTrue(recipe != null && recipe.value().matches(input, helper.getLevel()),
+                    "Original shaped paint recipe must match its exact upstream inputs: " + paint.name());
+            ItemStack result = recipe.value().assemble(input);
+            helper.assertTrue(result.is(paint.output()) && result.getCount() == 4,
+                    "Original paint recipe must craft four registered cartridges: " + paint.name());
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void allOriginalPaintCartridgesRecolorItemFilterAndConsumeOneEach(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.ITEM_FILTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+
+        Item[] paints = {
+                OritechFabricContent.ORANGE_PAINT_ITEM,
+                OritechFabricContent.DIAMOND_PAINT_ITEM,
+                OritechFabricContent.CAMO_PAINT_ITEM,
+                OritechFabricContent.FLUXITE_PAINT_ITEM,
+                OritechFabricContent.WHITE_PAINT_ITEM,
+                OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                OritechFabricContent.NETHERITE_PAINT_ITEM,
+                OritechFabricContent.REDSTONE_PAINT_ITEM,
+                OritechFabricContent.SCULK_PAINT_ITEM
+        };
+        FabricPaintableBlock.ColorVariant[] variants = FabricPaintableBlock.ColorVariant.values();
+
+        for (int i = 0; i < paints.length; i++) {
+            ItemStack paintStack = new ItemStack(paints[i], 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, paintStack);
+            InteractionResult applied = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(applied == InteractionResult.SUCCESS
+                            && helper.getLevel().getBlockState(pos).getValue(ItemFilterBlock.COLOR) == variants[i]
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                    "Applying " + variants[i].getSerializedName() + " paint must recolor the filter and consume exactly one cartridge");
+
+            ItemStack sameColorStack = new ItemStack(paints[i], 2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, sameColorStack);
+            InteractionResult sameColor = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(sameColor == InteractionResult.PASS
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
+                    "Applying an already-present paint color must pass without consuming a cartridge");
+        }
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(OritechFabricContent.DIAMOND_PAINT_ITEM));
+        BlockPos stoneLocalPos = localPos.relative(Direction.EAST);
+        helper.setBlock(stoneLocalPos, Blocks.STONE);
+        BlockPos stonePos = helper.absolutePos(stoneLocalPos);
+        BlockHitResult stoneHit = new BlockHitResult(Vec3.atCenterOf(stonePos), Direction.UP, stonePos, false);
+        InteractionResult unsupported = OritechFabricContent.DIAMOND_PAINT_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, stoneHit));
+        helper.assertTrue(unsupported == InteractionResult.PASS
+                        && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                "Paint cartridges must pass through on blocks without the shared paintable state property");
         helper.succeed();
     }
 
@@ -4149,6 +4281,17 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             case EAST -> new BlockPos(-relative.getX(), relative.getY(), relative.getZ());
             default -> relative;
         };
+    }
+
+    private static Item item(String path) {
+        Item registered = BuiltInRegistries.ITEM.getValue(OritechFabric.id(path));
+        if (registered == Items.AIR) {
+            throw new AssertionError("Required original crafting ingredient is not registered: " + path);
+        }
+        return registered;
+    }
+
+    private record PaintRecipeCase(String name, Item base, Item dye, Item output) {
     }
 
     @Override

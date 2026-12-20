@@ -277,6 +277,12 @@ public final class OritechFabricContent {
             "industrial_lever", FabricIndustrialLeverBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
 
+    // Original decorative glass ingredient used by industrial_paint.
+    public static final Block INDUSTRIAL_GLASS_BLOCK = registerBlock(
+            "industrial_glass", Block::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS)
+                    .requiresCorrectToolForDrops().strength(7.0F, 8.0F).noOcclusion());
+
     public static final Block PULVERIZER_BLOCK = registerBlock(
             "pulverizer", PulverizerBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
@@ -524,6 +530,9 @@ public final class OritechFabricContent {
             properties -> new BlockItem(INDUSTRIAL_BUTTON_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
     public static final Item INDUSTRIAL_LEVER_ITEM = registerItem("industrial_lever",
             properties -> new BlockItem(INDUSTRIAL_LEVER_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item INDUSTRIAL_GLASS_ITEM = registerItem("industrial_glass",
+            properties -> new BlockItem(INDUSTRIAL_GLASS_BLOCK, properties.useBlockDescriptionPrefix()),
+            new Item.Properties());
 
     public static final Item COPPER_REINFORCED_PLATING_ITEM = registerItem("copper_reinforced_plating",
             properties -> new BlockItem(COPPER_REINFORCED_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
@@ -595,7 +604,41 @@ public final class OritechFabricContent {
             properties -> new BlockItem(ITEM_PIPE_DUCT_BLOCK, properties), new Item.Properties());
 
     public static final Item ITEM_FILTER_ITEM = registerItem("item_filter",
-            properties -> new BlockItem(ITEM_FILTER_BLOCK, properties), new Item.Properties());
+            properties -> new ItemFilterBlockItem(ITEM_FILTER_BLOCK, properties.useBlockDescriptionPrefix()),
+            new Item.Properties());
+
+    public static final Item DIAMOND_PAINT_ITEM = registerItem("diamond_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.DIAMOND),
+            new Item.Properties());
+    public static final Item REDSTONE_PAINT_ITEM = registerItem("redstone_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.REDSTONE),
+            new Item.Properties());
+    public static final Item ORANGE_PAINT_ITEM = registerItem("orange_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.ORANGE),
+            new Item.Properties());
+    public static final Item CAMO_PAINT_ITEM = registerItem("camo_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.CAMO),
+            new Item.Properties());
+    public static final Item FLUXITE_PAINT_ITEM = registerItem("fluxite_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.FLUXITE),
+            new Item.Properties());
+    public static final Item WHITE_PAINT_ITEM = registerItem("white_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.WHITE),
+            new Item.Properties());
+    public static final Item INDUSTRIAL_PAINT_ITEM = registerItem("industrial_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.INDUSTRIAL),
+            new Item.Properties());
+    public static final Item NETHERITE_PAINT_ITEM = registerItem("netherite_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.NETHERITE),
+            new Item.Properties());
+    public static final Item SCULK_PAINT_ITEM = registerItem("sculk_paint",
+            properties -> new FabricColorCartridgeItem(properties, FabricPaintableBlock.ColorVariant.SCULK),
+            new Item.Properties());
+
+    public static final List<Item> PAINT_ITEMS = List.of(
+            DIAMOND_PAINT_ITEM, REDSTONE_PAINT_ITEM, ORANGE_PAINT_ITEM,
+            CAMO_PAINT_ITEM, FLUXITE_PAINT_ITEM, WHITE_PAINT_ITEM,
+            INDUSTRIAL_PAINT_ITEM, NETHERITE_PAINT_ITEM, SCULK_PAINT_ITEM);
 
     public static final Item PIPE_BOOSTER_ITEM = registerItem("pipe_booster",
             properties -> new FabricGeoBlockItem(PIPE_BOOSTER_BLOCK, properties, "pipe_booster"), new Item.Properties());
@@ -682,6 +725,7 @@ public final class OritechFabricContent {
                         output.accept(TUNGSTEN_RESOURCE_NODE_ITEM);
                         output.accept(TITANIUM_RESOURCE_NODE_ITEM);
                         output.accept(URANITE_CRYSTAL_ITEM);
+                        output.accept(INDUSTRIAL_GLASS_ITEM);
                         output.accept(COPPER_REINFORCED_PLATING_ITEM);
                         output.accept(COPPER_REINFORCED_PLATING_SLAB_ITEM);
                         output.accept(COPPER_REINFORCED_PLATING_STAIRS_ITEM);

@@ -50,6 +50,10 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                                 0, new ItemStack(Items.DIAMOND),
                                 5, new ItemStack(Items.IRON_INGOT),
                                 11, new ItemStack(Items.REDSTONE))));
+                for (int i = 0; i < OritechFabricContent.PAINT_ITEMS.size(); i++) {
+                    player.getInventory().setItem(9 + i,
+                            new ItemStack(OritechFabricContent.PAINT_ITEMS.get(i)));
+                }
                 player.openMenu(filter);
                 return pos;
             });
@@ -74,6 +78,11 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 if (!menu.useWhitelist() || !menu.useNbt() || !menu.useComponents()) {
                     throw new AssertionError("Extended menu opening data did not synchronize filter options");
                 }
+                for (int i = 0; i < OritechFabricContent.PAINT_ITEMS.size(); i++) {
+                    if (!menu.getSlot(12 + i).getItem().is(OritechFabricContent.PAINT_ITEMS.get(i))) {
+                        throw new AssertionError("The original paint cartridge sprite item is missing from player inventory slot " + i);
+                    }
+                }
             });
 
             // Keep the visual artifact neutral: the default test cursor otherwise
@@ -81,6 +90,27 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             context.getInput().setCursorPos(1, 1);
             context.waitTick();
             publishScreenshot(context.takeScreenshot("oritech-item-filter-screen"), "oritech-item-filter-screen");
+            publishScreenshot(context.takeScreenshot("oritech-item-filter-paint-cartridges"),
+                    "oritech-item-filter-paint-cartridges");
+
+            double[] paintTooltipCursor = context.computeOnClient(minecraft -> {
+                int guiWidth = minecraft.getWindow().getGuiScaledWidth();
+                int guiHeight = minecraft.getWindow().getGuiScaledHeight();
+                double scaleX = minecraft.getWindow().getWidth() / (double) guiWidth;
+                double scaleY = minecraft.getWindow().getHeight() / (double) guiHeight;
+                int left = (guiWidth - 176) / 2;
+                int top = (guiHeight - 166) / 2;
+                return new double[] {
+                        (left + 8 + 9) * scaleX,
+                        (top + 84 + 9) * scaleY
+                };
+            });
+            context.getInput().setCursorPos(paintTooltipCursor[0], paintTooltipCursor[1]);
+            context.waitTicks(15);
+            publishScreenshot(context.takeScreenshot("oritech-item-filter-paint-tooltip"),
+                    "oritech-item-filter-paint-tooltip");
+            context.getInput().setCursorPos(1, 1);
+            context.waitTick();
 
             // Exercise real mouse input on the actual client button -> menu packet -> server BlockEntity path.
             clickButton(context, 18);
