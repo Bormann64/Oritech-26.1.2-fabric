@@ -661,7 +661,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void allOriginalPaintCartridgesRecolorItemFilterAndConsumeOneEach(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
-        helper.setBlock(localPos, OritechFabricContent.ITEM_FILTER_BLOCK);
+        helper.setBlock(localPos, OritechFabricContent.ITEM_FILTER_BLOCK.defaultBlockState()
+                .setValue(ItemFilterBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
         BlockPos pos = helper.absolutePos(localPos);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
