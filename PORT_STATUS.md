@@ -3,21 +3,22 @@
 **Снимок состояния:** 20 декабря 2026 г.  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последний проверенный коммит с кодом:** `eef02520583d73c909dd6332090f13c68bc30e13`  
+**Последний проверенный коммит с кодом:** `6d8d522d21c65f62f548a6a2949574a43b7bd9c2`  
 **Важно:** этот документ добавляется отдельным документационным коммитом поверх указанной ревизии. Он не заменяет проверку актуального HEAD при возобновлении работы.
 
 ## 1. Сборка и автоматические игровые тесты
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #299 — 50608722020](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50608722020), commit `eef02520583d73c909dd6332090f13c68bc30e13`.
+Последний проверенный запуск: [Actions run #301 — 50609645914](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50609645914), commit `6d8d522d21c65f62f548a6a2949574a43b7bd9c2`.
 
 Результат:
 - workflow завершился со статусом **success**;
 - выполнялась команда `./gradlew build --stacktrace`;
 - в логах присутствуют `compileGametestJava` и реальный запуск `runGameTest`;
-- сервер GameTest сообщил: **`All 9 required tests passed`**;
-- итог сборки: **`BUILD SUCCESSFUL`**.
+- сервер GameTest сообщил: **`All 10 required tests passed`**;
+- итог сборки: **`BUILD SUCCESSFUL in 41s`**;
+- в логе загрузки datapack остаются три ошибки разбора ресурсов: рецепт `dubious_container` и два Refinery-рецепта `rawsheol/nickel`, `rawsheol/platinum` из-за отсутствующих тегов `c:raw_materials/nickel` и `c:raw_materials/platinum`. Они не сорвали этот GameTest run, но требуют отдельной очистки runtime resource allowlist/регистраций.
 
 Это не только компиляция: серверные игровые тесты действительно запускались в GitHub Actions. При этом текущий охват тестов ограничен перечисленными ниже сценариями.
 
@@ -62,8 +63,9 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 6. Сборка девяти ядер многоблочной Refinery.
 7. Переработка жидкостного lava-рецепта без предметных входов.
 8. Маршрутизация трёх жидких выходов в основную ёмкость и два модуля.
+9. Маршрутизация предметов из исходной бочки через два сегмента Item Pipe в целевую бочку с соблюдением лимита 16 предметов за передачу.
 
-В исходнике сейчас видно восемь методов с `@GameTest`, тогда как лог Fabric runner сообщает о девяти успешно пройденных required tests. Не трактовать это расхождение как дополнительное покрытие без проверки регистрации/вывода тестового раннера.
+В исходнике сейчас видно девять методов с `@GameTest`, тогда как лог Fabric runner сообщает о десяти успешно пройденных required tests. Не трактовать расхождение как дополнительное покрытие без проверки регистрации/вывода тестового раннера.
 
 ## 5. Известные ограничения и пробелы
 
