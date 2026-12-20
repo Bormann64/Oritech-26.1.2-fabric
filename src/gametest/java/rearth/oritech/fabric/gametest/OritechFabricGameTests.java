@@ -27,6 +27,7 @@ import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
@@ -368,9 +369,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void itemPipeTransfersBufferedItemsBetweenInventories(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
+        helper.setBlock(1, 0, 2, Blocks.BARREL);
         helper.setBlock(1, 0, 0, OritechFabricContent.ITEM_PIPE_BLOCK);
         helper.setBlock(1, 0, 1, OritechFabricContent.ITEM_PIPE_BLOCK);
-        helper.setBlock(1, 0, 2, Blocks.BARREL);
 
         BarrelBlockEntity source =
                 helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);
@@ -380,8 +381,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getBlockEntity(new BlockPos(1, 0, 0), ItemPipeBlockEntity.class);
         ItemPipeBlockEntity secondPipe =
                 helper.getBlockEntity(new BlockPos(1, 0, 1), ItemPipeBlockEntity.class);
+        BlockState interfaceState = helper.getLevel().getBlockState(new BlockPos(1, 0, 0));
         helper.assertTrue(source != null && destination != null && pipe != null && secondPipe != null,
                 "Both barrels and both item pipe segments must be created");
+        helper.assertTrue(interfaceState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
+                "A pipe adjacent to an item inventory must become an interface segment");
+        helper.assertTrue(interfaceState.getValue(ItemPipeBlock.WEST) == 1
+                        && interfaceState.getValue(ItemPipeBlock.SOUTH) == 1,
+                "The interface segment must expose its inventory and pipe connections");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
 
