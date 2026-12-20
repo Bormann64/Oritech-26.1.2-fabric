@@ -8,7 +8,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -112,9 +112,10 @@ public final class ItemFilterMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+    public void clicked(int slotId, int button, ContainerInput containerInput, Player player) {
+        if (blockEntity != null && !stillValid(player)) return;
         if (slotId >= FILTER_START && slotId < FILTER_END) {
-            if (clickType == ClickType.PICKUP) {
+            if (containerInput == ContainerInput.PICKUP) {
                 ItemStack carried = getCarried();
                 filterSlots.setItem(slotId,
                         carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1));
@@ -122,12 +123,13 @@ public final class ItemFilterMenu extends AbstractContainerMenu {
             }
             return;
         }
-        super.clicked(slotId, button, clickType, player);
+        super.clicked(slotId, button, containerInput, player);
     }
 
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {
-        if (slotIndex < PLAYER_START || slotIndex >= PLAYER_END) return ItemStack.EMPTY;
+        if ((blockEntity != null && !stillValid(player))
+                || slotIndex < PLAYER_START || slotIndex >= PLAYER_END) return ItemStack.EMPTY;
         int inventoryIndex = (slotIndex - PLAYER_START + 9) % Inventory.INVENTORY_SIZE;
         ItemStack source = player.getInventory().getItem(inventoryIndex);
         if (source.isEmpty()) return ItemStack.EMPTY;

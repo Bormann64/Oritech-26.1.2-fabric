@@ -40,7 +40,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
@@ -526,14 +526,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Shift-click must add a one-item ghost entry without consuming inventory items");
 
         menu.setCarried(new ItemStack(Items.IRON_INGOT, 32));
-        menu.clicked(1, 0, ClickType.PICKUP, player);
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(menu.getFilterSlot(1).is(Items.IRON_INGOT)
                         && menu.getFilterSlot(1).getCount() == 1
                         && menu.getCarried().getCount() == 32,
                 "Clicking a ghost slot must copy one configured item while keeping the cursor stack");
 
         menu.setCarried(ItemStack.EMPTY);
-        menu.clicked(1, 0, ClickType.PICKUP, player);
+        menu.clicked(1, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(menu.getFilterSlot(1).isEmpty(),
                 "Clicking a configured ghost slot with an empty cursor must clear it");
 
@@ -549,6 +549,21 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && openingData.settings().useComponents()
                         && openingData.settings().items().get(0).is(Items.DIAMOND),
                 "Extended menu opening data must contain the live position and filter configuration");
+
+        player.setPos(absoluteFilterPos.getX() + 20.5, absoluteFilterPos.getY() + 0.5,
+                absoluteFilterPos.getZ() + 0.5);
+        helper.assertTrue(!menu.clickMenuButton(player, 0),
+                "A player outside the block interaction range must not change filter modes");
+        menu.setCarried(new ItemStack(Items.EMERALD, 4));
+        menu.clicked(2, 0, ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getFilterSlot(2).isEmpty()
+                        && filter.getFilterSettings().items().get(0).is(Items.DIAMOND),
+                "A remote player must not edit ghost filter slots");
+        player.getInventory().setItem(1, new ItemStack(Items.GOLD_INGOT, 5));
+        menu.quickMoveStack(player, 12 + 28);
+        helper.assertTrue(menu.getFilterSlot(1).isEmpty()
+                        && player.getInventory().getItem(1).getCount() == 5,
+                "A remote player must not edit ghost slots by shift-click");
         helper.succeed();
     }
 

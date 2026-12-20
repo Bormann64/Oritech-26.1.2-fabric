@@ -16,9 +16,7 @@ public final class ItemFilterScreen extends AbstractContainerScreen<ItemFilterMe
     private Button componentsButton;
 
     public ItemFilterScreen(ItemFilterMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        imageWidth = 176;
-        imageHeight = 166;
+        super(menu, inventory, title, 176, 166);
     }
 
     @Override
