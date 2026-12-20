@@ -381,7 +381,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Both barrel block entities must be present before pipe placement");
         boolean sourceIsContainer = source instanceof Container;
         boolean sourceHasItemStorage = ItemStorage.SIDED.find(
-                helper.getLevel(), new BlockPos(0, 0, 0), Direction.EAST) != null;
+                helper.getLevel(), helper.absolutePos(new BlockPos(0, 0, 0)), Direction.EAST) != null;
         helper.assertTrue(sourceIsContainer || sourceHasItemStorage,
                 "The adjacent barrel must expose an item inventory (Container=" + sourceIsContainer
                         + ", ItemStorage=" + sourceHasItemStorage + ")");
@@ -389,17 +389,19 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
         BlockPos interfacePos = new BlockPos(1, 0, 0);
         BlockPos secondPipePos = new BlockPos(1, 0, 1);
-        BlockState interfacePlacement = itemPipeBlock.getPlacementState(helper.getLevel(), interfacePos);
+        BlockState interfacePlacement = itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(interfacePos));
         helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
                 "A pipe adjacent to a loaded item inventory must select the interface block during placement");
         helper.setBlock(1, 0, 0, interfacePlacement);
-        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(helper.getLevel(), secondPipePos));
+        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(secondPipePos)));
 
         ItemPipeBlockEntity pipe =
                 helper.getBlockEntity(new BlockPos(1, 0, 0), ItemPipeBlockEntity.class);
         ItemPipeBlockEntity secondPipe =
                 helper.getBlockEntity(new BlockPos(1, 0, 1), ItemPipeBlockEntity.class);
-        BlockState interfaceState = helper.getLevel().getBlockState(interfacePos);
+        BlockState interfaceState = helper.getLevel().getBlockState(helper.absolutePos(interfacePos));
         helper.assertTrue(pipe != null && secondPipe != null,
                 "Both item pipe block entities must be created");
         helper.assertTrue(interfaceState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
