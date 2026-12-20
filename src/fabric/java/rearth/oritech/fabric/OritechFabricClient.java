@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 public final class OritechFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
         ClientTickEvents.END_CLIENT_TICK.register(client -> FabricClientZiplineHandler.onClientTick());
         BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
                 context -> new GeoBlockRenderer<>(context,

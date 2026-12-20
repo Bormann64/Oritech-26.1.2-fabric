@@ -1,5 +1,9 @@
 package rearth.oritech.fabric;
 
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -33,6 +37,16 @@ public final class FabricClientZiplineHandler {
     private static CameraType previousCamera;
 
     private FabricClientZiplineHandler() {
+    }
+
+    /** Client-only wrench air-use callback registered by the client entrypoint. */
+    public static InteractionResult handleWrenchUse(Level level, Player player, InteractionHand hand) {
+        if (!level.isClientSide()) return InteractionResult.PASS;
+        FabricClientCableFinder.CableHit hit = FabricClientCableFinder.findLookedAtCable(player, 6.0F);
+        if (hit == null) return InteractionResult.PASS;
+        start(hit.selectedStart(), hit.selectedEnd(),
+                hit.parallelStart(), hit.parallelEnd(), player.getSpeed() * 3.0F);
+        return active ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
     public static boolean isActive() {
@@ -136,7 +150,7 @@ public final class FabricClientZiplineHandler {
             directionMultiplier = -1;
         }
 
-        float forwardInput = player.input.getMoveVector().y;
+        float forwardInput = minecraft.player.getLastSentInput().getMoveVector().y;
         if (forwardInput > 0.1F) {
             currentSpeed += ACCELERATION * directionMultiplier;
         } else if (forwardInput < -0.1F) {

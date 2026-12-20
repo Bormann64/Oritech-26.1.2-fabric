@@ -5,6 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -21,6 +22,17 @@ import java.util.List;
 /** Fabric implementation of the Oritech wrench interaction flow for energy pipes. */
 public final class OritechFabricWrench extends Item {
     public static final int ACTION_COOLDOWN = 8;
+
+    @FunctionalInterface
+    public interface ClientUseHandler {
+        InteractionResult use(Level level, Player player, InteractionHand hand);
+    }
+
+    private static ClientUseHandler clientUseHandler;
+
+    public static void registerClientUseHandler(ClientUseHandler handler) {
+        clientUseHandler = handler;
+    }
 
     public OritechFabricWrench(Properties properties) {
         super(properties);
@@ -45,13 +57,8 @@ public final class OritechFabricWrench extends Item {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide()) {
-            FabricClientCableFinder.CableHit hit = FabricClientCableFinder.findLookedAtCable(player, 6.0F);
-            if (hit != null) {
-                FabricClientZiplineHandler.start(hit.selectedStart(), hit.selectedEnd(),
-                        hit.parallelStart(), hit.parallelEnd(), player.getSpeed() * 3.0F);
-                return InteractionResult.SUCCESS;
-            }
+        if (level.isClientSide() && clientUseHandler != null) {
+            return clientUseHandler.use(level, player, hand);
         }
         return InteractionResult.PASS;
     }
