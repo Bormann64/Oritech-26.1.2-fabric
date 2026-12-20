@@ -1220,7 +1220,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && paintedState.getValue(SmartSplitterBlock.NORTH) == SmartSplitterBlock.SideMode.OUTPUT
                         && paintedState.getValue(SmartSplitterBlock.SOUTH) == SmartSplitterBlock.SideMode.INPUT
                         && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1
-                        && helper.getBlockEntity(localPos) == splitter,
+                        && helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class) == splitter,
                 "A shared color cartridge must recolor Smart Splitter while preserving its BE and directional side configuration");
 
         InteractionResult sameColor = OritechFabricContent.DIAMOND_PAINT_ITEM.useOn(
