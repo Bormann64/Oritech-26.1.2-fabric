@@ -6,6 +6,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -52,6 +54,27 @@ public final class EnergyPipeBlock extends BaseEntityBlock {
     public VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
                                         net.minecraft.world.phys.shapes.CollisionContext context) {
         return SHAPE;
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onPlace(state, level, pos, oldState, notify);
+        if (oldState.getBlock() != state.getBlock()) {
+            EnergyPipeNetworkCache.invalidate(level);
+        }
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block sourceBlock,
+                                   Orientation orientation, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, sourceBlock, orientation, movedByPiston);
+        EnergyPipeNetworkCache.invalidate(level);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide()) EnergyPipeNetworkCache.invalidate(level);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Nullable
