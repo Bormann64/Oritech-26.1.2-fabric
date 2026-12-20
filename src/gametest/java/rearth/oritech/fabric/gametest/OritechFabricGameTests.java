@@ -50,6 +50,7 @@ import net.minecraft.world.level.storage.SavedDataStorage;
 
 import rearth.oritech.fabric.FabricFluidTank;
 import rearth.oritech.fabric.FabricZiplineHandler;
+import rearth.oritech.fabric.FabricCableMath;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
 import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
@@ -3340,6 +3341,40 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         } catch (ReflectiveOperationException exception) {
             throw new AssertionError("Could not read test field " + name, exception);
         }
+    }
+
+
+    @GameTest
+    public void cableMathPreservesEndpointsSymmetricSagAndPolePairing(GameTestHelper helper) {
+        Vec3 shortStart = new Vec3(0.0, 64.0, 0.0);
+        Vec3 shortEnd = new Vec3(20.0, 64.0, 0.0);
+        Vec3 atStart = FabricCableMath.getAt(shortStart, shortEnd, 0.0F);
+        Vec3 atEnd = FabricCableMath.getAt(shortStart, shortEnd, 1.0F);
+        Vec3 quarter = FabricCableMath.getAt(shortStart, shortEnd, 0.25F);
+        Vec3 midpoint = FabricCableMath.getAt(shortStart, shortEnd, 0.5F);
+        Vec3 threeQuarter = FabricCableMath.getAt(shortStart, shortEnd, 0.75F);
+
+        helper.assertTrue(atStart.distanceToSqr(shortStart) < 1.0E-9
+                        && atEnd.distanceToSqr(shortEnd) < 1.0E-9,
+                "Cable sag must leave both pole attachment endpoints unchanged");
+        helper.assertTrue(Math.abs(midpoint.y - 63.0) < 1.0E-9
+                        && Math.abs(quarter.y - threeQuarter.y) < 1.0E-9,
+                "Cable sag must be symmetric and reach the expected one-block midpoint drop");
+
+        Vec3 longStart = new Vec3(0.0, 64.0, 0.0);
+        Vec3 longEnd = new Vec3(200.0, 64.0, 0.0);
+        helper.assertTrue(Math.abs(FabricCableMath.getAt(longStart, longEnd, 0.5F).y - 60.0) < 1.0E-9,
+                "Cable sag must retain the original four-block maximum for long spans");
+
+        FabricCableMath.CablePair pair = FabricCableMath.createCablePair(
+                new BlockPos(0, 64, 0), Direction.WEST,
+                new BlockPos(30, 64, 0), Direction.EAST);
+        helper.assertTrue(pair.firstStart().distanceToSqr(new Vec3(-0.5, 64.5, 0.5)) < 1.0E-9
+                        && pair.firstEnd().distanceToSqr(new Vec3(29.5, 64.5, 0.5)) < 1.0E-9
+                        && pair.secondStart().distanceToSqr(new Vec3(1.5, 64.5, 0.5)) < 1.0E-9
+                        && pair.secondEnd().distanceToSqr(new Vec3(31.5, 64.5, 0.5)) < 1.0E-9,
+                "Cable pairing must cross opposite-facing pole endpoints to keep parallel wires aligned");
+        helper.succeed();
     }
 
     private static void setPrivateIntField(Object instance, String name, int value) {
