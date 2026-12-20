@@ -164,7 +164,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         private int extractionCalls;
 
         private MisbehavingEnergySource(long initialAmount) {
-            super(2_000L, 2_000L, 2_000L, initialAmount);
+            super(2_000L, 2_000L, 2_000L);
+            amount = initialAmount;
         }
 
         @Override
