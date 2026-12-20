@@ -78,7 +78,7 @@ public final class ItemFilterBlock extends Block implements EntityBlock {
     }
 
     private static VoxelShape[] createShapes() {
-        VoxelShape base = Shapes.or(
+        VoxelShape[] parts = {
                 Shapes.box(0.25, 0.25, -0.00375, 0.75, 0.75, 0.125),
                 Shapes.box(0, 0.375, 0.375, 0.125, 0.625, 0.625),
                 Shapes.box(0.375, 0.875, 0.375, 0.625, 1, 0.625),
@@ -90,25 +90,34 @@ public final class ItemFilterBlock extends Block implements EntityBlock {
                 Shapes.box(0.1875, 0.4375, -0.03125, 0.8125, 0.5625, 0.1875),
                 Shapes.box(0.125, 0.4375, 0.4375, 0.875, 0.5625, 0.5625),
                 Shapes.box(0.4375, 0.125, 0.4375, 0.5625, 0.875, 0.5625),
-                Shapes.box(0.4375, 0.4375, 0.8125, 0.5625, 0.5625, 0.875));
+                Shapes.box(0.4375, 0.4375, 0.8125, 0.5625, 0.5625, 0.875)
+        };
 
         VoxelShape[] result = new VoxelShape[Direction.values().length];
         for (Direction facing : Direction.values()) {
-            double minX = base.min(Axis.X);
-            double maxX = base.max(Axis.X);
-            double minY = base.min(Axis.Y);
-            double maxY = base.max(Axis.Y);
-            double minZ = base.min(Axis.Z);
-            double maxZ = base.max(Axis.Z);
-            result[facing.ordinal()] = switch (facing) {
-                case NORTH -> base;
-                case SOUTH -> Shapes.box(1 - maxX, minY, 1 - maxZ, 1 - minX, maxY, 1 - minZ);
-                case EAST -> Shapes.box(1 - maxZ, minY, minX, 1 - minZ, maxY, maxX);
-                case WEST -> Shapes.box(minZ, minY, 1 - maxX, maxZ, maxY, 1 - minX);
-                case UP -> Shapes.box(minX, 1 - maxZ, minY, maxX, 1 - minZ, maxY);
-                case DOWN -> Shapes.box(minX, minZ, minY, maxX, maxZ, maxY);
-            };
+            VoxelShape[] rotated = new VoxelShape[parts.length];
+            for (int i = 0; i < parts.length; i++) {
+                rotated[i] = rotatePart(parts[i], facing);
+            }
+            result[facing.ordinal()] = Shapes.or(rotated);
         }
         return result;
+    }
+
+    private static VoxelShape rotatePart(VoxelShape shape, Direction facing) {
+        double minX = shape.min(Axis.X);
+        double maxX = shape.max(Axis.X);
+        double minY = shape.min(Axis.Y);
+        double maxY = shape.max(Axis.Y);
+        double minZ = shape.min(Axis.Z);
+        double maxZ = shape.max(Axis.Z);
+        return switch (facing) {
+            case NORTH -> shape;
+            case SOUTH -> Shapes.box(1 - maxX, minY, 1 - maxZ, 1 - minX, maxY, 1 - minZ);
+            case EAST -> Shapes.box(1 - maxZ, minY, minX, 1 - minZ, maxY, maxX);
+            case WEST -> Shapes.box(minZ, minY, 1 - maxX, maxZ, maxY, 1 - minX);
+            case UP -> Shapes.box(minX, 1 - maxZ, minY, maxX, 1 - minZ, maxY);
+            case DOWN -> Shapes.box(minX, minZ, minY, maxX, maxZ, maxY);
+        };
     }
 }
