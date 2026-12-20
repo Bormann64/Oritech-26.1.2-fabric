@@ -725,7 +725,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
         BlockPos pos = helper.absolutePos(localPos);
         SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
-        Storage<ItemVariant> north = splitter.getStorage(Direction.NORTH);
+        SingleSlotStorage<ItemVariant> north = splitter.getStorage(Direction.NORTH);
         ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
 
         try (Transaction transaction = Transaction.openOuter()) {

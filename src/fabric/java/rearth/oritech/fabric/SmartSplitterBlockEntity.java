@@ -54,7 +54,7 @@ public final class SmartSplitterBlockEntity extends BlockEntity {
         }
     }
 
-    public Storage<ItemVariant> getStorage(@Nullable Direction side) {
+    public SingleSlotStorage<ItemVariant> getStorage(@Nullable Direction side) {
         return side == null ? unsidedStorage : sidedStorages.get(side);
     }
 
