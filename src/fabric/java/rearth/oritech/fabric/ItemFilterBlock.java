@@ -99,7 +99,11 @@ public final class ItemFilterBlock extends Block implements EntityBlock {
             for (int i = 0; i < parts.length; i++) {
                 rotated[i] = rotatePart(parts[i], facing);
             }
-            result[facing.ordinal()] = Shapes.or(rotated);
+            VoxelShape combined = rotated[0];
+            for (int i = 1; i < rotated.length; i++) {
+                combined = Shapes.or(combined, rotated[i]);
+            }
+            result[facing.ordinal()] = combined;
         }
         return result;
     }
