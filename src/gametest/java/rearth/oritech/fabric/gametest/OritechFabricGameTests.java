@@ -29,6 +29,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -2278,10 +2279,13 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(energyNetwork == energyShared && superNetwork == superShared,
                 "Each tier must share one snapshot across both ends of its duct-connected network");
-        helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos)) == null
+        helper.assertTrue(!(helper.getBlockState(energyLeftSegmentPos).getBlock() instanceof EntityBlock)
+                        && !(helper.getBlockState(energyRightSegmentPos).getBlock() instanceof EntityBlock)
+                        && !(helper.getBlockState(energyDuctPos).getBlock() instanceof EntityBlock)
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(energyDuctPos)) == null
                         && helper.getLevel().getBlockEntity(helper.absolutePos(energyLeftSegmentPos)) == null
                         && helper.getLevel().getBlockEntity(helper.absolutePos(energyRightSegmentPos)) == null,
-                "Energy Pipe ducts and ordinary intermediate segments must remain buffer-free network nodes");
+                "Energy Pipe ducts and ordinary segments must be plain node blocks without EntityBlock or BlockEntity support");
         helper.assertTrue(helper.getLevel().getBlockEntity(helper.absolutePos(superDuctPos)) == null
                         && helper.getLevel().getBlockEntity(helper.absolutePos(superLeftSegmentPos)) == null
                         && helper.getLevel().getBlockEntity(helper.absolutePos(superRightSegmentPos)) == null,

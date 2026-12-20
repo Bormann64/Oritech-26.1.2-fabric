@@ -1,7 +1,7 @@
 package rearth.oritech.fabric;
 
 import com.mojang.serialization.MapCodec;
-import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 
 public class SuperConductorBlock extends EnergyPipeBlock {
     public static final MapCodec<SuperConductorBlock> CODEC = simpleCodec(SuperConductorBlock::new);
@@ -15,7 +15,7 @@ public class SuperConductorBlock extends EnergyPipeBlock {
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
+    protected MapCodec<? extends Block> codec() {
         return CODEC;
     }
 }

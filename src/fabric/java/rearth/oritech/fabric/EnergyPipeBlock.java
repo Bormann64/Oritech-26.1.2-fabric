@@ -14,13 +14,9 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -41,7 +37,7 @@ import java.util.List;
  * Shared directional segment implementation for the two physically separate
  * Oritech energy tiers. Only connection variants own an energy buffer.
  */
-public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock, EnergyPipeWrenchable {
+public class EnergyPipeBlock extends Block implements SimpleWaterloggedBlock, EnergyPipeWrenchable {
     public static final MapCodec<EnergyPipeBlock> CODEC = simpleCodec(EnergyPipeBlock::new);
 
     public static final IntegerProperty NORTH = IntegerProperty.create("north", 0, 1);
@@ -73,7 +69,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
+    protected MapCodec<? extends Block> codec() {
         return CODEC;
     }
 
@@ -454,25 +450,6 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
             difference = hitPosition.subtract(center.add(Vec3.atLowerCornerOf(pos)));
         }
         return Direction.getApproximateNearest(difference.x, difference.y, difference.z);
-    }
-
-    @Nullable
-    @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return interfaceVariant ? new EnergyPipeBlockEntity(pos, state) : null;
-    }
-
-    @SuppressWarnings("unchecked")
-    @Nullable
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
-                                                                   BlockEntityType<T> type) {
-        if (level.isClientSide() || !interfaceVariant || type != OritechFabricContent.ENERGY_PIPE_TYPE) return null;
-        return (BlockEntityTicker<T>) (world, pos, blockState, entity) -> {
-            if (world instanceof ServerLevel serverLevel && entity instanceof EnergyPipeBlockEntity pipe) {
-                pipe.serverTick(serverLevel);
-            }
-        };
     }
 
     private static int connectionMask(BlockState state) {
