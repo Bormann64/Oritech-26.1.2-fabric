@@ -109,6 +109,15 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-cartridges.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-tooltip.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-orange.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-diamond.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-camo.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-fluxite.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-white.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-industrial.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-netherite.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-redstone.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-sculk.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()

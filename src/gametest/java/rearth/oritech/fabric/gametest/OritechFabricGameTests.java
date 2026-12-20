@@ -586,6 +586,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(server.getResourceManager().getResource(
                         OritechFabric.id("recipe/industrial_glass.json")).isPresent(),
                 "The original industrial glass crafting recipe must be copied into the runtime resource manager");
+        helper.assertTrue(server.getResourceManager().getResource(
+                        OritechFabric.id("advancement/recipes/redstone/industrial_glass.json")).isPresent(),
+                "The original industrial glass recipe advancement JSON must be present at runtime");
+        helper.assertTrue(server.getAdvancements().get(
+                        OritechFabric.id("recipes/redstone/industrial_glass")) != null,
+                "The original industrial glass recipe-unlock advancement must be loaded by the server");
 
         CraftingInput input = CraftingInput.of(3, 3, List.of(
                 new ItemStack(Items.GLASS),

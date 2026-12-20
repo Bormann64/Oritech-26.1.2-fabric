@@ -14,6 +14,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import rearth.oritech.fabric.FabricPaintableBlock;
+import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterMenu;
 import rearth.oritech.fabric.ItemFilterScreen;
@@ -150,6 +154,48 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                             .orElse(false));
             if (!componentsPersisted) {
                 throw new AssertionError("Component toggle did not persist its settings on the server");
+            }
+
+            // Compare all nine original NeoForge block-model variants in one fixed,
+            // real Minecraft camera scene. Each frame is rendered by the client.
+            context.runOnClient(minecraft -> minecraft.setScreen(null));
+            context.waitTicks(3);
+            BlockPos modelPos = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                ServerLevel level = (ServerLevel) player.level();
+                var facing = player.getDirection();
+                BlockPos pos = player.blockPosition().relative(facing, 4).above();
+                level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(pos, OritechFabricContent.ITEM_FILTER_BLOCK.defaultBlockState()
+                        .setValue(BlockStateProperties.FACING, facing)
+                        .setValue(ItemFilterBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE));
+                return pos;
+            });
+
+            singleplayer.getClientLevel().waitForChunksRender();
+            for (FabricPaintableBlock.ColorVariant variant : FabricPaintableBlock.ColorVariant.values()) {
+                singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                    ServerLevel level = (ServerLevel) player.level();
+                    var current = level.getBlockState(modelPos);
+                    level.setBlockAndUpdate(modelPos, current.setValue(ItemFilterBlock.COLOR, variant));
+                    return true;
+                });
+                context.waitTicks(3);
+                context.runOnClient(minecraft -> {
+                    if (minecraft.level == null
+                            || !minecraft.level.getBlockState(modelPos).is(OritechFabricContent.ITEM_FILTER_BLOCK)
+                            || minecraft.level.getBlockState(modelPos).getValue(ItemFilterBlock.COLOR) != variant) {
+                        throw new AssertionError("Client did not receive Item Filter block color variant "
+                                + variant.getSerializedName());
+                    }
+                });
+                String frameName = "oritech-item-filter-model-" + variant.getSerializedName();
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
         }
     }
