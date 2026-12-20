@@ -3485,11 +3485,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(panel != null,
                 "Placing the Big Solar Panel must create its registered BlockEntity");
 
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        // GameTest mock players can retain the creative ability flag after setGameMode.
-        // Set the behavior that Player.isCreative() actually reads before testing survival consumption.
-        player.getAbilities().instabuild = false;
+        // makeMockServerPlayerInLevel() is always creative in this Minecraft version.
+        // makeMockPlayer(GameType) exposes the requested mode through Player.gameMode().
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         helper.assertTrue(!player.isCreative(),
                 "The solar-panel test player must have survival inventory semantics");
 
