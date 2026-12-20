@@ -150,7 +150,7 @@ public final class FabricClientZiplineHandler {
             directionMultiplier = -1;
         }
 
-        float forwardInput = minecraft.player.getLastSentInput().getMoveVector().y;
+        float forwardInput = minecraft.player.input.getMoveVector().y;
         if (forwardInput > 0.1F) {
             currentSpeed += ACCELERATION * directionMultiplier;
         } else if (forwardInput < -0.1F) {
