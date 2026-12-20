@@ -172,7 +172,12 @@ tasks.named('jar') {
     dependsOn(copyCuratedRuntimeResources)
 }
 
-tasks.matching { it.name == 'runGameTest' || it.name == 'runClientGameTest' }.configureEach {
+tasks.matching {
+    it.name == 'compileGametestJava'
+            || it.name == 'compileClientGametestJava'
+            || it.name == 'runGameTest'
+            || it.name == 'runClientGameTest'
+}.configureEach {
     dependsOn(copyCuratedRuntimeResources)
 }
 
