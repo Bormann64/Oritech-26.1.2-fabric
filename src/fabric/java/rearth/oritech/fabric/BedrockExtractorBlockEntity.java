@@ -46,6 +46,11 @@ public final class BedrockExtractorBlockEntity extends FabricPoweredBlockEntity 
     }
 
     @Override
+    protected long getMaxEnergyInsertion() {
+        return CAPACITY;
+    }
+
+    @Override
     public long receiveEnergy(long maxReceive) {
         return super.receiveEnergy(Math.min(maxReceive, CAPACITY));
     }
