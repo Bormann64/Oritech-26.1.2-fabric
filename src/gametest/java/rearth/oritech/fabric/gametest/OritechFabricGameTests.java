@@ -20,6 +20,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.OritechFabricContent;
+import rearth.oritech.fabric.OritechFabricFluids;
 import rearth.oritech.fabric.PumpBlockEntity;
 import rearth.oritech.fabric.RefineryBlock;
 import rearth.oritech.fabric.RefineryBlockEntity;
