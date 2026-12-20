@@ -181,6 +181,8 @@ def curatedResourcePatterns = [
         'assets/oritech/textures/models/big_solar_panel.png',
         'data/oritech/loot_table/blocks/big_solar_panel.json',
         'data/oritech/loot_table/blocks/biomass_block.json',
+        'data/oritech/loot_table/blocks/item_filter.json',
+        'assets/oritech/items/item_filter.json',
         'data/oritech/loot_table/blocks/item_pipe_duct.json',
         'data/oritech/loot_table/blocks/item_pipe.json',
         'data/oritech/loot_table/blocks/item_pipe_connection.json',

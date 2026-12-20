@@ -594,6 +594,9 @@ public final class OritechFabricContent {
     public static final Item ITEM_PIPE_DUCT_ITEM = registerItem("item_pipe_duct",
             properties -> new BlockItem(ITEM_PIPE_DUCT_BLOCK, properties), new Item.Properties());
 
+    public static final Item ITEM_FILTER_ITEM = registerItem("item_filter",
+            properties -> new BlockItem(ITEM_FILTER_BLOCK, properties), new Item.Properties());
+
     public static final Item PIPE_BOOSTER_ITEM = registerItem("pipe_booster",
             properties -> new FabricGeoBlockItem(PIPE_BOOSTER_BLOCK, properties, "pipe_booster"), new Item.Properties());
 
@@ -723,6 +726,7 @@ public final class OritechFabricContent {
                         output.accept(FRAMED_ITEM_PIPE_ITEM);
                         output.accept(TRANSPARENT_ITEM_PIPE_ITEM);
                         output.accept(ITEM_PIPE_DUCT_ITEM);
+                        output.accept(ITEM_FILTER_ITEM);
                         output.accept(PIPE_BOOSTER_ITEM);
                         output.accept(FLUID_PIPE_ITEM);
                         output.accept(FLUID_PIPE_DUCT_ITEM);

@@ -40,6 +40,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
@@ -501,6 +502,25 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && !persisted.useComponents()
                         && persisted.items().get(0).is(Items.IRON_INGOT),
                 "Filter mode and configured item entries must survive serialization");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemFilterItemIsRegisteredAndDropsCorrectly(GameTestHelper helper) {
+        BlockPos filterPos = new BlockPos(1, 1, 1);
+        helper.setBlock(filterPos, OritechFabricContent.ITEM_FILTER_BLOCK);
+
+        helper.assertTrue(OritechFabricContent.ITEM_FILTER_ITEM instanceof BlockItem
+                        && ((BlockItem) OritechFabricContent.ITEM_FILTER_ITEM).getBlock()
+                        == OritechFabricContent.ITEM_FILTER_BLOCK,
+                "Item Filter must have a registered BlockItem bound to its block");
+
+        ItemFilterBlockEntity filter = helper.getBlockEntity(filterPos, ItemFilterBlockEntity.class);
+        List<ItemStack> drops = Block.getDrops(
+                filter.getBlockState(), helper.getLevel(), helper.absolutePos(filterPos), filter);
+        helper.assertTrue(drops.size() == 1
+                        && drops.get(0).is(OritechFabricContent.ITEM_FILTER_ITEM),
+                "The curated Item Filter loot table must drop exactly its registered block item");
         helper.succeed();
     }
 
