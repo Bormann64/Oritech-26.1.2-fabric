@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,6 +23,7 @@ import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterMenu;
 import rearth.oritech.fabric.ItemFilterScreen;
 import rearth.oritech.fabric.OritechFabricContent;
+import rearth.oritech.fabric.SmartSplitterBlock;
 
 /**
  * Boots a real Fabric client with an integrated server, opens Item Filter through
@@ -196,6 +198,102 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 });
                 String frameName = "oritech-item-filter-model-" + variant.getSerializedName();
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
+            }
+
+            // Let the recipe-unlock toast expire before comparing the splitter models.
+            context.waitTicks(100);
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                ServerLevel level = (ServerLevel) player.level();
+                level.setBlockAndUpdate(modelPos, OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState());
+                return true;
+            });
+            singleplayer.getClientLevel().waitForChunksRender();
+
+            // All nine paint variants are rendered as the original closed/base assembly
+            // in the same world position, facing and camera as the preceding Item Filter pass.
+            for (FabricPaintableBlock.ColorVariant splitterColor : FabricPaintableBlock.ColorVariant.values()) {
+                singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                    ServerLevel level = (ServerLevel) player.level();
+                    BlockState state = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                            .setValue(FabricPaintableBlock.COLOR, splitterColor);
+                    level.setBlockAndUpdate(modelPos, state);
+                    return true;
+                });
+                context.waitTicks(4);
+                context.runOnClient(minecraft -> {
+                    if (minecraft.level == null) {
+                        throw new AssertionError("Client level is unavailable during Smart Splitter base render");
+                    }
+                    BlockState state = minecraft.level.getBlockState(modelPos);
+                    if (!state.is(OritechFabricContent.SMART_SPLITTER_BLOCK)
+                            || state.getValue(FabricPaintableBlock.COLOR) != splitterColor) {
+                        throw new AssertionError("Client did not receive Smart Splitter color "
+                                + splitterColor.getSerializedName());
+                    }
+                    for (Direction direction : new Direction[] {
+                            Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+                    }) {
+                        if (SmartSplitterBlock.getSideMode(state, direction) != SmartSplitterBlock.SideMode.CLOSED) {
+                            throw new AssertionError("A base color frame must have all four side overlays closed");
+                        }
+                    }
+                });
+                String frameName = "oritech-smart-splitter-base-" + splitterColor.getSerializedName();
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
+            }
+
+            // Compare every horizontal side's INPUT/OUTPUT overlay separately. Only the
+            // selected side changes; all other properties stay CLOSED and the camera is fixed.
+            for (Direction direction : new Direction[] {
+                    Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+            }) {
+                for (SmartSplitterBlock.SideMode sideMode : new SmartSplitterBlock.SideMode[] {
+                        SmartSplitterBlock.SideMode.INPUT, SmartSplitterBlock.SideMode.OUTPUT
+                }) {
+                    singleplayer.getServer().computeOnServer(server -> {
+                        ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                                .findFirst()
+                                .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                        ServerLevel level = (ServerLevel) player.level();
+                        BlockState state = SmartSplitterBlock.setSideMode(
+                                OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE),
+                                direction,
+                                sideMode);
+                        level.setBlockAndUpdate(modelPos, state);
+                        return true;
+                    });
+                    context.waitTicks(4);
+                    context.runOnClient(minecraft -> {
+                        if (minecraft.level == null) {
+                            throw new AssertionError("Client level is unavailable during Smart Splitter side render");
+                        }
+                        BlockState state = minecraft.level.getBlockState(modelPos);
+                        if (!state.is(OritechFabricContent.SMART_SPLITTER_BLOCK)
+                                || state.getValue(FabricPaintableBlock.COLOR) != FabricPaintableBlock.ColorVariant.ORANGE
+                                || SmartSplitterBlock.getSideMode(state, direction) != sideMode) {
+                            throw new AssertionError("Client did not receive Smart Splitter "
+                                    + direction.getName() + " " + sideMode.getSerializedName() + " state");
+                        }
+                        for (Direction other : new Direction[] {
+                                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+                        }) {
+                            if (other != direction
+                                    && SmartSplitterBlock.getSideMode(state, other) != SmartSplitterBlock.SideMode.CLOSED) {
+                                throw new AssertionError("A directional overlay frame must leave the other three sides closed");
+                            }
+                        }
+                    });
+                    String frameName = "oritech-smart-splitter-side-" + direction.getName()
+                            + "-" + sideMode.getSerializedName();
+                    publishScreenshot(context.takeScreenshot(frameName), frameName);
+                }
             }
         }
     }

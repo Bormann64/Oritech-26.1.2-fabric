@@ -26,6 +26,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -34,6 +35,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -1133,6 +1135,53 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getLevel().getBlockState(pos), helper.getLevel(), pos, splitter);
         helper.assertTrue(repeatedDrops.stream().noneMatch(stack -> stack.is(Items.DIAMOND)),
                 "Repeated loot generation must not duplicate already-dropped inventory");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterHorizontalClicksToggleOutputsAndSneakOrVerticalClicksCycleModes(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+
+        BlockHitResult eastHit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.EAST, pos, false);
+        InteractionResult enabled = invokeSmartSplitterUseWithoutItem(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, player, eastHit);
+        helper.assertTrue(enabled == InteractionResult.SUCCESS
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.EAST)
+                                == SmartSplitterBlock.SideMode.OUTPUT,
+                "A normal right-click on an EAST face must enable that output");
+
+        InteractionResult disabled = invokeSmartSplitterUseWithoutItem(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, player, eastHit);
+        helper.assertTrue(disabled == InteractionResult.SUCCESS
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.EAST)
+                                == SmartSplitterBlock.SideMode.CLOSED,
+                "A second normal right-click on the same output must close it");
+
+        player.setShiftKeyDown(true);
+        BlockHitResult westHit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.WEST, pos, false);
+        InteractionResult sneakMode = invokeSmartSplitterUseWithoutItem(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, player, westHit);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        helper.assertTrue(sneakMode == InteractionResult.SUCCESS
+                        && splitter.getMode() == SmartSplitterBlockEntity.SplitMode.OVERFLOW
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.WEST)
+                                == SmartSplitterBlock.SideMode.CLOSED,
+                "Sneak-right-click on a horizontal side must cycle mode without changing that side");
+
+        player.setShiftKeyDown(false);
+        BlockHitResult verticalHit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        InteractionResult verticalMode = invokeSmartSplitterUseWithoutItem(
+                helper.getLevel().getBlockState(pos), helper.getLevel(), pos, player, verticalHit);
+        helper.assertTrue(verticalMode == InteractionResult.SUCCESS
+                        && splitter.getMode() == SmartSplitterBlockEntity.SplitMode.ROUND_ROBIN
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.WEST)
+                                == SmartSplitterBlock.SideMode.CLOSED,
+                "A normal click on a vertical face must cycle mode and leave every horizontal side unchanged");
+
         helper.succeed();
     }
 
@@ -4681,6 +4730,23 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "Rejecting an incomplete solar assembly must not mutate any core state or controller link");
         }
         helper.succeed();
+    }
+
+    private static InteractionResult invokeSmartSplitterUseWithoutItem(
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            ServerPlayer player,
+            BlockHitResult hit) {
+        try {
+            Method method = SmartSplitterBlock.class.getDeclaredMethod(
+                    "useWithoutItem", BlockState.class, Level.class, BlockPos.class, Player.class, BlockHitResult.class);
+            method.setAccessible(true);
+            return (InteractionResult) method.invoke(
+                    OritechFabricContent.SMART_SPLITTER_BLOCK, state, level, pos, player, hit);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not invoke the registered Smart Splitter block interaction", exception);
+        }
     }
 
     private static void setPrivateIntField(Object instance, String name, int value) {

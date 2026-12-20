@@ -118,6 +118,23 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-netherite.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-redstone.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-model-sculk.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-orange.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-diamond.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-camo.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-fluxite.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-white.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-industrial.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-netherite.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-redstone.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-base-sculk.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-north-input.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-north-output.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-east-input.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-east-output.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-south-input.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-south-output.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-west-input.png
+          test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-west-output.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()
