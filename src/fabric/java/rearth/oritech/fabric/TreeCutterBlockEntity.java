@@ -54,6 +54,11 @@ public final class TreeCutterBlockEntity extends FabricPoweredBlockEntity {
     }
 
     @Override
+    protected long getMaxEnergyInsertion() {
+        return MAX_INSERTION_PER_TICK;
+    }
+
+    @Override
     public long receiveEnergy(long maxReceive) {
         return super.receiveEnergy(Math.min(maxReceive, MAX_INSERTION_PER_TICK));
     }
