@@ -42,6 +42,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -3414,6 +3416,62 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && pair.secondStart().distanceToSqr(new Vec3(1.5, 64.5, 0.5)) < 1.0E-9
                         && pair.secondEnd().distanceToSqr(new Vec3(31.5, 64.5, 0.5)) < 1.0E-9,
                 "Cable pairing must cross opposite-facing pole endpoints to keep parallel wires aligned");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void industrialDecorativeBlocksRegisterOriginalShapesAndBlockItems(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos lightPos = new BlockPos(1, 1, 1);
+        BlockPos hangingLightPos = new BlockPos(2, 1, 1);
+        BlockPos buttonPos = new BlockPos(3, 1, 1);
+        BlockPos leverPos = new BlockPos(4, 1, 1);
+
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("industrial_light"))
+                        == OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK
+                        && BuiltInRegistries.BLOCK.getValue(OritechFabric.id("industrial_light_hanging"))
+                        == OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK
+                        && BuiltInRegistries.BLOCK.getValue(OritechFabric.id("industrial_button"))
+                        == OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK
+                        && BuiltInRegistries.BLOCK.getValue(OritechFabric.id("industrial_lever"))
+                        == OritechFabricContent.INDUSTRIAL_LEVER_BLOCK,
+                "All four industrial decorative blocks must be registered under their original identifiers");
+
+        helper.assertTrue(BuiltInRegistries.ITEM.getValue(OritechFabric.id("industrial_light")) instanceof net.minecraft.world.item.BlockItem lightItem
+                        && lightItem.getBlock() == OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("industrial_light_hanging")) instanceof net.minecraft.world.item.BlockItem hangingItem
+                        && hangingItem.getBlock() == OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("industrial_button")) instanceof net.minecraft.world.item.BlockItem buttonItem
+                        && buttonItem.getBlock() == OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("industrial_lever")) instanceof net.minecraft.world.item.BlockItem leverItem
+                        && leverItem.getBlock() == OritechFabricContent.INDUSTRIAL_LEVER_BLOCK,
+                "Every industrial decorative block must have its matching BlockItem");
+
+        var lightState = OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK.defaultBlockState();
+        var hangingLightState = OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK.defaultBlockState();
+        double lightHeight = OritechFabricContent.INDUSTRIAL_LIGHT_BLOCK
+                .getShape(lightState, level, lightPos, CollisionContext.empty()).bounds().getYsize();
+        double hangingHeight = OritechFabricContent.INDUSTRIAL_LIGHT_HANGING_BLOCK
+                .getShape(hangingLightState, level, hangingLightPos, CollisionContext.empty()).bounds().getYsize();
+        helper.assertTrue(Math.abs(lightHeight - 2.0 / 16.0) < 1.0E-6
+                        && Math.abs(hangingHeight - 12.0 / 16.0) < 1.0E-6,
+                "Industrial wall lights must preserve their original two-pixel and twelve-pixel floor thicknesses");
+
+        helper.assertTrue(OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK instanceof net.minecraft.world.level.block.ButtonBlock
+                        && !OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.getShape(
+                                OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.defaultBlockState(),
+                                level, buttonPos, CollisionContext.empty()).isEmpty()
+                        && OritechFabricContent.INDUSTRIAL_LEVER_BLOCK instanceof net.minecraft.world.level.block.LeverBlock
+                        && !OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.getShape(
+                                OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.defaultBlockState(),
+                                level, leverPos, CollisionContext.empty()).isEmpty(),
+                "Industrial button and lever must retain vanilla redstone behavior with non-empty custom geometry");
+
+        helper.assertTrue(OritechFabricContent.INDUSTRIAL_BUTTON_BLOCK.defaultBlockState()
+                        .getValue(BlockStateProperties.POWERED) == false
+                        && OritechFabricContent.INDUSTRIAL_LEVER_BLOCK.defaultBlockState()
+                        .getValue(BlockStateProperties.POWERED) == false,
+                "Industrial redstone controls must start unpowered");
         helper.succeed();
     }
 

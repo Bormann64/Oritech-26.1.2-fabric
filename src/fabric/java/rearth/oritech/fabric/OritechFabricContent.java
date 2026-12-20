@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.List;
@@ -200,6 +201,19 @@ public final class OritechFabricContent {
     public static final Block DEEPSLATE_PLATINUM_ORE_BLOCK = registerBlock("deepslate_platinum_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE));
     public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = registerBlock("endstone_platinum_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE));
     public static final Block DEEPSLATE_URANIUM_ORE_BLOCK = registerBlock("deepslate_uranium_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE));
+
+    public static final Block INDUSTRIAL_LIGHT_BLOCK = registerBlock(
+            "industrial_light", properties -> new FabricWallMountedLightBlock(properties, 2),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.GLOWSTONE).noOcclusion());
+    public static final Block INDUSTRIAL_LIGHT_HANGING_BLOCK = registerBlock(
+            "industrial_light_hanging", properties -> new FabricWallMountedLightBlock(properties, 12),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.GLOWSTONE).noOcclusion());
+    public static final Block INDUSTRIAL_BUTTON_BLOCK = registerBlock(
+            "industrial_button", properties -> new FabricIndustrialButtonBlock(BlockSetType.IRON, 80, properties),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
+    public static final Block INDUSTRIAL_LEVER_BLOCK = registerBlock(
+            "industrial_lever", FabricIndustrialLeverBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON));
 
     public static final Block PULVERIZER_BLOCK = registerBlock(
             "pulverizer", PulverizerBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
@@ -407,6 +421,15 @@ public final class OritechFabricContent {
     public static final Item DEEPSLATE_URANIUM_ORE_ITEM = registerItem("deepslate_uranium_ore",
             properties -> new BlockItem(DEEPSLATE_URANIUM_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
+    public static final Item INDUSTRIAL_LIGHT_ITEM = registerItem("industrial_light",
+            properties -> new BlockItem(INDUSTRIAL_LIGHT_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item INDUSTRIAL_LIGHT_HANGING_ITEM = registerItem("industrial_light_hanging",
+            properties -> new BlockItem(INDUSTRIAL_LIGHT_HANGING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item INDUSTRIAL_BUTTON_ITEM = registerItem("industrial_button",
+            properties -> new BlockItem(INDUSTRIAL_BUTTON_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item INDUSTRIAL_LEVER_ITEM = registerItem("industrial_lever",
+            properties -> new BlockItem(INDUSTRIAL_LEVER_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
     public static final Item PULVERIZER_ITEM = registerItem("pulverizer",
             properties -> new FabricGeoBlockItem(PULVERIZER_BLOCK, properties, "pulverizer"), new Item.Properties());
 
@@ -527,6 +550,10 @@ public final class OritechFabricContent {
                     .displayItems((parameters, output) -> {
                         output.accept(PULVERIZER_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
+                        output.accept(INDUSTRIAL_LIGHT_ITEM);
+                        output.accept(INDUSTRIAL_LIGHT_HANGING_ITEM);
+                        output.accept(INDUSTRIAL_BUTTON_ITEM);
+                        output.accept(INDUSTRIAL_LEVER_ITEM);
                         output.accept(WRENCH_ITEM);
                         output.accept(TARGET_DESIGNATOR_ITEM);
                         output.accept(ENERGY_TRANSMISSION_POLE_ITEM);
