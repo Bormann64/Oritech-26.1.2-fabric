@@ -7,6 +7,9 @@
   "entrypoints": {
     "fabric-gametest": [
       "rearth.oritech.fabric.gametest.OritechFabricGameTests"
+    ],
+    "fabric-client-gametest": [
+      "rearth.oritech.fabric.gametest.OritechFabricClientGameTests"
     ]
   },
   "depends": {

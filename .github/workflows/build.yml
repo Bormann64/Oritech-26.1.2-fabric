@@ -65,3 +65,58 @@ jobs:
             build/run/**
             logs/**
           if-no-files-found: ignore
+
+  client-runtime-visual:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-overwrite-existing: true
+      - name: Install Xvfb and Mesa software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y xvfb mesa-utils libgl1-mesa-dri
+      - name: Verify llvmpipe renderer
+        run: |
+          mkdir -p build/client-test-artifacts
+          xvfb-run -a glxinfo -B | tee build/client-test-artifacts/mesa-renderer.txt
+          grep -qi "llvmpipe" build/client-test-artifacts/mesa-renderer.txt
+      - name: Make wrapper executable
+        run: chmod +x ./gradlew
+      - name: Run production Minecraft client GameTests
+        run: ./gradlew runProductionClientGameTest --stacktrace
+      - name: Collect client screenshots
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/client-test-artifacts/screenshots
+          while IFS= read -r -d '' screenshot; do
+            cp "$screenshot" "build/client-test-artifacts/screenshots/$(basename "$screenshot")"
+          done < <(find . -type f \\( -name 'oritech-world-runtime.png' -o -name 'oritech-item-filter-screen.png' \\) \\
+            -not -path './.git/*' -not -path './.gradle/*' -print0)
+          test -s build/client-test-artifacts/screenshots/oritech-world-runtime.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
+      - name: Upload client runtime and visual artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: oritech-fabric-client-visual
+          path: |
+            build/client-test-artifacts/**
+            build/runClientGameTest/**
+            run/**
+          if-no-files-found: warn
