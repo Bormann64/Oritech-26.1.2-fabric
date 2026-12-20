@@ -4,8 +4,10 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -39,6 +41,19 @@ public final class OritechFabricWrench extends Item {
                 OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK.builtInRegistryHolder()
         );
         return new Tool(List.of(Tool.Rule.minesAndDrops(mineablePipes, 25.0f)), 1.0f, 1, true);
+    }
+
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        if (level.isClientSide()) {
+            FabricClientCableFinder.CableHit hit = FabricClientCableFinder.findLookedAtCable(player, 6.0F);
+            if (hit != null) {
+                FabricClientZiplineHandler.start(hit.selectedStart(), hit.selectedEnd(),
+                        hit.parallelStart(), hit.parallelEnd(), player.getSpeed() * 3.0F);
+                return InteractionResult.SUCCESS;
+            }
+        }
+        return InteractionResult.PASS;
     }
 
     @Override
