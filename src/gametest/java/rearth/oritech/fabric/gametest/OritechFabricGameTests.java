@@ -487,6 +487,66 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     "Blacklist must allow items that are not present in its filter slots");
             transaction.commit();
         }
+
+        var saved = filter.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredEntity = BlockEntity.loadStatic(
+                filter.getBlockPos(), filter.getBlockState(), saved, helper.getLevel().registryAccess());
+        helper.assertTrue(restoredEntity instanceof ItemFilterBlockEntity,
+                "Full BlockEntity metadata must recreate the Item Filter");
+        ItemFilterBlockEntity.FilterData persisted =
+                ((ItemFilterBlockEntity) restoredEntity).getFilterSettings();
+        helper.assertTrue(!persisted.useWhitelist() && !persisted.useNbt()
+                        && !persisted.useComponents()
+                        && persisted.items().get(0).is(Items.IRON_INGOT),
+                "Filter mode and configured item entries must survive serialization");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeCanExtractThroughItemFilterWithoutApplyingInsertRules(GameTestHelper helper) {
+        BlockPos sourcePos = new BlockPos(0, 1, 0);
+        BlockPos filterPos = new BlockPos(1, 1, 0);
+        BlockPos interfacePos = new BlockPos(2, 1, 0);
+        BlockPos secondPipePos = new BlockPos(2, 1, 1);
+        BlockPos destinationPos = new BlockPos(2, 1, 2);
+
+        helper.setBlock(sourcePos, Blocks.BARREL);
+        helper.setBlock(filterPos, OritechFabricContent.ITEM_FILTER_BLOCK.defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.WEST));
+        helper.setBlock(destinationPos, Blocks.BARREL);
+
+        BarrelBlockEntity source = helper.getBlockEntity(sourcePos, BarrelBlockEntity.class);
+        BarrelBlockEntity destination = helper.getBlockEntity(destinationPos, BarrelBlockEntity.class);
+        ItemFilterBlockEntity filter = helper.getBlockEntity(filterPos, ItemFilterBlockEntity.class);
+        helper.assertTrue(source != null && destination != null && filter != null,
+                "Filter, source barrel and destination barrel must be present");
+
+        // An empty whitelist rejects every insertion, but must not block extraction.
+        filter.setFilterSettings(new ItemFilterBlockEntity.FilterData(false, true, false, java.util.Map.of()));
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockState interfacePlacement = itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(interfacePos));
+        helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
+                "The pipe must discover Item Filter as an inventory endpoint");
+        helper.setBlock(interfacePos, interfacePlacement);
+        helper.setBlock(secondPipePos, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(secondPipePos)));
+
+        ItemPipeBlockEntity pipe =
+                helper.getBlockEntity(interfacePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(pipe != null, "The interface pipe beside Item Filter must create its BlockEntity");
+        ItemPipeConnectionBlock connectionBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(connectionBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(interfacePos), Direction.WEST),
+                "The pipe must be able to select Item Filter as its extraction source");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && destination.getItem(0).getCount() == 8,
+                "Item Pipe must unwrap the Filter proxy for source extraction and deliver eight items");
         helper.succeed();
     }
 
