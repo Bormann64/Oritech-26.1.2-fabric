@@ -27,6 +27,9 @@ public final class OritechFabricClient implements ClientModInitializer {
         BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/basic_generator"))));
+        BlockEntityRenderers.register(OritechFabricContent.BIG_SOLAR_PANEL_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/big_solar_panel"))));
 
         BlockEntityRenderers.register(OritechFabricContent.PUMP_TYPE,
                 context -> new GeoBlockRenderer<>(context,

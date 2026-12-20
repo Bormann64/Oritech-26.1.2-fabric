@@ -1,6 +1,9 @@
 {
   "variants": {
-    "": {
+    "machine_assembled=false": {
+      "model": "oritech:block/machine_speed_addon"
+    },
+    "machine_assembled=true": {
       "model": "oritech:block/machine_speed_addon"
     }
   }

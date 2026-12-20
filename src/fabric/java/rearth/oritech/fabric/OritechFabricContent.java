@@ -221,6 +221,9 @@ public final class OritechFabricContent {
     public static final Block BASIC_GENERATOR_BLOCK = registerBlock(
             "basic_generator", BasicGeneratorBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
+    public static final Block BIG_SOLAR_PANEL_BLOCK = registerBlock(
+            "big_solar_panel", BigSolarPanelBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+
     public static final Block ENERGY_PIPE_BLOCK = registerBlock(
             "energy_pipe", EnergyPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
     public static final Block ENERGY_PIPE_CONNECTION_BLOCK = registerBlock(
@@ -310,6 +313,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<BasicGeneratorBlockEntity> BASIC_GENERATOR_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("basic_generator"),
             FabricBlockEntityTypeBuilder.create(BasicGeneratorBlockEntity::new, BASIC_GENERATOR_BLOCK).build());
+
+    public static final BlockEntityType<BigSolarPanelBlockEntity> BIG_SOLAR_PANEL_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("big_solar_panel"),
+            FabricBlockEntityTypeBuilder.create(BigSolarPanelBlockEntity::new, BIG_SOLAR_PANEL_BLOCK).build());
 
     public static final BlockEntityType<EnergyPipeBlockEntity> ENERGY_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("energy_pipe"),
@@ -436,6 +443,9 @@ public final class OritechFabricContent {
     public static final Item BASIC_GENERATOR_ITEM = registerItem("basic_generator",
             properties -> new FabricGeoBlockItem(BASIC_GENERATOR_BLOCK, properties, "basic_generator"), new Item.Properties());
 
+    public static final Item BIG_SOLAR_PANEL_ITEM = registerItem("big_solar_panel",
+            properties -> new FabricGeoBlockItem(BIG_SOLAR_PANEL_BLOCK, properties, "big_solar_panel"), new Item.Properties());
+
     public static final Item WRENCH_ITEM = registerItem("wrench", OritechFabricWrench::new,
             new Item.Properties().stacksTo(1)
                     .component(DataComponents.TOOL, OritechFabricWrench.createToolComponent()));
@@ -550,6 +560,7 @@ public final class OritechFabricContent {
                     .displayItems((parameters, output) -> {
                         output.accept(PULVERIZER_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
+                        output.accept(BIG_SOLAR_PANEL_ITEM);
                         output.accept(INDUSTRIAL_LIGHT_ITEM);
                         output.accept(INDUSTRIAL_LIGHT_HANGING_ITEM);
                         output.accept(INDUSTRIAL_BUTTON_ITEM);
@@ -611,6 +622,9 @@ public final class OritechFabricContent {
         EnergyStorage.SIDED.registerForBlockEntity(
                 (generator, side) -> generator.getEnergyStorage(),
                 BASIC_GENERATOR_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (generator, side) -> generator.getEnergyStorage(),
+                BIG_SOLAR_PANEL_TYPE);
         EnergyStorage.SIDED.registerForBlockEntity(
                 (pump, side) -> pump.getEnergyStorage(),
                 PUMP_TYPE);

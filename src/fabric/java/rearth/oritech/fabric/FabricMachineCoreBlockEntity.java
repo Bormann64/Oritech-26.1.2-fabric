@@ -60,6 +60,8 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
             module.onCoreBroken(worldPosition);
         } else if (controller instanceof EnergyTransmissionPoleBlockEntity pole) {
             pole.onCoreBroken(worldPosition);
+        } else if (controller instanceof BigSolarPanelBlockEntity solarPanel) {
+            solarPanel.onCoreBroken(worldPosition);
         }
     }
 
