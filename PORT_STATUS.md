@@ -10,32 +10,28 @@
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #359 — 50637246438](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50637246438), commit `14cd3574f3806abc405cab1b21abdb4e3a86d90e`.
+Последний проверенный запуск: [Actions run #367 — 50641965296](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50641965296), commit `3342530c2998ce447a7b1c41211bbe716c8688a5`.
 
 Результат:
-- workflow завершился со статусом **success**;
-- выполнялась команда `./gradlew build --stacktrace`, итоговый лог содержит `BUILD SUCCESSFUL`;
+- workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 1m 9s`;
 - production Java, клиентская часть и GameTest source set скомпилированы;
-- серверный GameTest реально запущен задачей `runGameTest`;
-- сервер сообщил: **`40 GAME TESTS COMPLETE IN 1.340 s`** и **`All 40 required tests passed`**;
-- в логе есть ожидаемое предупреждение adversarial Energy Pipe source: тестовый handler намеренно сообщает 500 extracted после target insert 1 000; rollback-тест при этом проходит, все транзакционные состояния откатываются;
-- Energy Pipe теперь имеет три block-варианта: обычный сегмент, machine-facing `energy_pipe_connection` и полноразмерный `energy_pipe_duct`. SuperConductor имеет отдельные segment/interface/duct блоки и отдельную сетевую tier;
-- BlockEntity с буфером создаётся только у интерфейсных вариантов. Обычные сегменты и duct остаются узлами сети без собственного энергетического буфера;
-- network BFS проходит через сегменты и duct одной tier, ограничен 2 048 узлами, сохраняет endpoint identity по паре `(machinePos, insertedFrom)` и не смешивает обычный Energy Pipe с SuperConductor;
-- Energy Pipe и SuperConductor используют Fabric config `config/oritech.properties`: `energyPipeTransferRate=25000` и `superConductorTransferRate=4194304` по умолчанию;
-- source-side transfer остался транзакционным: все вставки в endpoints и точное извлечение из интерфейсного storage находятся в одной root transaction; mismatch приводит к rollback;
-- GameTests дополнительно проверяют прохождение сетей через node-only сегменты и duct, раздельность двух tier, отсутствие BlockEntity у транзитных узлов, обе конфигурационные ёмкости и save/load энергетического буфера SuperConductor;
-- сеть кэшируется runtime-only и инвалидируется при изменении блоков/соседей, разрушении и событиях загрузки/выгрузки чанков. Отдельного теста на реальную выгрузку/загрузку чанка пока нет; кэш не сериализуется и восстанавливается лениво из мира;
-- существующие проверки Item Pipe и Fluid Pipe, включая adversarial rollback-тесты, остаются зелёными;
-- в загрузочном логе остаются известные ошибки неперенесённых recipe serializers/items/tags (в частности, centrifuge serializers, dubious_container и отдельные raw-material tags); они не сорвали run #359 и требуют отдельного переноса зависимых registry entries;
-- GeckoLib renderer и клиентская регистрация Pipe Booster скомпилированы. Workflow не запускает client GameTests, поэтому фактическое отображение моделей труб/машин, ориентация и анимации в запущенном клиенте визуально не подтверждены;
-- успешный запуск подтверждает перечисленные серверные сценарии, но не доказывает полную совместимость всех машин, всех рецептов/ресурсов, Wrench-взаимодействий или клиентского рендеринга.
+- серверный GameTest сообщил: **`45 GAME TESTS COMPLETE IN 2.284 s`** и **`All 45 required tests passed`**;
+- в этом запуске больше нет предупреждений `Found mismatched block entity`: обычные pipe segments теперь действительно обычные `Block`, а BlockEntity создают только interface variants;
+- Wrench зарегистрирован как `oritech:wrench`, singleton item со стандартным Fabric Tool component; его mining rule охватывает шесть блоков Energy Pipe и SuperConductor со speed 25;
+- Wrench поддерживает для Energy Pipe/SuperConductor: определение плеча трубы ray clipping по активной геометрии, переключение выбранной стороны, клик по соседнему блоку с выбором обратной стороны, Shift-разбор блока, cooldown 8 тиков и звук `oritech:wrench_turn`;
+- обычные Energy Pipe и SuperConductor сегменты/duct не реализуют `EntityBlock`; только `energy_pipe_connection` и `superconductor_connection` создают энергетический BlockEntity и ticker. Это соответствует разделению узлов сети и machine-facing interfaces;
+- переключение сторон проверено для нескольких машинных портов, включая переход interface → segment после отключения последнего machine endpoint и обратное восстановление interface; отдельный GameTest проверяет disconnect/reconnect двух pipe segments и синхронизацию их противоположных сторон;
+- SuperConductor Wrench не может соединить SuperConductor с обычным Energy Pipe; отключение machine side переводит его в собственный segment без буфера;
+- runtime network cache остаётся transient и сбрасывается обработчиками chunk load/unload. GameTest вызывает зарегистрированные Fabric lifecycle callbacks напрямую, проверяя создание новых snapshot и сохранение энергии в интерфейсе; **физическую выгрузку и повторную загрузку чанка** этот тест не выполняет;
+- Item Pipe и Fluid Pipe, их маршрутизация и adversarial rollback-тесты также проходят в этом запуске;
+- известные ошибки неперенесённых recipe serializers/items/tags при загрузке ресурсов остаются отдельным долгом; они не сорвали run #367;
+- клиентские GameTests отключены: отображение моделей, анимации и реальное взаимодействие игрока через GUI/клик не подтверждены визуальным игровым запуском. Wrench `useOn` и ray-based выбор стороны реализованы, но GameTests пока напрямую вызывают side-toggle method, а не симулируют полный input-путь игрока.
 
 Артефакты запуска:
-- `oritech-fabric-build`, ID `17370616251`, размер 6 475 837 байт, SHA-256 `62a1adf117bf2425e212afbc6a687db5e88c819df1d4bb89b64e69984973e5bb`.
-- `oritech-fabric-gametest-diagnostics`, ID `17370232828`, размер 637 125 байт, SHA-256 `bf0b42143fe89ede4eda800c2d126b4aea7f312f34b645a701560fd38976bb51`.
+- `oritech-fabric-build`, ID `17372372595`, размер 6 489 208 байт, SHA-256 `083247215bc54cb96658044ab8964e9bdedc90705b4ca6442e1c76045aba0600`.
+- `oritech-fabric-gametest-diagnostics`, ID `17372422349`, размер 674 547 байт, SHA-256 `f2e926ba40a6a7e272bdb85397acfbe432b64e4704cc6cb67ff23310e2da0214`.
 
-Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного кода `14cd3574f3806abc405cab1b21abdb4e3a86d90e`; он не меняет Java-код или Gradle-конфигурацию.
+Этот контрольный файл обновляется отдельным документационным коммитом поверх проверенного кода `3342530c2998ce447a7b1c41211bbe716c8688a5`; он не меняет Java-код или Gradle-конфигурацию.
 
 ## 2. Устройство проекта
 
@@ -50,7 +46,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 В `src/fabric/java/rearth/oritech/fabric/` присутствуют реализации и регистрация следующих групп (наличие кода не означает доказанную полную совместимость с оригиналом):
 
-- **Энергия:** Basic Generator, обычный Energy Pipe (segment/interface/duct), отдельный SuperConductor (segment/interface/duct), транзакционная маршрутизация, sided Team Reborn Energy API adapters и конфигурационные лимиты.
+- **Энергия:** Basic Generator, Energy Pipe (segment/interface/duct), отдельный SuperConductor (segment/interface/duct), транзакционная маршрутизация, sided Team Reborn Energy API adapters, конфигурационные лимиты и Fabric Wrench для управления сторонами энергетических труб.
 - **Машины обработки:** Pulverizer, Powered Furnace, Foundry, Assembler, Tree Cutter, Centrifuge, Bedrock Extractor и Fragment Forge.
 - **Жидкости:** Fabric fluid tank/API-адаптеры, custom fluids, сегментный Fluid Pipe, выделенный Fluid Pipe Interface с шестью направлениями `CONNECTION` / `EXTRACT` и взаимодействие с жидкостными контейнерами.
 - **Нефтепереработка:** Refinery и Refinery Chamber Modules.
@@ -100,10 +96,15 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 33. Energy Pipe topology through intermediate ordinary segments and full-block duct: both interface endpoints share one snapshot; transit segments and duct have no BlockEntity/buffer.
 34. SuperConductor topology and tier isolation: it traverses its own segments/duct, discovers its own endpoints and never merges with physically adjacent ordinary Energy Pipe nodes.
 35. Energy Pipe and SuperConductor configured capacity defaults: 25 000 and 4 194 304; SuperConductor interface storage also passes BlockEntity save/load round-trip with its energy buffer retained.
+36. Energy Pipe Wrench machine ports: toggles north/south independently, preserves the remaining connected machine face, demotes the final disconnected interface to a plain node block and recreates the interface when a compatible machine face is re-enabled.
+37. SuperConductor Wrench tier isolation: toggles its own machine endpoint, rejects the adjacent ordinary Energy Pipe tier and demotes to its own node-only segment when the last machine face is disabled.
+38. Wrench registration metadata: singleton item with Fabric Tool component and registered Fabric interaction class.
+39. Energy Pipe runtime-cache lifecycle callbacks: direct invocation of registered chunk-unload/chunk-load Fabric callbacks invalidates and rebuilds network snapshots while leaving interface energy untouched. This is callback dispatch coverage, not a physical chunk unload/reload.
+40. Energy Pipe Wrench segment reconnection: disconnecting a cable side also disconnects its reciprocal neighbor side; reconnecting restores both directional state values.
 
 Два существующих маршрутизирующих теста Item Pipe обновлены: источник теперь явно переводится в `EXTRACT`, прежде чем тест ожидает извлечение.
 
-В исходнике сейчас видно тридцать девять методов с `@GameTest`, тогда как Fabric runner в Actions #359 сообщил о сорока успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
+В исходнике сейчас видно сорок четыре метода с `@GameTest`, тогда как Fabric runner в Actions #367 сообщил о сорока пяти успешно пройденных required tests. Разницу между количеством аннотированных методов и количеством required tests не трактовать как дополнительный явно описанный сценарий.
 
 ## 5. Известные ограничения и пробелы
 
@@ -125,7 +126,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - сложные топологии Fluid Pipe, разветвления, разные порты одного блока, большие сети и сохранение/загрузка буферов;
 - разнообразные рецепты Refinery, item inputs/outputs, блокировка выходов и все варианты с chamber modules;
 - Item Pipe: независимое продвижение окон на двух одновременно выбранных направлениях, визуальное перемещение предметов и реальная симуляция клика игрока для переключения EXTRACT; core multi-target/cache/source-side transactional delivery и rollback handler mismatch теперь покрыты серверными GameTests;
-- Energy Pipe / SuperConductor: зарегистрированы normal segment, machine-facing interface и duct для обоих типов. Только interface-варианты имеют BlockEntity с energy buffer; обычные сегменты и полноразмерные duct — node-only. BFS проходит через сегменты/duct той же tier (лимит 2 048 узлов), machine endpoints учитывают входную сторону, SuperConductor и обычный Energy Pipe изолированы. Доставка транзакционная с round-robin и rollback; доступны config defaults 25 000 / 4 194 304, сохранение буфера интерфейса в NBT и runtime cache invalidation для topology/block/chunk lifecycle. Пока не перенесены Wrench item и per-side ручное переключение соединений; recipes для duct не включены до переноса plating dependencies. Network cache runtime-only и не сериализуется; реальная выгрузка/загрузка чанка ещё не покрыта отдельным GameTest. Basic Generator продолжает передавать энергию в соседние Oritech receivers через `FabricEnergyReceiver`, а не через Team Reborn source-pull endpoint;
+- Energy Pipe / SuperConductor: зарегистрированы normal segment, machine-facing interface и duct для обоих типов. Обычные сегменты и duct — plain `Block`, не реализуют `EntityBlock` и не создают BlockEntity; только interface-варианты реализуют `EntityBlock`, имеют energy buffer и ticker. BFS проходит через сегменты/duct той же tier (лимит 2 048 узлов), machine endpoints учитывают входную сторону, SuperConductor и обычный Energy Pipe изолированы. Доставка транзакционная с round-robin и rollback; доступны config defaults 25 000 / 4 194 304, сохранение буфера интерфейса в NBT и runtime cache invalidation для topology/block/chunk lifecycle. Fabric Wrench зарегистрирован и поддерживает ручное переключение сторон, выбор плеча по ray clipping, соседний клик, Shift-разбор, cooldown и звук для энергетических труб; GameTests проверяют side toggles, reciprocal segment sides, tier isolation и tool metadata. Полный player-input путь Wrench (реальный useOn/click, ray hit, cooldown и Shift-разбор в симулируемом игроке) ещё отдельно не протестирован. Wrench пока не перенесён на другие оригинальные wrenchable blocks и его cable-surfer `use()` behavior не реализован. Рецепты duct не включены до переноса plating dependencies. Network cache runtime-only и не сериализуется; физическая выгрузка/загрузка чанка ещё не покрыта отдельным GameTest. Callback-dispatch тест отдельно проверяет инвалидирование на зарегистрированных Fabric chunk lifecycle events, но не имитирует реальную выгрузку чанка. Basic Generator продолжает передавать энергию в соседние Oritech receivers через `FabricEnergyReceiver`, а не через Team Reborn source-pull endpoint;
 - Pipe Booster: сохранение заряда и clamp к ёмкости проверены полным BlockEntity serialization round-trip GameTest; отдельный сценарий выгрузки/загрузки чанка и перезапуска мира ещё не проверен;
 - Fluid Pipe Interface перенесён как отдельный `FluidPipeConnectionBlock`, использующий общий `FluidPipeBlockEntity`: обычные сегменты автоматически промотируются в интерфейс при обнаружении соседнего fluid handler; шесть свойств имеют значения 0 = нет соединения, 1 = `CONNECTION`, 2 = `EXTRACT`; при удалении последнего соседнего fluid handler интерфейс демотируется обратно в обычный сегмент. Сервер извлекает только через выбранные `EXTRACT`-стороны и исключает такие стороны из output endpoints. Подтверждены шесть независимых направлений, source-only поведение и фильтрация обратной доставки;
 - клиентская часть Pipe Booster: GeckoLib GeoBlockEntity renderer зарегистрирован, использует существующие geo/animation/texture assets и компилируется; контроллеры анимаций подключены. Реальное отображение модели, её ориентация и проигрывание анимаций пока не проверены в запущенном клиенте; workflow выполняет только server GameTests, client GameTests отключены;
@@ -189,9 +190,11 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 
 ## 7. Следующий этап разработки
 
-Базовая топология Energy Pipe и отдельный SuperConductor перенесены и проходят серверные GameTests. Следующий этап — завершить взаимодействия и жизненный цикл этих блоков: перенести Fabric-совместимый Wrench item/use flow и ручное включение/отключение отдельных сторон интерфейса, затем покрыть эти сценарии GameTests. Отдельно добавить проверку cache recovery после реальной выгрузки/загрузки чанка и world save/load; сейчас runtime cache сбрасывается на chunk lifecycle events, но не сохраняется в SavedData и не проверен реальным unload/reload тестом.
+Wrench для Energy Pipe и SuperConductor зарегистрирован, базовый per-side toggle и reciprocal connection logic проходят серверные GameTests. Следующий этап — проверить полный player interaction path: simulated player `useOn`, выбор стороны через ray clipping активной геометрии, клик по соседнему блоку, cooldown, звук и Shift-разбор. После этого распространить Wrench только на те оригинальные `Wrenchable` блоки, чьи реализации уже портированы; отдельное оригинальное поведение `use()` (cable surfing) пока не перенесено.
 
-После появления всех требуемых material/plate registry entries сверить и включить upstream recipes для Energy Pipe duct и SuperConductor duct. До этого не снимать фильтры recipe resources и не включать рецепты с отсутствующими ингредиентами. В следующем проходе также сверить blockstate/model визуализацию в клиенте; клиентские GameTests пока отключены.
+Вторая крупная задача — реальное восстановление сетей после world/chunk lifecycle: провести GameTest с физической выгрузкой/повторной загрузкой чанка (не только прямым вызовом lifecycle callbacks), проверить, что интерфейсные BlockEntity и их энергия сохраняются, cache snapshots перестраиваются, а соединённые сети/targets не теряются. Сейчас cache transient/runtime-only и не сериализуется; сохранение/восстановление pipe topology через SavedData не добавлялось.
+
+После появления всех требуемых material/plate registry entries сверить и включить upstream recipes для Energy Pipe duct и SuperConductor duct. Визуально проверить blockstate/model соединения Energy Pipe/SuperConductor в клиенте; client GameTests пока отключены.
 
 Не добавлять framed/transparent Item Pipe variants, Item Filter или Smart Splitter в рамках следующего этапа. Не снимать прочие фильтры ресурсов и recipe trees до появления всех требуемых registry entries и проверок.
 
