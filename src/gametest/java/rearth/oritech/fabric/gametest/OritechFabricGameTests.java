@@ -37,6 +37,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
@@ -269,6 +271,37 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         backoff.recordAttempt(173, 5, true);
         helper.assertTrue(backoff.shouldAttempt(178, 5) && !backoff.shouldAttempt(174, 5),
                 "A successful transfer must reset idle backoff and restore the normal interval");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void basePlatingBlocksRegisterAndPopulateOriginalTag(GameTestHelper helper) {
+        var platingTag = TagKey.create(Registries.ITEM, OritechFabric.id("plating"));
+
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("copper_reinforced_plating"))
+                        == OritechFabricContent.COPPER_REINFORCED_PLATING_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("copper_reinforced_plating"))
+                        == OritechFabricContent.COPPER_REINFORCED_PLATING_ITEM
+                        && new ItemStack(OritechFabricContent.COPPER_REINFORCED_PLATING_ITEM).is(platingTag),
+                "Copper Reinforced Plating must register and be included in the original plating item tag");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("iron_plating"))
+                        == OritechFabricContent.IRON_PLATING_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("iron_plating"))
+                        == OritechFabricContent.IRON_PLATING_ITEM
+                        && new ItemStack(OritechFabricContent.IRON_PLATING_ITEM).is(platingTag),
+                "Iron Plating must register and be included in the original plating item tag");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("carbon_plating"))
+                        == OritechFabricContent.CARBON_PLATING_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("carbon_plating"))
+                        == OritechFabricContent.CARBON_PLATING_ITEM
+                        && new ItemStack(OritechFabricContent.CARBON_PLATING_ITEM).is(platingTag),
+                "Carbon Plating must register and be included in the original plating item tag");
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("nickel_plating"))
+                        == OritechFabricContent.NICKEL_PLATING_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("nickel_plating"))
+                        == OritechFabricContent.NICKEL_PLATING_ITEM
+                        && new ItemStack(OritechFabricContent.NICKEL_PLATING_ITEM).is(platingTag),
+                "Nickel Plating must register and be included in the original plating item tag");
         helper.succeed();
     }
 

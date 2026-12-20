@@ -202,6 +202,17 @@ public final class OritechFabricContent {
     public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = registerBlock("endstone_platinum_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE));
     public static final Block DEEPSLATE_URANIUM_ORE_BLOCK = registerBlock("deepslate_uranium_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE));
 
+    // Original decorative base plating blocks. Slabs, stairs and pressure plates
+    // remain unregistered until their own complete resource/test pass.
+    public static final Block COPPER_REINFORCED_PLATING_BLOCK = registerBlock(
+            "copper_reinforced_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block IRON_PLATING_BLOCK = registerBlock(
+            "iron_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block CARBON_PLATING_BLOCK = registerBlock(
+            "carbon_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+    public static final Block NICKEL_PLATING_BLOCK = registerBlock(
+            "nickel_plating", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
+
     public static final Block INDUSTRIAL_LIGHT_BLOCK = registerBlock(
             "industrial_light", properties -> new FabricWallMountedLightBlock(properties, 2),
             BlockBehaviour.Properties.ofFullCopy(Blocks.GLOWSTONE).noOcclusion());
@@ -440,6 +451,15 @@ public final class OritechFabricContent {
     public static final Item INDUSTRIAL_LEVER_ITEM = registerItem("industrial_lever",
             properties -> new BlockItem(INDUSTRIAL_LEVER_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
+    public static final Item COPPER_REINFORCED_PLATING_ITEM = registerItem("copper_reinforced_plating",
+            properties -> new BlockItem(COPPER_REINFORCED_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item IRON_PLATING_ITEM = registerItem("iron_plating",
+            properties -> new BlockItem(IRON_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item CARBON_PLATING_ITEM = registerItem("carbon_plating",
+            properties -> new BlockItem(CARBON_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item NICKEL_PLATING_ITEM = registerItem("nickel_plating",
+            properties -> new BlockItem(NICKEL_PLATING_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+
     public static final Item PULVERIZER_ITEM = registerItem("pulverizer",
             properties -> new FabricGeoBlockItem(PULVERIZER_BLOCK, properties, "pulverizer"), new Item.Properties());
 
@@ -553,6 +573,10 @@ public final class OritechFabricContent {
                         output.accept(TUNGSTEN_RESOURCE_NODE_ITEM);
                         output.accept(TITANIUM_RESOURCE_NODE_ITEM);
                         output.accept(URANITE_CRYSTAL_ITEM);
+                        output.accept(COPPER_REINFORCED_PLATING_ITEM);
+                        output.accept(IRON_PLATING_ITEM);
+                        output.accept(CARBON_PLATING_ITEM);
+                        output.accept(NICKEL_PLATING_ITEM);
                         OritechFabricFluids.buckets().forEach(output::accept);
                     })
                     .build());
