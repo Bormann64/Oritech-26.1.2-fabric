@@ -53,6 +53,14 @@ public final class PumpBlockEntity extends BlockEntity implements GeoBlockEntity
     private final FabricFluidTank fluidTank =
             new FabricFluidTank(FLUID_CAPACITY, this::setChanged);
     private long storedEnergy;
+    private final FabricEnergyStorageAdapter energyStorage = new FabricEnergyStorageAdapter(
+            () -> storedEnergy,
+            value -> storedEnergy = value,
+            () -> ENERGY_CAPACITY,
+            () -> MAX_ENERGY_RECEIVE_PER_TICK,
+            () -> 0L,
+            this::setChanged
+    );
     private boolean initialized;
     private boolean toolheadLowered;
     private boolean searchActive;
@@ -68,15 +76,16 @@ public final class PumpBlockEntity extends BlockEntity implements GeoBlockEntity
 
     @Override
     public long receiveEnergy(long maxReceive) {
-        if (maxReceive <= 0) return 0;
-        long accepted = Math.min(
-                Math.min(maxReceive, MAX_ENERGY_RECEIVE_PER_TICK),
-                ENERGY_CAPACITY - storedEnergy
-        );
-        if (accepted <= 0) return 0;
-        storedEnergy += accepted;
-        setChanged();
-        return accepted;
+        if (maxReceive <= 0) return 0L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = energyStorage.insert(maxReceive, transaction);
+            if (inserted > 0L) transaction.commit();
+            return inserted;
+        }
+    }
+
+    public FabricEnergyStorageAdapter getEnergyStorage() {
+        return energyStorage;
     }
 
     public FabricFluidTank getFluidStorage() {
