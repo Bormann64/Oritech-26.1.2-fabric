@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -133,7 +134,8 @@ public class ItemPipeBlock extends BaseEntityBlock {
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
             BlockState neighborState = level.getBlockState(neighborPos);
-            boolean connected = neighborState.getBlock() instanceof ItemPipeBlock;
+            boolean connected = neighborState.getBlock() instanceof ItemPipeBlock
+                    || level.getBlockEntity(neighborPos) instanceof Container;
 
             if (!connected && level instanceof Level world) {
                 connected = ItemStorage.SIDED.find(world, neighborPos, direction.getOpposite()) != null;
@@ -147,6 +149,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
             if (level.getBlockState(neighborPos).getBlock() instanceof ItemPipeBlock) continue;
+            if (level.getBlockEntity(neighborPos) instanceof Container) return true;
             if (ItemStorage.SIDED.find(level, neighborPos, direction.getOpposite()) != null) return true;
         }
         return false;
