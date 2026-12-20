@@ -1,0 +1,16 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:plutonium_dust",
+    "oritech:plutonium_dust",
+    "#c:plates/plastic",
+    "oritech:duratium_ingot"
+  ],
+  "itemResults": [
+    {
+      "count": 4,
+      "id": "oritech:plutonium_pellet"
+    }
+  ],
+  "time": 48
+}

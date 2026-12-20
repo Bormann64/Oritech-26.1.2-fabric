@@ -1,0 +1,16 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "#c:ingots/steel",
+    "#c:ingots/steel",
+    "oritech:reinforced_carbon_sheet",
+    "#c:plates/plastic"
+  ],
+  "itemResults": [
+    {
+      "count": 8,
+      "id": "oritech:carbon_plating"
+    }
+  ],
+  "time": 48
+}

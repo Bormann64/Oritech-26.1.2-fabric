@@ -1,0 +1,29 @@
+{
+  "applyCost": [
+    {
+      "count": 4,
+      "ingredient": "oritech:biosteel_ingot"
+    }
+  ],
+  "effect": {
+    "type": "effect",
+    "effectStrength": 0,
+    "potionEffectId": "minecraft:water_breathing"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [],
+  "researchCost": [
+    {
+      "count": 8,
+      "ingredient": "minecraft:prismarine_crystals"
+    },
+    {
+      "count": 8,
+      "ingredient": "oritech:biosteel_ingot"
+    }
+  ],
+  "rfCost": 15000000,
+  "toggleable": false,
+  "uiX": 5,
+  "uiY": 90
+}

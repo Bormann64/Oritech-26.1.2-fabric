@@ -1,0 +1,30 @@
+{
+  "applyCost": [
+    {
+      "count": 4,
+      "ingredient": "oritech:magnetic_coil"
+    }
+  ],
+  "effect": {
+    "type": "custom",
+    "customAugmentId": "oritech:augment/magnet"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [
+    "oritech:augment/miningspeed"
+  ],
+  "researchCost": [
+    {
+      "count": 4,
+      "ingredient": "oritech:magnetic_coil"
+    },
+    {
+      "count": 8,
+      "ingredient": "#c:ingots/electrum"
+    }
+  ],
+  "rfCost": 15000000,
+  "toggleable": true,
+  "uiX": 55,
+  "uiY": 10
+}

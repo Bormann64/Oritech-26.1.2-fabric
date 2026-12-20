@@ -1,0 +1,12 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "minecraft:copper_nugget"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:small_copper_dust"
+    }
+  ],
+  "time": 50
+}

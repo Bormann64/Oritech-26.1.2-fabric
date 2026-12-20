@@ -1,0 +1,12 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "#minecraft:coals"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:coal_dust"
+    }
+  ],
+  "time": 50
+}

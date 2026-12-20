@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "#minecraft:planks",
+    "minecraft:book",
+    "minecraft:book",
+    "minecraft:book"
+  ],
+  "itemResults": [
+    {
+      "id": "minecraft:bookshelf"
+    }
+  ],
+  "time": 24
+}

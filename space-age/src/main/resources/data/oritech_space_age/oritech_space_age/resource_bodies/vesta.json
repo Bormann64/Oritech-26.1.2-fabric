@@ -1,0 +1,26 @@
+{
+  "name": "Pyre",
+  "description": "A smouldering relic of a vanished world, with dense metals, ancient debris and magma.",
+  "x": -4500000,
+  "y": 4200000,
+  "radius": 32000,
+  "model_block": "oritech_space_age:vesta",
+  "resources": [
+    {
+      "block": "oritech_space_age:superdense_nickel_ore",
+      "amount": 35
+    },
+    {
+      "block": "oritech_space_age:superdense_platinum_ore",
+      "amount": 25
+    },
+    {
+      "block": "oritech_space_age:superdense_ancient_debris_ore",
+      "amount": 15
+    },
+    {
+      "block": "minecraft:magma_block",
+      "amount": 25
+    }
+  ]
+}

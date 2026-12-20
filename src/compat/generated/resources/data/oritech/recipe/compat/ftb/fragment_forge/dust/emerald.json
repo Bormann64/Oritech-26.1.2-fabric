@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ftbmaterials"
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "jaopca"
+      }
+    }
+  ],
+  "type": "oritech:fragment_forge",
+  "itemInputs": [
+    "#c:gems/emerald"
+  ],
+  "itemResults": [
+    {
+      "id": "ftbmaterials:emerald_dust"
+    }
+  ],
+  "time": 120
+}

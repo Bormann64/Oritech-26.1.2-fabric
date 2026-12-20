@@ -1,0 +1,33 @@
+{
+  "applyCost": [
+    {
+      "count": 4,
+      "ingredient": "oritech:magnetic_coil"
+    }
+  ],
+  "effect": {
+    "type": "modifier",
+    "amount": 1.0,
+    "attributeOperationType": 2,
+    "entityAttributeId": "minecraft:block_break_speed"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [
+    "oritech:augment/attackdamage",
+    "oritech:augment/speedboost"
+  ],
+  "researchCost": [
+    {
+      "count": 8,
+      "ingredient": "oritech:magnetic_coil"
+    },
+    {
+      "count": 4,
+      "ingredient": "oritech:basic_battery"
+    }
+  ],
+  "rfCost": 20000000,
+  "toggleable": false,
+  "uiX": 30,
+  "uiY": 10
+}

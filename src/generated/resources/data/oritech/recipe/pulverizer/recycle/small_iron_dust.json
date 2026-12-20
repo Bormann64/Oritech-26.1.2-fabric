@@ -1,0 +1,12 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "#oritech:recyclable/small_iron_dust"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:small_iron_dust"
+    }
+  ],
+  "time": 50
+}

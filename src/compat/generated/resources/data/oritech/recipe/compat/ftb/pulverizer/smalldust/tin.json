@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ftbmaterials"
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "jaopca"
+      }
+    }
+  ],
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "ftbmaterials:tin_nugget"
+  ],
+  "itemResults": [
+    {
+      "id": "ftbmaterials:tin_tiny_dust"
+    }
+  ],
+  "time": 100
+}

@@ -1,0 +1,29 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ftbmaterials"
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "jaopca"
+      }
+    }
+  ],
+  "type": "oritech:fragment_forge",
+  "itemInputs": [
+    "#c:ores/osmium"
+  ],
+  "itemResults": [
+    {
+      "count": 2,
+      "id": "ftbmaterials:osmium_raw_ore"
+    },
+    {
+      "id": "oritech:raw_nickel"
+    }
+  ],
+  "time": 40
+}

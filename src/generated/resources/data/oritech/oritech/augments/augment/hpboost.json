@@ -1,0 +1,30 @@
+{
+  "applyCost": [
+    {
+      "count": 8,
+      "ingredient": "#oritech:plating"
+    }
+  ],
+  "effect": {
+    "type": "modifier",
+    "amount": 6.0,
+    "attributeOperationType": 0,
+    "entityAttributeId": "minecraft:max_health"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [],
+  "researchCost": [
+    {
+      "count": 4,
+      "ingredient": "#oritech:plating"
+    },
+    {
+      "count": 2,
+      "ingredient": "oritech:biosteel_ingot"
+    }
+  ],
+  "rfCost": 5000000,
+  "toggleable": false,
+  "uiX": 5,
+  "uiY": 70
+}

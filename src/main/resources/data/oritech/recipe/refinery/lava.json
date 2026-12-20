@@ -1,0 +1,24 @@
+{
+  "type": "oritech:refinery",
+  "fluidInput": {
+    "amount": 1000,
+    "ingredient": "minecraft:lava"
+  },
+  "fluidOutputs": [
+    {
+      "amount": 4000,
+      "id": "oritech:still_steam"
+    },
+    {
+      "amount": 100,
+      "id": "oritech:still_sulfuric_acid"
+    },
+    {
+      "amount": 200,
+      "id": "oritech:still_sheol_fire"
+    }
+  ],
+  "itemInputs": [],
+  "itemResults": [],
+  "time": 50
+}

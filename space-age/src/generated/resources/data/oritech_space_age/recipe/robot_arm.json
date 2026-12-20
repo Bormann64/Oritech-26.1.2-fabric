@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "#oritech:plating",
+    "c": "oritech:placer",
+    "m": "oritech:motor",
+    "p": "oritech:processing_unit",
+    "s": "oritech:advanced_computing_engine"
+  },
+  "pattern": [
+    "psp",
+    "mcm",
+    "bbb"
+  ],
+  "result": {
+    "id": "oritech_space_age:robot_arm"
+  }
+}

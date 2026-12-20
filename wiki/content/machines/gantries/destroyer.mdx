@@ -1,0 +1,58 @@
+---
+title: Destroyer Block
+id: oritech:destroyer
+type: block
+custom:
+    RF Capacity: "100,000"
+    Max RF input: "5,000"
+    Move cost: "8 RF"
+    Work cost: "128 RF base"
+    Cores required: "2"
+    Addon slots: "4"
+---
+
+The destroyer block is a gantry component that breaks blocks in the area below. It is a multiblock
+that operates on a [machine frame](@oritech:machine_frame) and targets the block layer directly below the frame.
+
+The time and energy required to break a block depend on the block's hardness.
+
+### Farming
+
+To enable farming use, install the [crop filter addon](@oritech:crop_filter_addon). This causes the block destroyer
+to skip all non-finished crops, allowing for automated harvesting.
+Use **Harvest whole crop** to choose whether the Destroyer breaks every block of a tall crop or just its top block.
+
+<center>
+<ModAsset location="oritech:area/block_destroyer_farming" width={1000} />
+</center>
+
+### Quarry
+
+By adding [quarry addons](@oritech:quarry_addon), the block destroyer can also function as a quarry.
+Each quarry addon multiplies the downward range by 8:
+
+*   **1 Addon**: 8 blocks range
+*   **2 Addons**: 64 blocks range
+*   **3 Addons**: 512 blocks range
+
+The default speed is fairly slow when used as a quarry, so adding some
+[speed](@oritech:machine_speed_addon) and [efficiency](@oritech:machine_efficiency_addon) addons is recommended.
+
+<center>
+<ModAsset location="oritech:area/block_destroyer_quarry" width={1000} />
+</center>
+
+### For Modpack Developers
+
+Use the `oritech:destroyer_crop_height` block data map to set the minimum harvest height for crops when the
+Crop Filter addon is installed. Add `data/oritech/data_maps/block/destroyer_crop_height.json` to your datapack.
+An optional `state` requirement checks the top block, such as the fully grown upper half of a pitcher crop.
+
+```json
+{
+  "values": {
+    "minecraft:sugar_cane": 3,
+    "minecraft:pitcher_crop": {"height": 2, "state": {"age": "4", "half": "upper"}}
+  }
+}
+```

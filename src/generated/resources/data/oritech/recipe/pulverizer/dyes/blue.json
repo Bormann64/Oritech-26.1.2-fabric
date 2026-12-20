@@ -1,0 +1,12 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "#c:raw_materials/dyes/blue"
+  ],
+  "itemResults": [
+    {
+      "id": "minecraft:blue_dye"
+    }
+  ],
+  "time": 50
+}

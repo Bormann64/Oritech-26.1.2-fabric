@@ -1,0 +1,29 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ftbmaterials"
+    },
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "jaopca"
+      }
+    }
+  ],
+  "type": "oritech:fragment_forge",
+  "itemInputs": [
+    "#c:ores/antimony"
+  ],
+  "itemResults": [
+    {
+      "count": 2,
+      "id": "ftbmaterials:antimony_raw_ore"
+    },
+    {
+      "id": "minecraft:raw_gold"
+    }
+  ],
+  "time": 40
+}

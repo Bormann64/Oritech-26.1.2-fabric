@@ -1,0 +1,32 @@
+{
+  "applyCost": [
+    {
+      "count": 4,
+      "ingredient": "oritech:motor"
+    }
+  ],
+  "effect": {
+    "type": "modifier",
+    "amount": 0.6,
+    "attributeOperationType": 0,
+    "entityAttributeId": "minecraft:step_height"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [
+    "oritech:augment/speedboost"
+  ],
+  "researchCost": [
+    {
+      "count": 2,
+      "ingredient": "oritech:motor"
+    },
+    {
+      "count": 8,
+      "ingredient": "#c:ingots/steel"
+    }
+  ],
+  "rfCost": 10000000,
+  "toggleable": true,
+  "uiX": 30,
+  "uiY": 30
+}

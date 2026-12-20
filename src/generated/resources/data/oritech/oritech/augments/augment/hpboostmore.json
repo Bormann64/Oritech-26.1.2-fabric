@@ -1,0 +1,32 @@
+{
+  "applyCost": [
+    {
+      "count": 8,
+      "ingredient": "#c:carbon_fibre"
+    }
+  ],
+  "effect": {
+    "type": "modifier",
+    "amount": 4.0,
+    "attributeOperationType": 0,
+    "entityAttributeId": "minecraft:max_health"
+  },
+  "requiredStation": "oritech:cybernetic_research_station",
+  "requirements": [
+    "oritech:augment/armor"
+  ],
+  "researchCost": [
+    {
+      "count": 16,
+      "ingredient": "#c:carbon_fibre"
+    },
+    {
+      "count": 8,
+      "ingredient": "oritech:biosteel_ingot"
+    }
+  ],
+  "rfCost": 30000000,
+  "toggleable": false,
+  "uiX": 80,
+  "uiY": 70
+}
