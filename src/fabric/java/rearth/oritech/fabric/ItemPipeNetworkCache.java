@@ -100,9 +100,23 @@ public final class ItemPipeNetworkCache {
                 // not storage endpoints. Physical adjacency matches the existing
                 // Fabric routing semantics and avoids depending on transient
                 // reciprocal connection-state update order.
-                if (neighborState.getBlock() instanceof ItemPipeBlock
-                        || neighborState.getBlock() instanceof ItemPipeDuctBlock) {
-                    if (nodes.add(neighborPos.immutable())) queue.addLast(neighborPos.immutable());
+                if (neighborState.getBlock() instanceof ItemPipeBlock) {
+                    boolean ownFaceConnected = currentIsDuct
+                            || currentState.getValue(ItemPipeBlock.property(side)) != 0;
+                    boolean neighborFaceConnected =
+                            neighborState.getValue(ItemPipeBlock.property(side.getOpposite())) != 0;
+                    if (ownFaceConnected && neighborFaceConnected
+                            && nodes.add(neighborPos.immutable())) {
+                        queue.addLast(neighborPos.immutable());
+                    }
+                    continue;
+                }
+                if (neighborState.getBlock() instanceof ItemPipeDuctBlock) {
+                    boolean ownFaceConnected = currentIsDuct
+                            || currentState.getValue(ItemPipeBlock.property(side)) != 0;
+                    if (ownFaceConnected && nodes.add(neighborPos.immutable())) {
+                        queue.addLast(neighborPos.immutable());
+                    }
                     continue;
                 }
 

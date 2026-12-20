@@ -31,7 +31,12 @@ public final class OritechFabricWrench extends Item {
                 OritechFabricContent.ENERGY_PIPE_DUCT_BLOCK.builtInRegistryHolder(),
                 OritechFabricContent.SUPERCONDUCTOR_BLOCK.builtInRegistryHolder(),
                 OritechFabricContent.SUPERCONDUCTOR_CONNECTION_BLOCK.builtInRegistryHolder(),
-                OritechFabricContent.SUPERCONDUCTOR_DUCT_BLOCK.builtInRegistryHolder()
+                OritechFabricContent.SUPERCONDUCTOR_DUCT_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.ITEM_PIPE_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.ITEM_PIPE_DUCT_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.FLUID_PIPE_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK.builtInRegistryHolder()
         );
         return new Tool(List.of(Tool.Rule.minesAndDrops(mineablePipes, 25.0f)), 1.0f, 1, true);
     }
@@ -46,7 +51,7 @@ public final class OritechFabricWrench extends Item {
         var clickedState = level.getBlockState(clickedPos);
         var clickedBlock = clickedState.getBlock();
 
-        EnergyPipeWrenchable wrenchable = findWrenchable(clickedBlock);
+        PipeWrenchable wrenchable = findWrenchable(clickedBlock);
         boolean neighborUse = false;
         var targetPos = clickedPos;
         var targetState = clickedState;
@@ -80,7 +85,7 @@ public final class OritechFabricWrench extends Item {
         return result;
     }
 
-    private static EnergyPipeWrenchable findWrenchable(Block block) {
-        return block instanceof EnergyPipeWrenchable wrenchable ? wrenchable : null;
+    private static PipeWrenchable findWrenchable(Block block) {
+        return block instanceof PipeWrenchable wrenchable ? wrenchable : null;
     }
 }

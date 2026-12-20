@@ -103,7 +103,15 @@ public final class FluidPipeNetworkCache {
                 // they can briefly lag on one side while neighbor updates run.
                 if (neighborEntity instanceof FluidPipeBlockEntity
                         && neighborState.getBlock() instanceof FluidPipeBlock) {
-                    if (nodes.add(neighborPos.immutable())) queue.addLast(neighborPos.immutable());
+                    boolean ownFaceConnected =
+                            currentState.getValue(FluidPipeBlock.property(side)) != FluidPipeBlock.NO_CONNECTION;
+                    boolean neighborFaceConnected =
+                            neighborState.getValue(FluidPipeBlock.property(side.getOpposite()))
+                                    != FluidPipeBlock.NO_CONNECTION;
+                    if (ownFaceConnected && neighborFaceConnected
+                            && nodes.add(neighborPos.immutable())) {
+                        queue.addLast(neighborPos.immutable());
+                    }
                     continue;
                 }
 

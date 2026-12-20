@@ -7,6 +7,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -31,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * models as the original Oritech pipe; inventory-facing segments are promoted to
  * ItemPipeConnectionBlock so the interface has its own model/state identity.
  */
-public class ItemPipeBlock extends BaseEntityBlock {
+public class ItemPipeBlock extends BaseEntityBlock implements PipeWrenchable {
     public static final MapCodec<ItemPipeBlock> CODEC = simpleCodec(ItemPipeBlock::new);
 
     public static final IntegerProperty NORTH = IntegerProperty.create("north", 0, 2);
@@ -101,10 +104,12 @@ public class ItemPipeBlock extends BaseEntityBlock {
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
         if (oldState.getBlock() == state.getBlock()) return;
         ItemPipeNetworkCache.invalidate(level);
+        if (level.isClientSide()) return;
 
         if (!(this instanceof ItemPipeConnectionBlock) && hasInventoryNeighbor(level, pos)) {
             BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
             level.setBlockAndUpdate(pos, updateConnections(connectionState, level, pos));
+            syncAdjacentPipeConnections(level, pos);
             return;
         }
 
@@ -112,6 +117,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
         if (!updated.equals(state)) {
             level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
         }
+        syncAdjacentPipeConnections(level, pos);
     }
 
     @Override
@@ -120,15 +126,13 @@ public class ItemPipeBlock extends BaseEntityBlock {
                                      BlockState neighbourState, RandomSource random) {
         if (!(level instanceof Level world)) return state;
 
+        BlockState updated = updateConnectionForNeighbor(state, world, pos,
+                directionToNeighbour, neighbourState);
         boolean hasInventory = hasInventoryNeighbor(world, pos);
-        BlockState updated;
-        if (!(this instanceof ItemPipeConnectionBlock) && hasInventory) {
-            BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
-            updated = updateConnections(connectionState, world, pos);
-        } else if (this instanceof ItemPipeConnectionBlock && !hasInventory) {
-            updated = updateConnections(OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState(), world, pos);
-        } else {
-            updated = updateConnections(state, world, pos);
+        if (!(updated.getBlock() instanceof ItemPipeConnectionBlock) && hasInventory) {
+            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState());
+        } else if (updated.getBlock() instanceof ItemPipeConnectionBlock && !hasInventory) {
+            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState());
         }
         if (!updated.equals(state)) ItemPipeNetworkCache.invalidate(world);
         return updated;
@@ -163,6 +167,100 @@ public class ItemPipeBlock extends BaseEntityBlock {
         return updateStraight(state);
     }
 
+    private BlockState updateConnectionForNeighbor(BlockState state, Level level, BlockPos pos,
+                                                    Direction side, BlockState neighborState) {
+        int current = state.getValue(property(side));
+        int next;
+        if (neighborState.getBlock() instanceof ItemPipeBlock) {
+            next = neighborState.getValue(property(side.getOpposite())) == 0 ? 0 : 1;
+        } else if (neighborState.getBlock() instanceof ItemPipeDuctBlock) {
+            next = current;
+        } else {
+            boolean hasStorage = ItemStorage.SIDED.find(level, pos.relative(side), side.getOpposite()) != null
+                    || level.getBlockEntity(pos.relative(side)) instanceof Container;
+            next = hasStorage ? (current == 0 ? 1 : current) : 0;
+        }
+        return updateStraight(state.setValue(property(side), next));
+    }
+
+    private static BlockState copyConnections(BlockState source, BlockState target) {
+        for (Direction side : Direction.values()) {
+            target = target.setValue(property(side), source.getValue(property(side)));
+        }
+        return target.setValue(STRAIGHT, source.getValue(STRAIGHT));
+    }
+
+    private void syncAdjacentPipeConnections(Level level, BlockPos pos) {
+        BlockState ownState = level.getBlockState(pos);
+        for (Direction side : Direction.values()) {
+            BlockPos neighborPos = pos.relative(side);
+            BlockState neighborState = level.getBlockState(neighborPos);
+            if (!(neighborState.getBlock() instanceof ItemPipeBlock neighborPipe)) continue;
+            int connection = ownState.getValue(property(side)) == 0 ? 0 : 1;
+            BlockState updatedNeighbor = neighborState.setValue(property(side.getOpposite()), connection);
+            updatedNeighbor = neighborPipe.updateStraight(updatedNeighbor);
+            if (!updatedNeighbor.equals(neighborState)) {
+                level.setBlock(neighborPos, updatedNeighbor,
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+            }
+        }
+    }
+
+    public boolean toggleSideConnection(Level level, BlockPos pos, Direction side) {
+        if (level.isClientSide()) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ItemPipeBlock currentPipe)) return false;
+
+        boolean createConnection = state.getValue(property(side)) == 0;
+        BlockPos targetPos = pos.relative(side);
+        BlockState targetState = level.getBlockState(targetPos);
+        if (createConnection && !(targetState.getBlock() instanceof ItemPipeBlock)
+                && !(targetState.getBlock() instanceof ItemPipeDuctBlock)
+                && ItemStorage.SIDED.find(level, targetPos, side.getOpposite()) == null
+                && !(level.getBlockEntity(targetPos) instanceof Container)) {
+            return false;
+        }
+
+        int next = createConnection ? 1 : 0;
+        BlockState updated = currentPipe.updateStraight(state.setValue(property(side), next));
+        if (createConnection && ItemStorage.SIDED.find(level, targetPos, side.getOpposite()) != null
+                && !(updated.getBlock() instanceof ItemPipeConnectionBlock)) {
+            updated = copyConnections(updated, OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState());
+        }
+        level.setBlock(pos, updated, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+
+        if (targetState.getBlock() instanceof ItemPipeBlock neighborPipe) {
+            BlockState updatedNeighbor = targetState.setValue(property(side.getOpposite()), next);
+            updatedNeighbor = neighborPipe.updateStraight(updatedNeighbor);
+            level.setBlock(targetPos, updatedNeighbor,
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+        }
+        ItemPipeNetworkCache.invalidate(level);
+        return true;
+    }
+
+    @Override
+    public InteractionResult onWrenchUse(BlockState state, Level level, BlockPos pos,
+                                         Player player, InteractionHand hand) {
+        if (player.isShiftKeyDown()) {
+            level.destroyBlock(pos, true, player);
+            ItemPipeNetworkCache.invalidate(level);
+            return InteractionResult.SUCCESS;
+        }
+        Direction selected = PipeWrenching.getInteractDirection(state, pos, player, 4,
+                side -> state.getValue(property(side)) != 0);
+        return toggleSideConnection(level, pos, selected)
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
+    @Override
+    public InteractionResult onWrenchUseNeighbor(BlockState state, BlockState neighborState,
+                                                  Level level, BlockPos pos, BlockPos neighborPos,
+                                                  Direction neighborFace, Player player, InteractionHand hand) {
+        return toggleSideConnection(level, pos, neighborFace.getOpposite())
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
     private boolean hasInventoryNeighbor(Level level, BlockPos pos) {
         for (Direction direction : Direction.values()) {
             BlockPos neighborPos = pos.relative(direction);
@@ -174,7 +272,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
         return false;
     }
 
-    private BlockState updateStraight(BlockState state) {
+    BlockState updateStraight(BlockState state) {
         boolean north = state.getValue(NORTH) != 0;
         boolean east = state.getValue(EAST) != 0;
         boolean south = state.getValue(SOUTH) != 0;
