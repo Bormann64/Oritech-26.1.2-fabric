@@ -31,6 +31,17 @@ loom {
 // first Fabric build.
 sourceSets.main.java.setSrcDirs(['src/fabric/java'])
 
+// Real server-side Minecraft GameTests run as part of ./gradlew build.
+// Keep tests isolated from the production mod source set.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "oritech-gametest"
+        enableGameTests = true
+        enableClientGameTests = false
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"

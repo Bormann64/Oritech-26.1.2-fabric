@@ -54,3 +54,14 @@ jobs:
           name: oritech-fabric-build
           path: build/libs
           if-no-files-found: ignore
+      - name: Upload GameTest diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: oritech-fabric-gametest-diagnostics
+          path: |
+            build/reports/**
+            build/test-results/**
+            build/run/**
+            logs/**
+          if-no-files-found: ignore

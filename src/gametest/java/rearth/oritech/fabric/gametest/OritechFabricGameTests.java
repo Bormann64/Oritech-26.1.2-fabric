@@ -1,0 +1,217 @@
+package rearth.oritech.fabric.gametest;
+
+import java.lang.reflect.Method;
+
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
+
+import rearth.oritech.fabric.FabricFluidTank;
+import rearth.oritech.fabric.FabricMachineCoreBlock;
+import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
+import rearth.oritech.fabric.FluidPipeBlockEntity;
+import rearth.oritech.fabric.OritechFabricContent;
+import rearth.oritech.fabric.PumpBlockEntity;
+import rearth.oritech.fabric.RefineryBlock;
+import rearth.oritech.fabric.RefineryBlockEntity;
+import rearth.oritech.fabric.RefineryChamberModuleBlock;
+import rearth.oritech.fabric.RefineryChamberModuleBlockEntity;
+
+/**
+ * Server-side integration tests for the Fabric port.
+ *
+ * These tests run inside a real Minecraft server through Fabric GameTest.
+ * They deliberately cover the currently ported fluid and multiblock systems
+ * before the project adds tests for the remaining machines and recipes.
+ */
+public final class OritechFabricGameTests implements CustomTestMethodInvoker {
+    private static final long BUCKET = 81_000L;
+    private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
+    private static final FluidVariant LAVA = FluidVariant.of(Fluids.LAVA);
+
+    @GameTest
+    public void fluidTankCapacityMixingAndRollback(GameTestHelper helper) {
+        FabricFluidTank tank = new FabricFluidTank(1_000L, () -> {});
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = tank.insert(WATER, 800L, transaction);
+            helper.assertTrue(inserted == 800L, "Tank should accept the initial 800 droplets");
+            transaction.commit();
+        }
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = tank.insert(WATER, 500L, transaction);
+            helper.assertTrue(inserted == 200L, "Tank should accept only its remaining capacity");
+            transaction.commit();
+        }
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = tank.insert(LAVA, 1L, transaction);
+            helper.assertTrue(inserted == 0L, "A tank containing water must reject lava");
+        }
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long extracted = tank.extract(WATER, 400L, transaction);
+            helper.assertTrue(extracted == 400L, "A transaction should be able to simulate extraction");
+            // Intentionally do not commit: closing the transaction must roll it back.
+        }
+
+        helper.assertTrue(tank.amount() == 1_000L, "An uncommitted extraction must leave the tank unchanged");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void pumpBlockEntityAndEnergyInput(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
+
+        PumpBlockEntity pump = helper.getBlockEntity(new BlockPos(0, 0, 0), PumpBlockEntity.class);
+        helper.assertTrue(pump != null, "Placing Pump must create PumpBlockEntity");
+
+        long firstReceive = pump.receiveEnergy(5_000L);
+        long secondReceive = pump.receiveEnergy(5_000L);
+        helper.assertTrue(firstReceive == PumpBlockEntity.MAX_ENERGY_RECEIVE_PER_TICK,
+                "Pump must enforce its per-call energy intake limit");
+        helper.assertTrue(secondReceive == PumpBlockEntity.MAX_ENERGY_RECEIVE_PER_TICK,
+                "Pump must accept a second bounded energy transfer");
+        helper.assertTrue(pump.getStoredEnergy() == 2_000L,
+                "Pump must retain received energy in its internal buffer");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeTransfersIntoPumpTank(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(1, 0, 0, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        PumpBlockEntity pump = helper.getBlockEntity(new BlockPos(0, 0, 0), PumpBlockEntity.class);
+        FluidPipeBlockEntity pipe = helper.getBlockEntity(new BlockPos(1, 0, 0), FluidPipeBlockEntity.class);
+        helper.assertTrue(pump != null, "Pump block entity must exist beside the pipe");
+        helper.assertTrue(pipe != null, "Fluid pipe block entity must exist");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = pipe.getFluidStorage().insert(WATER, 8_100L, transaction);
+            helper.assertTrue(inserted == 8_100L, "Test fluid must be loaded into the pipe buffer");
+            transaction.commit();
+        }
+
+        pipe.serverTick(helper.getLevel());
+
+        helper.assertTrue(pump.getFluidStorage().amount() == 8_100L,
+                "The pipe network must deliver 100 mB to the adjacent Pump");
+        helper.assertTrue(pipe.getFluidStorage().amount() == 0L,
+                "Delivered fluid must leave the pipe buffer");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void refineryExposesSeparateInputAndOutputPorts(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.REFINERY_BLOCK);
+
+        RefineryBlockEntity refinery =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), RefineryBlockEntity.class);
+        helper.assertTrue(refinery != null, "Placing Refinery must create RefineryBlockEntity");
+
+        Storage<FluidVariant> topPort = FluidStorage.SIDED.find(
+                helper.getLevel(), new BlockPos(0, 0, 0), Direction.UP);
+        Storage<FluidVariant> sidePort = FluidStorage.SIDED.find(
+                helper.getLevel(), new BlockPos(0, 0, 0), Direction.NORTH);
+
+        helper.assertTrue(topPort == refinery.getInputFluidTank(),
+                "The top side of Refinery must expose its dedicated input tank");
+        helper.assertTrue(sidePort == refinery.getOutputFluidTank(),
+                "A horizontal side of Refinery must expose its dedicated output tank");
+        helper.assertTrue(topPort != sidePort,
+                "Refinery input and output must not collapse into the same storage");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void refineryChamberLinksToItsOwnBuffer(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.REFINERY_BLOCK);
+        BlockState chamberState = OritechFabricContent.REFINERY_CHAMBER_MODULE_BLOCK.defaultBlockState()
+                .setValue(RefineryChamberModuleBlock.ASSEMBLED, true);
+        helper.setBlock(0, 2, 0, chamberState);
+
+        RefineryBlockEntity refinery =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), RefineryBlockEntity.class);
+        RefineryChamberModuleBlockEntity chamber =
+                helper.getBlockEntity(new BlockPos(0, 2, 0), RefineryChamberModuleBlockEntity.class);
+        helper.assertTrue(refinery != null && chamber != null,
+                "Refinery and chamber block entities must both be created");
+
+        refinery.refreshModules(helper.getLevel());
+
+        helper.assertTrue(refinery.getModuleCount() == 1,
+                "An assembled chamber above Refinery must be detected");
+        helper.assertTrue(chamber.getFluidStorage() == refinery.getModuleTank(0),
+                "The chamber must expose module tank A, not the main input or output tank");
+
+        Storage<FluidVariant> chamberPort = FluidStorage.SIDED.find(
+                helper.getLevel(), new BlockPos(0, 2, 0), Direction.NORTH);
+        helper.assertTrue(chamberPort == refinery.getModuleTank(0),
+                "Fabric FluidStorage lookup must expose the chamber's linked buffer");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void refineryNineCoreMultiblockAssembles(GameTestHelper helper) {
+        BlockState refineryState = OritechFabricContent.REFINERY_BLOCK.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST);
+        helper.setBlock(1, 1, 1, refineryState);
+
+        // Refinery's original nine-core pattern rotated to WEST so every
+        // relative position remains inside the positive GameTest coordinates.
+        int[][] corePositions = {
+                {1, 2, 1},
+                {1, 1, 2},
+                {1, 2, 2},
+                {2, 1, 2},
+                {2, 2, 2},
+                {2, 1, 1},
+                {2, 2, 1},
+                {3, 1, 2},
+                {3, 2, 2}
+        };
+
+        for (int[] position : corePositions) {
+            helper.setBlock(position[0], position[1], position[2],
+                    OritechFabricContent.MACHINE_CORE_BLOCK);
+        }
+
+        RefineryBlockEntity refinery =
+                helper.getBlockEntity(new BlockPos(1, 1, 1), RefineryBlockEntity.class);
+        helper.assertTrue(refinery != null, "Refinery controller block entity must exist");
+        helper.assertTrue(refinery.assembleMultiblock(helper.getLevel()),
+                "All nine valid machine cores must assemble the Refinery");
+
+        helper.assertTrue(helper.getBlockState(new BlockPos(1, 1, 1))
+                        .getValue(RefineryBlock.ASSEMBLED),
+                "Refinery controller must switch to assembled state");
+
+        for (int[] position : corePositions) {
+            BlockState coreState = helper.getBlockState(new BlockPos(position[0], position[1], position[2]));
+            helper.assertTrue(coreState.getValue(FabricMachineCoreBlock.USED),
+                    "Every core in the assembled structure must be marked as used");
+            FabricMachineCoreBlockEntity core = helper.getBlockEntity(
+                    new BlockPos(position[0], position[1], position[2]), FabricMachineCoreBlockEntity.class);
+            helper.assertTrue(core != null && core.getControllerPos().equals(new BlockPos(1, 1, 1)),
+                    "Every core must be linked back to the Refinery controller");
+        }
+        helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
+        context.setBlock(0, 0, 0, net.minecraft.world.level.block.Blocks.AIR);
+        method.invoke(this, context);
+    }
+}
