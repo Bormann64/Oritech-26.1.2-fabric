@@ -17,8 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,7 +34,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     public static final int TRANSFER_INTERVAL_TICKS = 5;
     public static final int PIPE_IDLE_THRESHOLD_TICKS = 100;
     public static final int PIPE_MAX_IDLE_INTERVAL_TICKS = 40;
-    public static final int MAX_NETWORK_NODES = 512;
+    public static final int MAX_NETWORK_NODES = ItemPipeNetworkCache.MAX_SEARCH_COUNT;
     private static final int EXTRACTION_WINDOW_THRESHOLD = 16;
     private static final int EXTRACTION_WINDOW_SIZE = 8;
 
@@ -51,8 +50,10 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     private PipeBoosterBlockEntity cachedBooster;
     private final java.util.EnumMap<Direction, Integer> extractionWindowStarts =
             new java.util.EnumMap<>(Direction.class);
+    private long cachedNetworkGeneration = Long.MIN_VALUE;
+    private List<ItemPipeNetworkCache.Target> cachedOrderedTargets = List.of();
 
-    private record Endpoint(BlockPos pos, Storage<ItemVariant> storage) {}
+    private record SourceTransferResult(long moved, boolean handlerMisbehaved) {}
 
     public ItemPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.ITEM_PIPE_TYPE, pos, state);
@@ -129,32 +130,55 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         if (!hasBufferedItems && !hasExtractSide) return;
         if (!transferBackoff.shouldAttempt(gameTime, transferPeriod)) return;
 
+        List<ItemPipeNetworkCache.Target> targets = getOrderedTargets(level);
         boolean transferred = false;
-        if (hasBufferedItems) {
-            Storage<ItemVariant> ownStorage = ContainerStorage.of(inventory, null);
-            for (Endpoint endpoint : findEndpoints(level)) {
-                if (endpoint.pos().equals(lastSourcePos)) continue;
 
-                long moved = StorageUtil.move(
-                        ownStorage,
-                        endpoint.storage(),
-                        variant -> true,
-                        transferAmount,
-                        null);
-                if (moved > 0) {
+        // Keep support for items already staged in old saves or legacy buffers,
+        // but let one transfer budget flow across every available endpoint.
+        if (hasBufferedItems) {
+            if (!targets.isEmpty()) {
+                Storage<ItemVariant> ownStorage = ContainerStorage.of(inventory, null);
+                int remaining = transferAmount;
+                long totalMoved = 0L;
+
+                try (Transaction transaction = Transaction.openOuter()) {
+                    for (ItemPipeNetworkCache.Target target : targets) {
+                        if (remaining <= 0) break;
+                        if (target.machinePos().equals(lastSourcePos)) continue;
+
+                        Storage<ItemVariant> targetStorage = target.resolveStorage(level);
+                        if (targetStorage == null) continue;
+
+                        long moved = StorageUtil.move(
+                                ownStorage,
+                                targetStorage,
+                                variant -> true,
+                                remaining,
+                                transaction);
+                        if (moved > 0L) {
+                            totalMoved += moved;
+                            remaining -= (int) moved;
+                        }
+                    }
+
+                    if (totalMoved > 0L) transaction.commit();
+                }
+
+                if (totalMoved > 0L) {
                     if (inventory.getItem(0).isEmpty()) lastSourcePos = null;
                     inventory.setChanged();
                     transferred = true;
-                    // Charge only for a successful insertion into the actual network destination.
                     if (boosted) activeBooster.consumeBoost();
-                    break;
                 }
             }
-        } else if (interfaceBlock != null && !findEndpoints(level).isEmpty()) {
-            // Do not extract into the local buffer if the network has no output inventory.
-            Storage<ItemVariant> bufferStorage = ContainerStorage.of(inventory, null);
+        } else if (interfaceBlock != null) {
+            // The upstream pipe processes each selected machine source in its
+            // own root transaction. One source cannot consume another source's
+            // transfer budget, and every slot/resource from that source is
+            // distributed before the transaction is committed.
             for (Direction side : Direction.values()) {
                 if (!interfaceBlock.isSideExtracting(interfaceState, side)) continue;
+                if (targets.isEmpty()) break;
 
                 BlockPos sourcePos = worldPosition.relative(side);
                 if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
@@ -163,26 +187,20 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         level, sourcePos, side.getOpposite());
                 if (source == null) continue;
 
-                long moved;
-                if (source instanceof SlottedStorage<?> rawSlottedSource) {
-                    @SuppressWarnings("unchecked")
-                    SlottedStorage<ItemVariant> slottedSource =
-                            (SlottedStorage<ItemVariant>) rawSlottedSource;
-                    moved = extractFromSlottedSource(slottedSource, side, bufferStorage, transferAmount);
-                } else {
-                    // Some Fabric item providers expose only an aggregate Storage.
-                    // Keep those inventories functional, but windowing is only possible
-                    // when the provider exposes indexed slots.
-                    extractionWindowStarts.remove(side);
-                    moved = StorageUtil.move(
-                            source, bufferStorage, variant -> true, transferAmount, null);
+                SourceTransferResult result = transferSourceToNetwork(
+                        level, sourcePos, source, side, targets, transferAmount);
+                if (result.handlerMisbehaved()) {
+                    OritechFabric.LOGGER.warn(
+                            "Item Pipe source transaction was rolled back after a handler mismatch. Source: {}, pipe: {}",
+                            sourcePos, worldPosition);
+                    transferBackoff.recordAttempt(gameTime, transferPeriod, transferred);
+                    return;
                 }
 
-                if (moved > 0) {
-                    lastSourcePos = sourcePos.immutable();
-                    inventory.setChanged();
+                if (result.moved() > 0L) {
                     transferred = true;
-                    break;
+                    setChanged();
+                    if (boosted) activeBooster.consumeBoost();
                 }
             }
         }
@@ -190,11 +208,53 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         transferBackoff.recordAttempt(gameTime, transferPeriod, transferred);
     }
 
-    private long extractFromSlottedSource(
+    /**
+     * Gets the network's shared target snapshot and orders endpoints by distance
+     * from this interface, matching the upstream ItemPipeInterfaceEntity policy.
+     */
+    private List<ItemPipeNetworkCache.Target> getOrderedTargets(ServerLevel level) {
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, worldPosition);
+        if (cachedNetworkGeneration != network.generation()) {
+            cachedNetworkGeneration = network.generation();
+            cachedOrderedTargets = network.targets().stream()
+                    .sorted(Comparator.comparingInt(
+                            target -> target.machinePos().distManhattan(worldPosition)))
+                    .toList();
+        }
+        return cachedOrderedTargets;
+    }
+
+    private SourceTransferResult transferSourceToNetwork(
+            ServerLevel level,
+            BlockPos sourcePos,
+            Storage<ItemVariant> source,
+            Direction sourceSide,
+            List<ItemPipeNetworkCache.Target> targets,
+            int transferAmount
+    ) {
+        if (source instanceof SlottedStorage<?> rawSlottedSource) {
+            @SuppressWarnings("unchecked")
+            SlottedStorage<ItemVariant> slottedSource =
+                    (SlottedStorage<ItemVariant>) rawSlottedSource;
+            return transferSlottedSource(
+                    level, sourcePos, slottedSource, sourceSide, targets, transferAmount);
+        }
+
+        // Aggregate Storage implementations do not expose slot indices, so
+        // they retain full inventory coverage but cannot use the eight-slot scan.
+        extractionWindowStarts.remove(sourceSide);
+        return transferAggregateSource(level, sourcePos, source, targets, transferAmount);
+    }
+
+    private SourceTransferResult transferSlottedSource(
+            ServerLevel level,
+            BlockPos sourcePos,
             SlottedStorage<ItemVariant> source,
             Direction sourceSide,
-            Storage<ItemVariant> bufferStorage,
-            int transferAmount) {
+            List<ItemPipeNetworkCache.Target> targets,
+            int transferAmount
+    ) {
         int slotCount = source.getSlotCount();
         boolean windowedExtraction = slotCount > EXTRACTION_WINDOW_THRESHOLD;
         int firstSlot = 0;
@@ -208,68 +268,123 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             extractionWindowStarts.remove(sourceSide);
         }
 
-        long moved = 0;
+        long totalMoved = 0L;
         try (Transaction transaction = Transaction.openOuter()) {
+            int machineMoveCapacity = transferAmount;
+
             for (int slotIndex = firstSlot;
-                 slotIndex < lastSlot && moved < transferAmount;
+                 slotIndex < lastSlot && machineMoveCapacity > 0;
                  slotIndex++) {
-                moved += StorageUtil.move(
-                        source.getSlot(slotIndex),
-                        bufferStorage,
-                        variant -> true,
-                        transferAmount - moved,
-                        transaction);
+                var sourceSlot = source.getSlot(slotIndex);
+                ItemVariant resource = sourceSlot.getResource();
+                if (resource.isBlank()) continue;
+
+                long available;
+                try (Transaction simulation = transaction.openNested()) {
+                    available = sourceSlot.extract(resource, machineMoveCapacity, simulation);
+                }
+                if (available <= 0L) continue;
+
+                long remaining = available;
+                for (ItemPipeNetworkCache.Target target : targets) {
+                    if (remaining <= 0L || machineMoveCapacity <= 0) break;
+
+                    Storage<ItemVariant> targetStorage = target.resolveStorage(level);
+                    if (targetStorage == null) continue;
+
+                    long inserted = targetStorage.insert(resource, remaining, transaction);
+                    if (inserted < 0L || inserted > remaining) {
+                        OritechFabric.LOGGER.warn(
+                                "Item Pipe target handler violated insertion bounds at {}: inserted {}, requested {}. Source: {}",
+                                target.machinePos(), inserted, remaining, sourcePos);
+                        return new SourceTransferResult(0L, true);
+                    }
+                    if (inserted <= 0L) continue;
+
+                    long extracted = sourceSlot.extract(resource, inserted, transaction);
+                    if (extracted != inserted) {
+                        OritechFabric.LOGGER.warn(
+                                "Item Pipe source handler misbehaved at {}: targets accepted {}, source extracted {}. Pipe: {}",
+                                sourcePos, inserted, extracted, worldPosition);
+                        return new SourceTransferResult(0L, true);
+                    }
+
+                    remaining -= inserted;
+                    machineMoveCapacity -= (int) inserted;
+                    totalMoved += inserted;
+                }
             }
 
-            if (moved > 0) {
-                transaction.commit();
-            }
+            if (totalMoved > 0L) transaction.commit();
         }
 
-        // Match the upstream rule: a successful window stays selected; only a
-        // completely unsuccessful window advances, wrapping at the end.
-        if (moved <= 0 && windowedExtraction) {
+        // A successful window stays selected. Only an entirely unsuccessful
+        // pass advances to the next eight slots, wrapping at the end.
+        if (totalMoved <= 0L && windowedExtraction) {
             extractionWindowStarts.put(
                     sourceSide, lastSlot >= slotCount ? 0 : lastSlot);
         }
 
-        return moved;
+        return new SourceTransferResult(totalMoved, false);
     }
 
-    private List<Endpoint> findEndpoints(ServerLevel level) {
-        ArrayList<Endpoint> endpoints = new ArrayList<>();
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
-        Set<BlockPos> visited = new HashSet<>();
+    private SourceTransferResult transferAggregateSource(
+            ServerLevel level,
+            BlockPos sourcePos,
+            Storage<ItemVariant> source,
+            List<ItemPipeNetworkCache.Target> targets,
+            int transferAmount
+    ) {
+        long totalMoved = 0L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            int machineMoveCapacity = transferAmount;
+            Set<ItemVariant> visitedResources = new HashSet<>();
 
-        queue.add(worldPosition);
-        visited.add(worldPosition);
+            for (var view : source) {
+                if (machineMoveCapacity <= 0) break;
+                ItemVariant resource = view.getResource();
+                if (resource.isBlank() || !visitedResources.add(resource)) continue;
 
-        while (!queue.isEmpty() && visited.size() <= MAX_NETWORK_NODES) {
-            BlockPos current = queue.removeFirst();
-
-            for (Direction side : Direction.values()) {
-                BlockPos neighborPos = current.relative(side);
-                if (!visited.add(neighborPos)) continue;
-
-                if (level.getBlockEntity(neighborPos) instanceof ItemPipeBlockEntity
-                        || level.getBlockState(neighborPos).getBlock() instanceof ItemPipeDuctBlock) {
-                    queue.addLast(neighborPos);
-                    continue;
+                long available;
+                try (Transaction simulation = transaction.openNested()) {
+                    available = source.extract(resource, machineMoveCapacity, simulation);
                 }
+                if (available <= 0L) continue;
 
-                Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, neighborPos, side.getOpposite());
-                if (storage != null) {
-                    BlockState pipeState = level.getBlockState(current);
-                    if (pipeState.getBlock() instanceof ItemPipeConnectionBlock interfaceBlock
-                            && interfaceBlock.isSideExtracting(pipeState, side)) {
-                        continue;
+                long remaining = available;
+                for (ItemPipeNetworkCache.Target target : targets) {
+                    if (remaining <= 0L || machineMoveCapacity <= 0) break;
+
+                    Storage<ItemVariant> targetStorage = target.resolveStorage(level);
+                    if (targetStorage == null) continue;
+
+                    long inserted = targetStorage.insert(resource, remaining, transaction);
+                    if (inserted < 0L || inserted > remaining) {
+                        OritechFabric.LOGGER.warn(
+                                "Item Pipe target handler violated insertion bounds at {}: inserted {}, requested {}. Source: {}",
+                                target.machinePos(), inserted, remaining, sourcePos);
+                        return new SourceTransferResult(0L, true);
                     }
-                    endpoints.add(new Endpoint(neighborPos, storage));
+                    if (inserted <= 0L) continue;
+
+                    long extracted = source.extract(resource, inserted, transaction);
+                    if (extracted != inserted) {
+                        OritechFabric.LOGGER.warn(
+                                "Item Pipe source handler misbehaved at {}: targets accepted {}, source extracted {}. Pipe: {}",
+                                sourcePos, inserted, extracted, worldPosition);
+                        return new SourceTransferResult(0L, true);
+                    }
+
+                    remaining -= inserted;
+                    machineMoveCapacity -= (int) inserted;
+                    totalMoved += inserted;
                 }
             }
+
+            if (totalMoved > 0L) transaction.commit();
         }
 
-        return endpoints;
+        return new SourceTransferResult(totalMoved, false);
     }
 
     @Override

@@ -100,6 +100,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
     @Override
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
         if (oldState.getBlock() == state.getBlock()) return;
+        ItemPipeNetworkCache.invalidate(level);
 
         if (!(this instanceof ItemPipeConnectionBlock) && hasInventoryNeighbor(level, pos)) {
             BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
@@ -120,14 +121,24 @@ public class ItemPipeBlock extends BaseEntityBlock {
         if (!(level instanceof Level world)) return state;
 
         boolean hasInventory = hasInventoryNeighbor(world, pos);
+        BlockState updated;
         if (!(this instanceof ItemPipeConnectionBlock) && hasInventory) {
             BlockState connectionState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState();
-            return updateConnections(connectionState, world, pos);
+            updated = updateConnections(connectionState, world, pos);
+        } else if (this instanceof ItemPipeConnectionBlock && !hasInventory) {
+            updated = updateConnections(OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState(), world, pos);
+        } else {
+            updated = updateConnections(state, world, pos);
         }
-        if (this instanceof ItemPipeConnectionBlock && !hasInventory) {
-            return updateConnections(OritechFabricContent.ITEM_PIPE_BLOCK.defaultBlockState(), world, pos);
-        }
-        return updateConnections(state, world, pos);
+        if (!updated.equals(state)) ItemPipeNetworkCache.invalidate(world);
+        return updated;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state,
+                                        net.minecraft.world.entity.player.Player player) {
+        if (!level.isClientSide()) ItemPipeNetworkCache.invalidate(level);
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     public BlockState updateConnections(BlockState state, LevelReader level, BlockPos pos) {

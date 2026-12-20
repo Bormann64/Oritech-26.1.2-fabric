@@ -31,6 +31,7 @@ public final class ItemPipeDuctBlock extends Block {
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean notify) {
         if (oldState.getBlock() == state.getBlock()) return;
         refreshAdjacentPipes(level, pos);
+        ItemPipeNetworkCache.invalidate(level);
     }
 
     @Override
@@ -38,6 +39,7 @@ public final class ItemPipeDuctBlock extends Block {
                                                BlockPos pos, boolean movedByPiston) {
         super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
         refreshAdjacentPipes(level, pos);
+        ItemPipeNetworkCache.invalidate(level);
     }
 
     private static void refreshAdjacentPipes(Level level, BlockPos pos) {

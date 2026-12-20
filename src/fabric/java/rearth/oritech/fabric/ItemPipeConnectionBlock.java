@@ -58,6 +58,7 @@ public final class ItemPipeConnectionBlock extends ItemPipeBlock {
         int nextValue = isSideExtracting(state, side) ? 1 : EXTRACT;
         level.setBlock(pos, state.setValue(property, nextValue),
                 Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+        ItemPipeNetworkCache.invalidate(level);
         return true;
     }
 

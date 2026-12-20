@@ -468,6 +468,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
     @GameTest
     public void itemPipeOnlyExtractsFromSelectedSideAndDoesNotPullFromOutput(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
@@ -477,11 +478,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockPos sourceInterfacePos = new BlockPos(1, 0, 0);
         BlockPos middlePipePos = new BlockPos(1, 0, 1);
         BlockPos destinationInterfacePos = new BlockPos(1, 0, 2);
-        helper.setBlock(1, 0, 0, itemPipeBlock.getPlacementState(
+        helper.setBlock(sourceInterfacePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(sourceInterfacePos)));
-        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+        helper.setBlock(middlePipePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(middlePipePos)));
-        helper.setBlock(1, 0, 2, itemPipeBlock.getPlacementState(
+        helper.setBlock(destinationInterfacePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(destinationInterfacePos)));
 
         BarrelBlockEntity source =
@@ -512,7 +513,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 0));
         helper.assertTrue(source.getItem(0).getCount() == 16
-                        && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
+                        && destination.getItem(0).isEmpty(),
                 "A CONNECTION side must not extract items");
 
         helper.assertTrue(interfaceBlock.toggleExtractSide(
@@ -520,23 +521,24 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The source-facing side must switch to EXTRACT");
         sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 1));
         helper.assertTrue(source.getItem(0).getCount() == 8
-                        && sourcePipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The selected EXTRACT side must pull eight items per transfer cycle");
+                        && destination.getItem(0).getCount() == 8
+                        && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The selected EXTRACT side must transfer eight items directly to the network output");
 
         sourcePipe.serverTick(helper.getLevel(), pipeCycleTime(sourcePipe, 2));
-        helper.assertTrue(destination.getItem(0).getCount() == 8
-                        && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Buffered items must be delivered to the normal destination connection");
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && destination.getItem(0).getCount() == 16,
+                "The next source transaction must deliver the remaining eight items without staging");
 
         destinationPipe.serverTick(helper.getLevel(), pipeCycleTime(destinationPipe, 0));
-        helper.assertTrue(destination.getItem(0).getCount() == 8
+        helper.assertTrue(destination.getItem(0).getCount() == 16
                         && destinationPipe.getAutomationInventory().getItem(0).isEmpty(),
-                "A destination side left in CONNECTION mode must not pull items back out");
+                "A destination interface left in CONNECTION mode must not pull items back out");
         helper.succeed();
     }
 
     @GameTest
-    public void itemPipeTransfersBufferedItemsBetweenInventories(GameTestHelper helper) {
+    public void itemPipeTransfersSourceItemsDirectlyBetweenInventories(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
         helper.setBlock(1, 0, 2, Blocks.BARREL);
 
@@ -546,12 +548,6 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getBlockEntity(new BlockPos(1, 0, 2), BarrelBlockEntity.class);
         helper.assertTrue(source != null && destination != null,
                 "Both barrel block entities must be present before pipe placement");
-        boolean sourceIsContainer = source instanceof Container;
-        boolean sourceHasItemStorage = ItemStorage.SIDED.find(
-                helper.getLevel(), helper.absolutePos(new BlockPos(0, 0, 0)), Direction.EAST) != null;
-        helper.assertTrue(sourceIsContainer || sourceHasItemStorage,
-                "The adjacent barrel must expose an item inventory (Container=" + sourceIsContainer
-                        + ", ItemStorage=" + sourceHasItemStorage + ")");
 
         ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
         BlockPos interfacePos = new BlockPos(1, 0, 0);
@@ -560,20 +556,19 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getLevel(), helper.absolutePos(interfacePos));
         helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
                 "A pipe adjacent to a loaded item inventory must select the interface block during placement");
-        helper.setBlock(1, 0, 0, interfacePlacement);
-        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+        helper.setBlock(interfacePos, interfacePlacement);
+        helper.setBlock(secondPipePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(secondPipePos)));
 
         ItemPipeBlockEntity pipe =
-                helper.getBlockEntity(new BlockPos(1, 0, 0), ItemPipeBlockEntity.class);
+                helper.getBlockEntity(interfacePos, ItemPipeBlockEntity.class);
         ItemPipeBlockEntity secondPipe =
-                helper.getBlockEntity(new BlockPos(1, 0, 1), ItemPipeBlockEntity.class);
+                helper.getBlockEntity(secondPipePos, ItemPipeBlockEntity.class);
         BlockState interfaceState = helper.getLevel().getBlockState(helper.absolutePos(interfacePos));
         helper.assertTrue(pipe != null && secondPipe != null,
                 "Both item pipe block entities must be created");
-        helper.assertTrue(interfaceState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
-                "The placed pipe must retain its inventory-facing interface block");
-        helper.assertTrue(interfaceState.getValue(ItemPipeBlock.WEST) == 1
+        helper.assertTrue(interfaceState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK)
+                        && interfaceState.getValue(ItemPipeBlock.WEST) == 1
                         && interfaceState.getValue(ItemPipeBlock.SOUTH) == 1,
                 "The interface segment must expose its inventory and pipe connections");
 
@@ -582,38 +577,27 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(interfaceBlock.toggleExtractSide(
                         helper.getLevel(), helper.absolutePos(interfacePos), Direction.WEST),
                 "The source-facing interface side must be explicitly set to EXTRACT");
-        interfaceState = helper.getLevel().getBlockState(helper.absolutePos(interfacePos));
-        helper.assertTrue(interfaceBlock.isSideExtracting(interfaceState, Direction.WEST),
-                "The source-facing side must retain EXTRACT mode");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
-        helper.assertTrue(source.getItem(0).getCount() == 16,
-                "The first cycle must extract no more than the original eight-item transfer amount");
-        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "Extracted items must be held in the pipe buffer before delivery");
+        helper.assertTrue(source.getItem(0).getCount() == 16
+                        && destination.getItem(0).getCount() == 8,
+                "The first source transaction must extract and deliver eight items in one pass");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "A new source-side transfer must not stage items in the local pipe buffer");
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 1));
-        helper.assertTrue(destination.getItem(0).getCount() == 8,
-                "The pipe must deliver eight buffered items at the next five-tick cycle");
-        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Successfully delivered items must leave the pipe buffer");
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && destination.getItem(0).getCount() == 16,
+                "The second transaction must deliver the next eight items directly");
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 2));
-        helper.assertTrue(source.getItem(0).getCount() == 8
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The next extraction cycle must move the next eight source items");
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 3));
-        helper.assertTrue(destination.getItem(0).getCount() == 16,
-                "The second output cycle must deliver the next eight items");
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 4));
         helper.assertTrue(source.getItem(0).isEmpty()
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The third extraction cycle must empty the source inventory");
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
-        helper.assertTrue(destination.getItem(0).getCount() == 24,
-                "The full 24-item stack must reach the destination across three transfer cycles");
+                        && destination.getItem(0).getCount() == 24,
+                "The final transaction must deliver the remaining eight items directly");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "No items should remain in the legacy pipe buffer after direct delivery");
         helper.succeed();
     }
 
@@ -644,8 +628,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 helper.getLevel(), helper.absolutePos(interfacePos));
         helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
                 "The source-facing pipe must be placed as an inventory interface");
-        helper.setBlock(1, 0, 0, interfacePlacement);
-        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+        helper.setBlock(interfacePos, interfacePlacement);
+        helper.setBlock(outputPipePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(outputPipePos)));
 
         ItemPipeBlockEntity pipe =
@@ -665,54 +649,49 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
         helper.assertTrue(source.getItem(8).getCount() == 8
                         && source.getItem(26).getCount() == 8
+                        && destination.getItem(0).isEmpty()
                         && pipe.getAutomationInventory().getItem(0).isEmpty(),
                 "The initial window must not touch populated slots eight or twenty-six");
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 1));
         helper.assertTrue(source.getItem(8).isEmpty()
-                        && pipe.getAutomationInventory().getItem(0).is(Items.IRON_INGOT)
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "After an unsuccessful first window, the next eight-slot window must extract slot eight");
+                        && destination.getItem(0).is(Items.IRON_INGOT)
+                        && destination.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "After an unsuccessful first window, the next window must route slot eight directly");
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 2));
-        helper.assertTrue(destination.getItem(0).getCount() == 8
-                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "The extracted stack must be delivered before the next source scan");
+        helper.assertTrue(source.getItem(26).getCount() == 8
+                        && destination.getItem(0).getCount() == 8,
+                "After a successful window, the same eight-slot range remains selected until a later empty scan");
 
         pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 3));
         helper.assertTrue(source.getItem(26).getCount() == 8,
-                "The window beginning at eight must not inspect slot twenty-six");
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 4));
-        helper.assertTrue(source.getItem(26).getCount() == 8,
                 "The window beginning at sixteen must still leave slot twenty-six untouched");
 
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 4));
         helper.assertTrue(source.getItem(26).isEmpty()
-                        && pipe.getAutomationInventory().getItem(0).is(Items.GOLD_INGOT)
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The window beginning at twenty-four must include the final partial range");
-
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 6));
-        helper.assertTrue(destination.getItem(1).getCount() == 8
+                        && destination.getItem(1).is(Items.GOLD_INGOT)
+                        && destination.getItem(1).getCount() == 8
                         && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "The second extracted stack must also reach the output inventory");
+                "The final partial window must include slot twenty-six and deliver it directly");
 
         source.setItem(0, new ItemStack(Items.DIAMOND, 8));
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 7));
-        helper.assertTrue(source.getItem(0).getCount() == 8
-                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "After an unsuccessful final window, scanning must wrap to the start without touching slot zero early");
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 5));
+        helper.assertTrue(source.getItem(0).getCount() == 8,
+                "The successful final window must stay selected until its next unsuccessful scan");
 
-        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 8));
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 6));
         helper.assertTrue(source.getItem(0).isEmpty()
-                        && pipe.getAutomationInventory().getItem(0).is(Items.DIAMOND)
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The wrapped window must return to slots zero through seven");
+                        && destination.getItem(2).is(Items.DIAMOND)
+                        && destination.getItem(2).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "After wrap-around, the first window must route slot zero directly");
         helper.succeed();
     }
 
     @GameTest
-    public void itemPipeRoutesBufferedItemsThroughDuct(GameTestHelper helper) {
+    public void itemPipeRoutesItemsThroughDuct(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
         helper.setBlock(1, 0, 3, Blocks.BARREL);
         helper.setBlock(1, 0, 1, OritechFabricContent.ITEM_PIPE_DUCT_BLOCK);
@@ -727,9 +706,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
         BlockPos firstPipePos = new BlockPos(1, 0, 0);
         BlockPos secondPipePos = new BlockPos(1, 0, 2);
-        helper.setBlock(1, 0, 0, itemPipeBlock.getPlacementState(
+        helper.setBlock(firstPipePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(firstPipePos)));
-        helper.setBlock(1, 0, 2, itemPipeBlock.getPlacementState(
+        helper.setBlock(secondPipePos, itemPipeBlock.getPlacementState(
                 helper.getLevel(), helper.absolutePos(secondPipePos)));
 
         ItemPipeBlockEntity firstPipe =
@@ -755,29 +734,204 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(interfaceBlock.toggleExtractSide(
                         helper.getLevel(), helper.absolutePos(firstPipePos), Direction.WEST),
                 "The source-facing interface must be switched to EXTRACT before pulling");
-        firstState = helper.getLevel().getBlockState(helper.absolutePos(firstPipePos));
-        helper.assertTrue(interfaceBlock.isSideExtracting(firstState, Direction.WEST),
-                "The duct route must retain the source's explicit EXTRACT side");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 0));
         helper.assertTrue(source.getItem(0).getCount() == 8
-                        && firstPipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "The first pipe must extract eight items into its own buffer");
+                        && destination.getItem(0).getCount() == 8,
+                "The first source transaction must deliver eight items through the duct");
+        helper.assertTrue(firstPipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The duct route must not stage newly extracted items in a local buffer");
 
         firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 1));
-        helper.assertTrue(destination.getItem(0).getCount() == 8,
-                "Eight buffered items must cross the duct at the next transfer cycle");
-        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 2));
-        firstPipe.serverTick(helper.getLevel(), pipeCycleTime(firstPipe, 3));
         helper.assertTrue(destination.getItem(0).getCount() == 16
                         && source.getItem(0).isEmpty(),
-                "The second extraction and output cycles must deliver the complete sixteen-item stack");
+                "The second transaction must deliver the remaining items through the duct");
         helper.assertTrue(firstPipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Items delivered through the duct must leave the source pipe buffer");
+                "Directly delivered items must leave no residual buffer contents");
         helper.succeed();
     }
 
+    @GameTest
+    public void itemPipeSourceTransactionDistributesMultipleSlotsAcrossTargets(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos sourcePos = pipePos.west();
+        BlockPos northTargetPos = pipePos.north();
+        BlockPos eastTargetPos = pipePos.east();
+        helper.setBlock(sourcePos, Blocks.BARREL);
+        helper.setBlock(northTargetPos, Blocks.BARREL);
+        helper.setBlock(eastTargetPos, Blocks.BARREL);
+        helper.setBlock(pipePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+
+        BarrelBlockEntity source = helper.getBlockEntity(sourcePos, BarrelBlockEntity.class);
+        BarrelBlockEntity northTarget = helper.getBlockEntity(northTargetPos, BarrelBlockEntity.class);
+        BarrelBlockEntity eastTarget = helper.getBlockEntity(eastTargetPos, BarrelBlockEntity.class);
+        ItemPipeBlockEntity pipe = helper.getBlockEntity(pipePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(source != null && northTarget != null && eastTarget != null && pipe != null,
+                "The source, both output barrels and Item Pipe interface must exist");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(pipePos), Direction.WEST),
+                "The west-facing source port must be set to EXTRACT");
+
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 4));
+        source.setItem(1, new ItemStack(Items.GOLD_INGOT, 4));
+        northTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 62));
+        northTarget.setItem(1, new ItemStack(Items.GOLD_INGOT, 62));
+        eastTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 62));
+        eastTarget.setItem(1, new ItemStack(Items.GOLD_INGOT, 62));
+        for (int slot = 2; slot < northTarget.getContainerSize(); slot++) {
+            northTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            eastTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "The network target cache must contain both separate destination inventories");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
+        helper.assertTrue(source.getItem(0).isEmpty() && source.getItem(1).isEmpty(),
+                "One source transaction must process multiple resource slots within its eight-item budget");
+        helper.assertTrue(northTarget.getItem(0).getCount() == 64
+                        && northTarget.getItem(1).getCount() == 64
+                        && eastTarget.getItem(0).getCount() == 64
+                        && eastTarget.getItem(1).getCount() == 64,
+                "The same source transaction must distribute partial item stacks across both targets");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Direct multi-target transfers must not stage any items in the pipe buffer");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void itemPipeNetworkCacheInvalidatesOnEndpointTopologyChanges(GameTestHelper helper) {
+        BlockPos firstPipePos = new BlockPos(2, 2, 2);
+        BlockPos secondPipePos = firstPipePos.east();
+        BlockPos ductPos = secondPipePos.east();
+        BlockPos thirdPipePos = ductPos.east();
+        BlockPos sourcePos = firstPipePos.west();
+        BlockPos firstTargetPos = thirdPipePos.east();
+        BlockPos secondTargetPos = secondPipePos.north();
+
+        helper.setBlock(sourcePos, Blocks.BARREL);
+        helper.setBlock(firstTargetPos, Blocks.BARREL);
+        helper.setBlock(firstPipePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(secondPipePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(ductPos, OritechFabricContent.ITEM_PIPE_DUCT_BLOCK);
+        helper.setBlock(thirdPipePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(firstPipePos), Direction.WEST),
+                "The west source port must be marked EXTRACT so it is excluded from output targets");
+
+        ItemPipeNetworkCache.NetworkSnapshot firstSnapshot =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        int firstBuildCount = ItemPipeNetworkCache.getBuildCount(helper.getLevel());
+        ItemPipeNetworkCache.NetworkSnapshot sharedSnapshot =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(thirdPipePos));
+        helper.assertTrue(firstSnapshot == sharedSnapshot,
+                "Pipe segments connected through a duct must share one immutable network snapshot");
+        helper.assertTrue(firstSnapshot.nodes().contains(helper.absolutePos(ductPos))
+                        && firstSnapshot.targets().size() == 1
+                        && firstSnapshot.targets().get(0).machinePos().equals(helper.absolutePos(firstTargetPos)),
+                "The initial network must include the duct node and only the east output barrel");
+
+        helper.setBlock(secondTargetPos, Blocks.BARREL);
+        ItemPipeNetworkCache.NetworkSnapshot afterAddition =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(secondPipePos));
+        int afterAdditionBuildCount = ItemPipeNetworkCache.getBuildCount(helper.getLevel());
+        helper.assertTrue(afterAddition != firstSnapshot
+                        && afterAdditionBuildCount > firstBuildCount
+                        && afterAddition.targets().size() == 2,
+                "Adding an endpoint must invalidate and rebuild the shared target cache");
+
+        helper.setBlock(secondTargetPos, Blocks.AIR);
+        ItemPipeNetworkCache.NetworkSnapshot afterRemoval =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(firstPipePos));
+        helper.assertTrue(afterRemoval != afterAddition
+                        && ItemPipeNetworkCache.getBuildCount(helper.getLevel()) > afterAdditionBuildCount
+                        && afterRemoval.targets().size() == 1,
+                "Removing an endpoint must invalidate the snapshot without leaving a stale target");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void itemPipeNetworkCacheKeepsDifferentFacesOfOneMachine(GameTestHelper helper) {
+        BlockPos barrelPos = new BlockPos(3, 2, 3);
+        BlockPos westInterfacePos = barrelPos.west();
+        BlockPos westBridgePos = westInterfacePos.south();
+        BlockPos ductPos = westBridgePos.east();
+        BlockPos eastBridgePos = ductPos.east();
+        BlockPos eastInterfacePos = barrelPos.east();
+
+        helper.setBlock(barrelPos, Blocks.BARREL);
+        helper.setBlock(westInterfacePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(westBridgePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(ductPos, OritechFabricContent.ITEM_PIPE_DUCT_BLOCK);
+        helper.setBlock(eastBridgePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+        helper.setBlock(eastInterfacePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+
+        BlockState westState = helper.getLevel().getBlockState(helper.absolutePos(westInterfacePos));
+        BlockState eastState = helper.getLevel().getBlockState(helper.absolutePos(eastInterfacePos));
+        helper.assertTrue(westState.getBlock() instanceof ItemPipeConnectionBlock
+                        && eastState.getBlock() instanceof ItemPipeConnectionBlock,
+                "Both sides of the same barrel must promote to separate item-pipe interfaces");
+
+        ItemPipeBlockEntity westPipe =
+                helper.getBlockEntity(westInterfacePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(westPipe != null, "The west-facing interface BlockEntity must exist");
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(westInterfacePos));
+        helper.assertTrue(network.targets().size() == 2
+                        && network.targets().stream().allMatch(target -> target.machinePos().equals(helper.absolutePos(barrelPos)))
+                        && network.targets().stream().anyMatch(target -> target.insertedFrom() == Direction.WEST)
+                        && network.targets().stream().anyMatch(target -> target.insertedFrom() == Direction.EAST),
+                "The same machine must retain separate WEST and EAST item-storage ports in the target cache");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeBufferedLegacyContentsDistributeAcrossMultipleTargets(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos northTargetPos = pipePos.north();
+        BlockPos eastTargetPos = pipePos.east();
+        helper.setBlock(northTargetPos, Blocks.BARREL);
+        helper.setBlock(eastTargetPos, Blocks.BARREL);
+        helper.setBlock(pipePos, OritechFabricContent.ITEM_PIPE_BLOCK);
+
+        BarrelBlockEntity northTarget = helper.getBlockEntity(northTargetPos, BarrelBlockEntity.class);
+        BarrelBlockEntity eastTarget = helper.getBlockEntity(eastTargetPos, BarrelBlockEntity.class);
+        ItemPipeBlockEntity pipe = helper.getBlockEntity(pipePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(northTarget != null && eastTarget != null && pipe != null,
+                "Both target barrels and the buffered pipe segment must exist");
+
+        northTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 60));
+        eastTarget.setItem(0, new ItemStack(Items.IRON_INGOT, 60));
+        for (int slot = 1; slot < northTarget.getContainerSize(); slot++) {
+            northTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+            eastTarget.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        pipe.getAutomationInventory().setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(pipePos));
+        helper.assertTrue(network.targets().size() == 2,
+                "The legacy buffer route must see both cached output targets");
+
+        pipe.serverTick(helper.getLevel(), pipeCycleTime(pipe, 0));
+        helper.assertTrue(northTarget.getItem(0).getCount() == 64
+                        && eastTarget.getItem(0).getCount() == 64,
+                "Legacy buffered items must distribute the same transfer budget across both partial outputs");
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "The buffered transfer must commit only after both target insertions complete");
+        helper.succeed();
+    }
     @GameTest
     public void pipeBoosterExposesBoundedSidedEnergyStorage(GameTestHelper helper) {
         BlockPos boosterPos = new BlockPos(1, 1, 1);
@@ -1359,6 +1513,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Removing the Booster must invalidate the Fluid Pipe's cached boost link");
         helper.succeed();
     }
+
     @GameTest
     public void pipeBoosterAcceleratesOnlySuccessfulItemPipeDelivery(GameTestHelper helper) {
         BlockPos samplePos = new BlockPos(4, 4, 4);
@@ -1432,33 +1587,37 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         long firstCycle = Math.floorMod(pipe.getBlockPos().hashCode(),
                 ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS);
         pipe.serverTick(helper.getLevel(), firstCycle);
-        helper.assertTrue(source.getItem(0).isEmpty()
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 64,
-                "A powered Booster must raise the extraction staging limit from eight to sixty-four");
+        helper.assertTrue(source.getItem(0).getCount() == 64
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "A fully blocked network must not extract or stage source items");
         helper.assertTrue(booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
-                "Staging items in the local pipe buffer must not spend the boost delivery charge");
+                "A blocked source-side transaction must not spend the boost delivery charge");
 
         pipe.serverTick(helper.getLevel(), firstCycle + 1L);
-        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 64
+        helper.assertTrue(source.getItem(0).getCount() == 64
+                        && pipe.getAutomationInventory().getItem(0).isEmpty()
                         && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
-                "A blocked output must keep the buffered items and must not consume energy");
+                "Repeated blocked output attempts must leave the source and Booster unchanged");
 
         destination.setItem(0, ItemStack.EMPTY);
         pipe.serverTick(helper.getLevel(), firstCycle + 2L);
-        helper.assertTrue(destination.getItem(0).getCount() == 64
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && destination.getItem(0).getCount() == 64
                         && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Once an output slot is available, the Booster must deliver the full sixty-four items");
+                "Once an output slot is available, the boosted transfer must deliver all sixty-four items directly");
         helper.assertTrue(booster.getStoredEnergy() == 0L,
-                "Exactly one 32-energy charge must be consumed for the successful boosted delivery");
+                "Exactly one 32-energy charge must be consumed for the successful boosted source transaction");
 
+        destination.setItem(1, ItemStack.EMPTY);
         source.setItem(0, new ItemStack(Items.DIAMOND, 16));
         pipe.serverTick(helper.getLevel(), firstCycle + 5L);
         helper.assertTrue(source.getItem(0).getCount() == 8
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
-                "Without the required 32 energy, Item Pipe must return to its normal eight-item limit");
+                        && destination.getItem(1).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Without boost energy, the next source transaction must return to the normal eight-item limit");
         pipe.serverTick(helper.getLevel(), firstCycle + 6L);
         helper.assertTrue(source.getItem(0).getCount() == 8
-                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                        && destination.getItem(1).getCount() == 8,
                 "Without boost energy, the original five-tick transfer cadence must be restored");
 
         helper.setBlock(boosterPos, Blocks.AIR);
@@ -1491,7 +1650,6 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "A newly discovered Booster must restore the boost link with a sufficient charge");
         helper.succeed();
     }
-
     @Override
     public void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
         context.setBlock(0, 0, 0, net.minecraft.world.level.block.Blocks.AIR);
