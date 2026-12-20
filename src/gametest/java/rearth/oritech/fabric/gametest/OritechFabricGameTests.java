@@ -1,6 +1,7 @@
 package rearth.oritech.fabric.gametest;
 
 import java.lang.reflect.Field;
+import java.nio.file.Path;
 import java.lang.reflect.Method;
 import java.util.List;
 
@@ -19,6 +20,8 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,6 +46,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.storage.SavedDataStorage;
 
 import rearth.oritech.fabric.FabricFluidTank;
 import rearth.oritech.fabric.FabricOritechRecipeInput;
@@ -3085,6 +3089,214 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(!level.getBlockState(brokenCorePos).getValue(FabricMachineCoreBlock.USED),
                 "Core teardown must clear USED on connected pole cores");
         helper.succeed();
+    }
+
+
+    @GameTest
+    public void energyTransmissionPoleTargetDesignatorLinksAndUnlinksThroughItemUseOn(GameTestHelper helper) {
+        BlockPos firstPos = new BlockPos(1, 2, 1);
+        BlockPos secondPos = new BlockPos(4, 2, 1);
+        helper.setBlock(firstPos, OritechFabricContent.ENERGY_TRANSMISSION_POLE_BLOCK);
+        helper.setBlock(secondPos, OritechFabricContent.ENERGY_TRANSMISSION_POLE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absoluteFirst = helper.absolutePos(firstPos);
+        BlockPos absoluteSecond = helper.absolutePos(secondPos);
+        EnergyTransmissionPoleBlockEntity firstPole =
+                helper.getBlockEntity(firstPos, EnergyTransmissionPoleBlockEntity.class);
+        EnergyTransmissionPoleBlockEntity secondPole =
+                helper.getBlockEntity(secondPos, EnergyTransmissionPoleBlockEntity.class);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack designator = OritechFabricContent.TARGET_DESIGNATOR_ITEM.getDefaultInstance();
+
+        Field minRangeField;
+        int originalMinRange;
+        try {
+            minRangeField = OritechFabricConfig.class.getDeclaredField("energyTransmissionPoleMinRange");
+            minRangeField.setAccessible(true);
+            originalMinRange = minRangeField.getInt(null);
+            minRangeField.setInt(null, 1);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not configure the pole link range for the in-world test", exception);
+        }
+
+        try {
+            helper.assertTrue(firstPole != null && secondPole != null,
+                    "Both placed Energy Transmission Poles must create their BlockEntities");
+
+            BlockHitResult firstHit = new BlockHitResult(
+                    Vec3.atCenterOf(absoluteFirst), Direction.UP, absoluteFirst, false);
+            InteractionResult storeResult = OritechFabricContent.TARGET_DESIGNATOR_ITEM.useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, firstHit));
+            GlobalPos storedTarget = designator.get(OritechFabricContent.TARGET_GLOBAL_POSITION);
+            helper.assertTrue(storeResult == InteractionResult.SUCCESS
+                            && storedTarget != null
+                            && storedTarget.dimension().equals(level.dimension())
+                            && storedTarget.pos().equals(absoluteFirst),
+                    "The first real Target Designator useOn must store the clicked pole as a dimension-aware target");
+
+            BlockHitResult secondHit = new BlockHitResult(
+                    Vec3.atCenterOf(absoluteSecond), Direction.UP, absoluteSecond, false);
+            InteractionResult linkResult = OritechFabricContent.TARGET_DESIGNATOR_ITEM.useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, secondHit));
+            EnergyTransmissionPoleNetworkData data = EnergyTransmissionPoleNetworkData.get(level);
+            helper.assertTrue(linkResult == InteractionResult.SUCCESS
+                            && designator.get(OritechFabricContent.TARGET_GLOBAL_POSITION) == null
+                            && data.isConnected(absoluteFirst, absoluteSecond)
+                            && firstPole.getConnections().stream().anyMatch(target -> target.pos().equals(absoluteSecond))
+                            && secondPole.getConnections().stream().anyMatch(target -> target.pos().equals(absoluteFirst)),
+                    "The second real useOn must create reciprocal pole links and merge their shared network");
+
+            helper.assertTrue(OritechFabricContent.TARGET_DESIGNATOR_ITEM.useOn(
+                            new UseOnContext(player, InteractionHand.MAIN_HAND, secondHit))
+                            == InteractionResult.SUCCESS,
+                    "A fresh first click must select the pole again for unlinking");
+            InteractionResult unlinkResult = OritechFabricContent.TARGET_DESIGNATOR_ITEM.useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, firstHit));
+            helper.assertTrue(unlinkResult == InteractionResult.SUCCESS
+                            && !data.isConnected(absoluteFirst, absoluteSecond)
+                            && firstPole.getConnections().stream().noneMatch(target -> target.pos().equals(absoluteSecond))
+                            && secondPole.getConnections().stream().noneMatch(target -> target.pos().equals(absoluteFirst)),
+                    "Using the designator on the linked pair again must remove both reciprocal links and split the network");
+        } finally {
+            try {
+                minRangeField.setInt(null, originalMinRange);
+            } catch (IllegalAccessException exception) {
+                throw new AssertionError("Could not restore the configured pole link range", exception);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyTransmissionPoleSavedDataPersistsMultipleComponentsAcrossDiskReload(GameTestHelper helper) {
+        var level = helper.getLevel();
+        EnergyTransmissionPoleNetworkData data = EnergyTransmissionPoleNetworkData.get(level);
+
+        BlockPos first = helper.absolutePos(new BlockPos(80, 2, 80));
+        BlockPos second = helper.absolutePos(new BlockPos(81, 2, 80));
+        BlockPos third = helper.absolutePos(new BlockPos(85, 2, 80));
+        BlockPos fourth = helper.absolutePos(new BlockPos(86, 2, 80));
+        data.connect(first, second);
+        data.connect(third, fourth);
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(data.getNetwork(first).insert(15_000L, transaction) == 15_000L
+                            && data.getNetwork(third).insert(23_000L, transaction) == 23_000L,
+                    "Both disconnected pole components must accept independent energy before saving");
+            transaction.commit();
+        }
+
+        SavedDataStorage currentStorage = level.getDataStorage();
+        currentStorage.saveAndJoin();
+
+        SavedDataStorage reloadedStorage;
+        EnergyTransmissionPoleNetworkData restored;
+        try {
+            Path dataDirectory = (Path) readPrivateField(currentStorage, "dataFolder");
+            com.mojang.datafixers.DataFixer dataFixer =
+                    (com.mojang.datafixers.DataFixer) readPrivateField(currentStorage, "fixerUpper");
+            HolderLookup.Provider registries =
+                    (HolderLookup.Provider) readPrivateField(currentStorage, "registries");
+            reloadedStorage = new SavedDataStorage(dataDirectory, dataFixer, registries);
+            restored = reloadedStorage.computeIfAbsent(EnergyTransmissionPoleNetworkData.TYPE);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not create an independent SavedDataStorage for disk reload", exception);
+        }
+
+        try {
+            helper.assertTrue(restored.isConnected(first, second)
+                            && restored.isConnected(third, fourth)
+                            && restored.getNetwork(first) != restored.getNetwork(third),
+                    "Disk reload must reconstruct both independent pole network topologies");
+            helper.assertTrue(restored.getNetwork(first).getAmount() == 15_000L
+                            && restored.getNetwork(third).getAmount() == 23_000L,
+                    "Disk reload must restore each network's separate stored energy buffer");
+        } finally {
+            reloadedStorage.close();
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyTransmissionPoleTransfersEnergyToAdjacentSidedStorage(GameTestHelper helper) {
+        BlockPos polePos = new BlockPos(2, 2, 2);
+        helper.setBlock(polePos, OritechFabricContent.ENERGY_TRANSMISSION_POLE_BLOCK);
+        EnergyTransmissionPoleBlockEntity pole =
+                helper.getBlockEntity(polePos, EnergyTransmissionPoleBlockEntity.class);
+        helper.assertTrue(pole != null, "The Energy Transmission Pole must be placed before testing output");
+
+        Direction outputDirection = pole.getFacingForMultiblock().getCounterClockWise();
+        BlockPos pumpPos = polePos.relative(outputDirection);
+        helper.setBlock(pumpPos, OritechFabricContent.PUMP_BLOCK);
+        PumpBlockEntity pump = helper.getBlockEntity(pumpPos, PumpBlockEntity.class);
+        helper.assertTrue(pump != null, "The pole's adjacent output target must create a Pump BlockEntity");
+
+        BlockPos absolutePole = helper.absolutePos(polePos);
+        EnergyTransmissionPoleNetworkData.PoleNetwork network = pole.getNetworkStorage();
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(network.insert(2_500L, transaction) == 2_500L,
+                    "The pole network must accept energy before its output tick");
+            transaction.commit();
+        }
+
+        EnergyStorage discoveredTarget = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(pumpPos), outputDirection.getOpposite());
+        helper.assertTrue(discoveredTarget != null,
+                "Team Reborn sided lookup must discover the adjacent Pump through the pole output face");
+
+        pole.serverTick(helper.getLevel());
+        helper.assertTrue(pump.getStoredEnergy() == PumpBlockEntity.MAX_ENERGY_RECEIVE_PER_TICK
+                        && network.getAmount() == 1_500L,
+                "One pole tick must transfer the Pump's accepted 1,000 FE and debit exactly that amount from the shared network");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyTransmissionPoleMachineCoreForwardsSidedEnergyStorage(GameTestHelper helper) {
+        BlockPos polePos = new BlockPos(3, 2, 3);
+        helper.setBlock(polePos, OritechFabricContent.ENERGY_TRANSMISSION_POLE_BLOCK);
+        var level = helper.getLevel();
+        BlockPos absolutePole = helper.absolutePos(polePos);
+        EnergyTransmissionPoleBlockEntity pole =
+                (EnergyTransmissionPoleBlockEntity) level.getBlockEntity(absolutePole);
+        Direction outputDirection = pole.getFacingForMultiblock().getCounterClockWise();
+
+        for (Vec3i offset : pole.getCorePositions()) {
+            BlockPos corePos = absolutePole.offset(rotatePoleCorePosition(offset, pole.getFacingForMultiblock()));
+            level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        helper.assertTrue(pole.assembleMultiblock(level),
+                "The pole must assemble its two machine cores before exposing their energy capability");
+
+        BlockPos corePos = pole.getConnectedCores().getFirst();
+        EnergyStorage inputSide = EnergyStorage.SIDED.find(level, corePos, Direction.NORTH);
+        EnergyStorage outputSide = EnergyStorage.SIDED.find(level, corePos, outputDirection);
+        helper.assertTrue(inputSide != null && inputSide.supportsInsertion()
+                        && outputSide != null && !outputSide.supportsInsertion()
+                        && outputSide.supportsExtraction(),
+                "The used machine core must forward the pole's sided input/output storage contracts");
+
+        EnergyTransmissionPoleNetworkData.PoleNetwork network = pole.getNetworkStorage();
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(inputSide.insert(640L, transaction) == 640L,
+                    "The core's ordinary sides must insert into the pole's shared network");
+            transaction.commit();
+        }
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(outputSide.extract(240L, transaction) == 240L,
+                    "The core's pole output side must extract from the same shared network");
+            transaction.commit();
+        }
+        helper.assertTrue(network.getAmount() == 400L,
+                "Energy inserted and extracted through machine-core sided lookup must update the pole's shared buffer");
+        helper.succeed();
+    }
+
+    private static Object readPrivateField(Object instance, String name) throws ReflectiveOperationException {
+        Field field = instance.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(instance);
     }
 
     private static Vec3i rotatePoleCorePosition(Vec3i relative, Direction facing) {
