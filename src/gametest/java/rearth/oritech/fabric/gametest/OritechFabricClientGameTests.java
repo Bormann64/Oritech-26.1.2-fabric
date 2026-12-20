@@ -268,9 +268,23 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                                 direction,
                                 sideMode);
                         level.setBlockAndUpdate(modelPos, state);
+
+                        // Move the real client camera to the face being tested. Without this,
+                        // EAST/SOUTH/WEST overlays are on the hidden sides of the model and a
+                        // north-facing screenshot can only verify that those blockstates synced.
+                        float yaw = direction.getOpposite().toYRot();
+                        player.setPos(
+                                modelPos.getX() + 0.5 + direction.getStepX() * 4.0,
+                                modelPos.getY() - 1.12,
+                                modelPos.getZ() + 0.5 + direction.getStepZ() * 4.0);
+                        player.setYRot(yaw);
+                        player.setYHeadRot(yaw);
+                        player.yHeadRotO = yaw;
+                        player.setXRot(0.0F);
+                        player.setOldPosAndRot();
                         return true;
                     });
-                    context.waitTicks(4);
+                    context.waitTicks(5);
                     context.runOnClient(minecraft -> {
                         if (minecraft.level == null) {
                             throw new AssertionError("Client level is unavailable during Smart Splitter side render");
