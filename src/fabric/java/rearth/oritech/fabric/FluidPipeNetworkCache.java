@@ -94,22 +94,20 @@ public final class FluidPipeNetworkCache {
             if (!(currentState.getBlock() instanceof FluidPipeBlock)) continue;
 
             for (Direction side : Direction.values()) {
-                if (currentState.getValue(FluidPipeBlock.property(side)) == FluidPipeBlock.NO_CONNECTION) {
-                    continue;
-                }
-
                 BlockPos neighborPos = current.relative(side);
                 BlockState neighborState = level.getBlockState(neighborPos);
                 BlockEntity neighborEntity = level.getBlockEntity(neighborPos);
 
+                // Fluid Pipe segments connect by physical adjacency. The
+                // directional properties describe visible machine/duct ports;
+                // they can briefly lag on one side while neighbor updates run.
                 if (neighborEntity instanceof FluidPipeBlockEntity
                         && neighborState.getBlock() instanceof FluidPipeBlock) {
-                    if (neighborState.getValue(FluidPipeBlock.property(side.getOpposite()))
-                            == FluidPipeBlock.NO_CONNECTION) {
-                        continue;
-                    }
-
                     if (nodes.add(neighborPos.immutable())) queue.addLast(neighborPos.immutable());
+                    continue;
+                }
+
+                if (currentState.getValue(FluidPipeBlock.property(side)) == FluidPipeBlock.NO_CONNECTION) {
                     continue;
                 }
 
