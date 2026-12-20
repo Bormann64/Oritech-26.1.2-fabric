@@ -78,9 +78,8 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
 
             publishScreenshot(context.takeScreenshot("oritech-item-filter-screen"), "oritech-item-filter-screen");
 
-            // Exercise the actual client button -> menu packet -> server BlockEntity path.
-            context.clickScreenButton("title.oritech.item_filter.whitelist");
-            context.waitTick();
+            // Exercise real mouse input on the actual client button -> menu packet -> server BlockEntity path.
+            clickButton(context, 18);
             context.runOnClient(client -> {
                 if (!(client.player != null && client.player.containerMenu instanceof ItemFilterMenu menu)
                         || menu.useWhitelist()) {
@@ -99,8 +98,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 throw new AssertionError("Whitelist button click did not persist through the server menu handler");
             }
 
-            context.clickScreenButton("title.oritech.item_filter.component");
-            context.waitTick();
+            clickButton(context, 58);
             context.runOnClient(client -> {
                 if (!(client.player != null && client.player.containerMenu instanceof ItemFilterMenu menu)
                         || menu.useComponents() || !menu.useNbt()) {
@@ -120,6 +118,24 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 throw new AssertionError("Component toggle did not persist its settings on the server");
             }
         }
+    }
+
+    private static void clickButton(ClientGameTestContext context, int buttonY) {
+        double[] cursor = context.computeOnClient(client -> {
+            int guiWidth = client.getWindow().getGuiScaledWidth();
+            int guiHeight = client.getWindow().getGuiScaledHeight();
+            double scaleX = client.getWindow().getWidth() / (double) guiWidth;
+            double scaleY = client.getWindow().getHeight() / (double) guiHeight;
+            int left = (guiWidth - 176) / 2;
+            int top = (guiHeight - 166) / 2;
+            return new double[] {
+                    (left + 83 + 42) * scaleX,
+                    (top + buttonY + 9) * scaleY
+            };
+        });
+        context.getInput().setCursorPos(cursor[0], cursor[1]);
+        context.getInput().pressMouse(0);
+        context.waitTick();
     }
 
     private static void publishScreenshot(Path source, String name) {
