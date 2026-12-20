@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidVariant;
 import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.storage.SlottedStorage;
@@ -1601,11 +1602,41 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Repeated blocked output attempts must leave the source and Booster unchanged");
 
         destination.setItem(0, ItemStack.EMPTY);
+        ItemPipeNetworkCache.NetworkSnapshot outputNetwork =
+                ItemPipeNetworkCache.getNetworkSnapshot(helper.getLevel(), helper.absolutePos(interfacePos));
+        helper.assertTrue(outputNetwork.targets().size() == 1
+                        && outputNetwork.targets().get(0).machinePos().equals(helper.absolutePos(new BlockPos(1, 0, 2)))
+                        && outputNetwork.targets().get(0).insertedFrom() == Direction.NORTH,
+                "The source interface must retain the destination barrel's north-facing output port");
+
+        Storage<ItemVariant> freshOutput = ItemStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(new BlockPos(1, 0, 2)), Direction.NORTH);
+        helper.assertTrue(freshOutput != null,
+                "The destination's sided item storage must remain available after its first slot is cleared");
+        try (Transaction probe = Transaction.openOuter()) {
+            long accepted = freshOutput.insert(ItemVariant.of(Items.IRON_INGOT), 64L, probe);
+            helper.assertTrue(accepted == 64L,
+                    "A fresh destination storage lookup must accept the full boosted stack after unblocking; accepted="
+                            + accepted);
+        }
+
+        Storage<ItemVariant> cachedOutput = outputNetwork.targets().get(0).resolveStorage(helper.getLevel());
+        helper.assertTrue(cachedOutput != null,
+                "The cached destination handler must still resolve after the inventory contents change");
+        try (Transaction probe = Transaction.openOuter()) {
+            long accepted = cachedOutput.insert(ItemVariant.of(Items.IRON_INGOT), 64L, probe);
+            helper.assertTrue(accepted == 64L,
+                    "The cached destination handler must see the newly freed slot; accepted=" + accepted);
+        }
+
         pipe.serverTick(helper.getLevel(), firstCycle + 2L);
         helper.assertTrue(source.getItem(0).isEmpty()
                         && destination.getItem(0).getCount() == 64
                         && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Once an output slot is available, the boosted transfer must deliver all sixty-four items directly");
+                "Once an output slot is available, the boosted transfer must deliver all sixty-four items directly; source="
+                        + source.getItem(0).getCount() + ", destination=" + destination.getItem(0).getCount()
+                        + ", buffer=" + pipe.getAutomationInventory().getItem(0).getCount()
+                        + ", boost=" + booster.getStoredEnergy());
         helper.assertTrue(booster.getStoredEnergy() == 0L,
                 "Exactly one 32-energy charge must be consumed for the successful boosted source transaction");
 
