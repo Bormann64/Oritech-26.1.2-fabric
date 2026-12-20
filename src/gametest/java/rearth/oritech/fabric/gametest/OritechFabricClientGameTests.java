@@ -90,7 +90,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             boolean whitelistPersisted = singleplayer.getServer().computeOnServer(server ->
                     server.getPlayerList().getPlayers().stream()
                             .findFirst()
-                            .map(player -> player.serverLevel().getBlockEntity(filterPos))
+                            .map(player -> ((ServerLevel) player.level()).getBlockEntity(filterPos))
                             .filter(ItemFilterBlockEntity.class::isInstance)
                             .map(ItemFilterBlockEntity.class::cast)
                             .map(filter -> !filter.getFilterSettings().useWhitelist())
@@ -110,7 +110,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             boolean componentsPersisted = singleplayer.getServer().computeOnServer(server ->
                     server.getPlayerList().getPlayers().stream()
                             .findFirst()
-                            .map(player -> player.serverLevel().getBlockEntity(filterPos))
+                            .map(player -> ((ServerLevel) player.level()).getBlockEntity(filterPos))
                             .filter(ItemFilterBlockEntity.class::isInstance)
                             .map(ItemFilterBlockEntity.class::cast)
                             .map(filter -> !filter.getFilterSettings().useComponents()
