@@ -7,6 +7,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
@@ -2545,13 +2546,17 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         player.setPos(absolutePipePos.getX() + 2.0, absolutePipePos.getY() - 1.12,
                 absolutePipePos.getZ() + 0.5);
         player.setYRot(90.0F);
+        player.setYHeadRot(90.0F);
+        player.yHeadRotO = 90.0F;
         player.setXRot(0.0F);
-        // useOn and the pipe's ray clipping both read the zero-partial-tick view;
-        // synchronize the mock player's interpolation origin with its test pose.
+        // LivingEntity derives its view yaw from the interpolated head rotation.
+        // Set both head-yaw endpoints so the server-side zero-tick ray is deterministic.
         player.setOldPosAndRot();
         helper.assertTrue(player.getViewVector(0.0F).x < -0.99
                         && player.getEyePosition(0.0F).x > absolutePipePos.getX() + 1.0,
-                "The mock player must have an east-side, west-facing zero-tick view");
+                "The mock player must have an east-side, west-facing zero-tick view: yaw="
+                        + player.getYRot() + ", head=" + player.getYHeadRot()
+                        + ", headOld=" + player.yHeadRotO + ", view=" + player.getViewVector(0.0F));
         ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
         player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
 
@@ -2659,30 +2664,46 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && beforeUnload.targets().size() == 1,
                 "The first real chunk load must build a snapshot containing its machine endpoint");
 
+        // Listen after initial creation so these counters capture only the real unload/reload cycle.
+        int[] interfaceUnloads = {0};
+        int[] interfaceLoads = {0};
+        ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((blockEntity, eventLevel) -> {
+            if (eventLevel == level && blockEntity.getBlockPos().equals(remotePipePos)
+                    && blockEntity instanceof EnergyPipeBlockEntity) {
+                interfaceUnloads[0]++;
+            }
+        });
+        ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, eventLevel) -> {
+            if (eventLevel == level && blockEntity.getBlockPos().equals(remotePipePos)
+                    && blockEntity instanceof EnergyPipeBlockEntity) {
+                interfaceLoads[0]++;
+            }
+        });
+
         // Flush the chunk's BlockEntity data before removing the only ticket that keeps it loaded.
         level.getChunkSource().save(true);
         helper.assertTrue(level.setChunkForced(chunkX, chunkZ, false),
                 "The test must release the remote chunk's force-load ticket");
 
         helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(interfaceUnloads[0] > 0,
+                        "The ServerBlockEntityEvents unload callback must fire for the remote pipe interface"))
                 .thenWaitUntil(() -> helper.assertTrue(!level.hasChunkAt(remotePipePos),
-                        "The remote chunk must become physically unavailable after its ticket is removed"))
+                        "The remote chunk must become inaccessible after the real interface unload"))
                 .thenExecute(() -> {
-                    // BlockEntity instances are detached from the chunk on unload, but
-                    // LevelChunk lifecycle does not promise to setRemoved() on the saved instance.
-                    // The fresh instance after reload below is the reliable identity check.
                     helper.assertTrue(level.setChunkForced(chunkX, chunkZ, true),
                             "The test must reacquire a force-load ticket to reload the chunk");
                 })
-                .thenWaitUntil(() -> helper.assertTrue(level.hasChunkAt(remotePipePos),
-                        "The remote chunk must become available again after being force-loaded"))
+                .thenWaitUntil(() -> helper.assertTrue(interfaceLoads[0] > 0
+                                && level.hasChunkAt(remotePipePos),
+                        "The real reload must re-register the remote pipe interface in its ServerLevel"))
                 .thenExecute(() -> {
                     EnergyPipeBlockEntity reloadedPipe =
                             (EnergyPipeBlockEntity) level.getBlockEntity(remotePipePos);
-                    helper.assertTrue(reloadedPipe != null && reloadedPipe != originalPipe,
-                            "Reloading the chunk must construct a new Energy Pipe BlockEntity instance");
+                    helper.assertTrue(reloadedPipe != null,
+                            "The reloaded chunk must expose its Energy Pipe interface BlockEntity");
                     helper.assertTrue(reloadedPipe.getStoredEnergy() == 2_345L,
-                            "The interface's committed energy buffer must survive the actual disk unload/reload");
+                            "The interface's committed energy buffer must survive the real chunk unload/reload");
 
                     EnergyPipeNetworkCache.NetworkSnapshot afterReload =
                             EnergyPipeNetworkCache.getNetworkSnapshot(level, remotePipePos);
