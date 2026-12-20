@@ -1,5 +1,9 @@
 package rearth.oritech.fabric.gametest;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -26,7 +30,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             singleplayer.getClientLevel().waitForChunksRender();
-            context.takeScreenshot("oritech-world-runtime");
+            publishScreenshot(context.takeScreenshot("oritech-world-runtime"), "oritech-world-runtime");
 
             BlockPos filterPos = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().stream()
@@ -72,7 +76,29 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 }
             });
 
-            context.takeScreenshot("oritech-item-filter-screen");
+            publishScreenshot(context.takeScreenshot("oritech-item-filter-screen"), "oritech-item-filter-screen");
+        }
+    }
+
+    private static void publishScreenshot(Path source, String name) {
+        Path directory = Path.of(System.getProperty(
+                "oritech.visual.screenshotDirectory",
+                Path.of("build", "client-test-artifacts", "screenshots").toAbsolutePath().toString()));
+        Path destination = directory.resolve(name + ".png");
+        try {
+            if (!Files.isRegularFile(source) || Files.size(source) == 0) {
+                throw new IOException("Fabric did not produce a non-empty screenshot at " + source);
+            }
+            Files.createDirectories(directory);
+            Files.copy(source, destination, StandardCopyOption.REPLACE_EXISTING);
+            if (!Files.isRegularFile(destination) || Files.size(destination) == 0) {
+                throw new IOException("Screenshot artifact copy is empty: " + destination);
+            }
+            System.out.println("[Oritech Client GameTest] Screenshot exported: "
+                    + source.toAbsolutePath() + " -> " + destination.toAbsolutePath()
+                    + " (" + Files.size(destination) + " bytes)");
+        } catch (IOException exception) {
+            throw new AssertionError("Failed to export " + name + " screenshot", exception);
         }
     }
 }

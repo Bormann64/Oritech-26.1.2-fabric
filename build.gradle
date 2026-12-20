@@ -43,8 +43,12 @@ fabricApi {
     }
 }
 
+def clientVisualScreenshotDirectory =
+        layout.buildDirectory.dir("client-test-artifacts/screenshots").get().asFile.absolutePath
+
 tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     jvmArgs.add("-Dfabric.client.gametest")
+    jvmArgs.add("-Doritech.visual.screenshotDirectory=${clientVisualScreenshotDirectory}")
     useXVFB = true
 }
 
