@@ -1777,13 +1777,20 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The pipe must still resolve the charged Booster immediately before its next attempt");
 
         pipe.serverTick(helper.getLevel(), firstCycle + 2L);
+        helper.assertTrue(source.getItem(0).getCount() == 64
+                        && destination.getItem(0).isEmpty()
+                        && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "The boosted source scan must finish its current eight-slot window before reaching slot zero again");
+        pipe.serverTick(helper.getLevel(), firstCycle + 3L);
+        helper.assertTrue(source.getItem(0).getCount() == 64
+                        && destination.getItem(0).isEmpty()
+                        && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "The final partial source window must wrap without extracting from an earlier slot");
+        pipe.serverTick(helper.getLevel(), firstCycle + 4L);
         helper.assertTrue(source.getItem(0).isEmpty()
                         && destination.getItem(0).getCount() == 64
                         && pipe.getAutomationInventory().getItem(0).isEmpty(),
-                "Once an output slot is available, the boosted transfer must deliver all sixty-four items directly; source="
-                        + source.getItem(0).getCount() + ", destination=" + destination.getItem(0).getCount()
-                        + ", buffer=" + pipe.getAutomationInventory().getItem(0).getCount()
-                        + ", boost=" + booster.getStoredEnergy());
+                "After the source window wraps, the boosted transfer must deliver all sixty-four items directly");
         helper.assertTrue(booster.getStoredEnergy() == 0L,
                 "Exactly one 32-energy charge must be consumed for the successful boosted source transaction");
 
