@@ -4,7 +4,9 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -24,10 +26,23 @@ public final class OritechFabric implements ModInitializer {
         OritechFabricConfig.load();
         PayloadTypeRegistry.serverboundPlay().register(
                 ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                ZiplineStatePayload.TYPE, ZiplineStatePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ZiplinePlayerUsePayload.TYPE, (payload, context) ->
                 FabricZiplineHandler.receiveKeepAlive(context.player()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                FabricZiplineHandler.clear(handler.player.getUUID()));
+                FabricZiplineHandler.clear(handler.player));
+        EntityTrackingEvents.START_TRACKING.register((trackedEntity, player) -> {
+            if (trackedEntity instanceof net.minecraft.server.level.ServerPlayer trackedPlayer
+                    && FabricZiplineHandler.isZiplining(trackedPlayer)) {
+                FabricZiplineHandler.sendStateTo(player, trackedPlayer, true);
+            }
+        });
+        EntityTrackingEvents.STOP_TRACKING.register((trackedEntity, player) -> {
+            if (trackedEntity instanceof net.minecraft.server.level.ServerPlayer trackedPlayer) {
+                FabricZiplineHandler.sendStateTo(player, trackedPlayer, false);
+            }
+        });
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             for (var player : level.players()) FabricZiplineHandler.onPlayerTick(player);
         });

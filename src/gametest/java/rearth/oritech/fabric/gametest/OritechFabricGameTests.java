@@ -3313,6 +3313,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         player.fallDistance = 8.0F;
         setPrivateIntField(player.connection, "aboveGroundTickCount", 5);
         FabricZiplineHandler.onPlayerTick(player);
+        helper.assertTrue(FabricZiplineHandler.isZiplining(player),
+                "A valid C2S keepalive must activate the server-visible zipline state");
         helper.assertTrue(player.fallDistance == 0.0F && readPrivateIntField(player.connection, "aboveGroundTickCount") == 0,
                 "A live zipline lease must reset fall distance and the server anti-flying counter");
         helper.succeed();
@@ -3327,6 +3329,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             player.fallDistance = 9.0F;
             setPrivateIntField(player.connection, "aboveGroundTickCount", 4);
             FabricZiplineHandler.onPlayerTick(player);
+            helper.assertTrue(!FabricZiplineHandler.isZiplining(player),
+                    "The server-visible zipline state must clear as soon as the lease expires");
             helper.assertTrue(player.fallDistance == 9.0F && readPrivateIntField(player.connection, "aboveGroundTickCount") == 4,
                     "A zipline lease must expire after more than twenty ticks without a keepalive packet");
             helper.succeed();
@@ -3342,6 +3346,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             player.fallDistance = 7.0F;
             setPrivateIntField(player.connection, "aboveGroundTickCount", 2);
             FabricZiplineHandler.onPlayerTick(player);
+            helper.assertTrue(FabricZiplineHandler.isZiplining(player),
+                    "The client-visible zipline state must remain active through tick twenty");
             helper.assertTrue(player.fallDistance == 0.0F
                             && readPrivateIntField(player.connection, "aboveGroundTickCount") == 0,
                     "The twenty-tick keepalive boundary must remain protected; expiration starts after tick twenty");
@@ -3356,6 +3362,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         FabricZiplineHandler.receiveKeepAlive(player);
         FabricZiplineHandler.clear(player.getUUID());
 
+        helper.assertTrue(!FabricZiplineHandler.isZiplining(player),
+                "Disconnect cleanup must clear the server-visible zipline state immediately");
         player.fallDistance = 6.0F;
         setPrivateIntField(player.connection, "aboveGroundTickCount", 3);
         FabricZiplineHandler.onPlayerTick(player);

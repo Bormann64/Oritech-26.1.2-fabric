@@ -3,6 +3,8 @@ package rearth.oritech.fabric;
 import com.geckolib.renderer.GeoBlockRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
@@ -10,6 +12,10 @@ public final class OritechFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
+        ClientPlayNetworking.registerGlobalReceiver(ZiplineStatePayload.TYPE, (payload, context) ->
+                FabricClientZiplineHandler.setRemoteZiplining(payload.entityId(), payload.active()));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                FabricClientZiplineHandler.clearRemoteZipliners());
         ClientTickEvents.END_CLIENT_TICK.register(client -> FabricClientZiplineHandler.onClientTick());
         LevelRenderEvents.END_MAIN.register(FabricActiveCableRenderer::render);
         BlockEntityRenderers.register(OritechFabricContent.ENERGY_TRANSMISSION_POLE_TYPE,
