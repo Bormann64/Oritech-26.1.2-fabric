@@ -2,7 +2,7 @@ package rearth.oritech.fabric;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.StringRepresentable;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
