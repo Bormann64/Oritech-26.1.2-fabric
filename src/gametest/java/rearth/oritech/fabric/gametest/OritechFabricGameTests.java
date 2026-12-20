@@ -3486,6 +3486,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Placing the Big Solar Panel must create its registered BlockEntity");
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         ItemStack cores = new ItemStack(OritechFabricContent.MACHINE_CORE_ITEM,
                 BigSolarPanelBlockEntity.CORE_POSITIONS.size());
         for (int index = 0; index < BigSolarPanelBlockEntity.CORE_POSITIONS.size(); index++) {
