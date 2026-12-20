@@ -257,7 +257,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         BlockState current = level.getBlockState(pos);
         BlockState updated = refreshTopology(current, level, pos, !replacingSameTierNode, null);
         if (!updated.equals(current)) {
-            level.setBlockAndUpdate(pos, updated);
+            replacePipeState(level, pos, current, updated);
         }
         syncAdjacentPipeConnections(level, pos);
     }
@@ -284,9 +284,21 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         BlockState current = level.getBlockState(pos);
         if (current.getBlock() instanceof EnergyPipeBlock pipe) {
             BlockState updated = pipe.refreshTopology(current, level, pos, false, null);
-            if (!updated.equals(current)) level.setBlockAndUpdate(pos, updated);
-            pipe.syncAdjacentPipeConnections(level, pos);
+            if (!updated.equals(current)) replacePipeState(level, pos, current, updated);
         }
+    }
+
+    private static void replacePipeState(Level level, BlockPos pos, BlockState current, BlockState updated) {
+        boolean currentlyHasInterface = current.getBlock() instanceof EnergyPipeBlock pipe
+                && pipe.interfaceVariant;
+        boolean willHaveInterface = updated.getBlock() instanceof EnergyPipeBlock pipe
+                && pipe.interfaceVariant;
+        if (currentlyHasInterface && !willHaveInterface) {
+            // A normal segment is not part of ENERGY_PIPE_TYPE's valid block set.
+            // Remove the old interface entity explicitly before changing its block state.
+            level.removeBlockEntity(pos);
+        }
+        level.setBlockAndUpdate(pos, updated);
     }
 
     private void syncAdjacentPipeConnections(Level level, BlockPos pos) {
@@ -304,8 +316,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
                     .setValue(property(side.getOpposite()), desired);
             updatedNeighbor = updateStraight(updatedNeighbor);
             if (!updatedNeighbor.equals(neighborState)) {
-                level.setBlock(neighborPos, updatedNeighbor,
-                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+                level.setBlockAndUpdate(neighborPos, updatedNeighbor);
             }
         }
     }
@@ -338,7 +349,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
 
         BlockState updated = state.setValue(property(side), createConnection ? 1 : 0);
         updated = refreshTopology(updated, level, pos, false, createConnection ? side : null);
-        level.setBlockAndUpdate(pos, updated);
+        replacePipeState(level, pos, state, updated);
         syncAdjacentPipeConnections(level, pos);
         EnergyPipeNetworkCache.invalidate(level);
 

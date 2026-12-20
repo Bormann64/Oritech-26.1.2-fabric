@@ -2417,9 +2417,12 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The wrench must be able to disconnect one pipe-to-pipe side");
         BlockState disconnectedLeft = helper.getLevel().getBlockState(helper.absolutePos(leftPipePos));
         BlockState disconnectedRight = helper.getLevel().getBlockState(helper.absolutePos(rightPipePos));
-        helper.assertTrue(disconnectedLeft.getValue(EnergyPipeBlock.EAST) == 0
-                        && disconnectedRight.getValue(EnergyPipeBlock.WEST) == 0,
-                "Disconnecting one cable face must also disable the neighbor's reciprocal face");
+        helper.assertTrue(disconnectedLeft.getValue(EnergyPipeBlock.EAST) == 0,
+                "The wrench must leave the selected interface face disconnected; actual value="
+                        + disconnectedLeft.getValue(EnergyPipeBlock.EAST));
+        helper.assertTrue(disconnectedRight.getValue(EnergyPipeBlock.WEST) == 0,
+                "The adjacent pipe's reciprocal face must also disconnect; actual value="
+                        + disconnectedRight.getValue(EnergyPipeBlock.WEST));
 
         EnergyPipeBlock currentLeft = (EnergyPipeBlock) disconnectedLeft.getBlock();
         helper.assertTrue(currentLeft.toggleSideConnection(helper.getLevel(),
