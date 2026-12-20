@@ -50,7 +50,8 @@ public final class OritechFabricWrench extends Item {
                 OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.builtInRegistryHolder(),
                 OritechFabricContent.ITEM_PIPE_DUCT_BLOCK.builtInRegistryHolder(),
                 OritechFabricContent.FLUID_PIPE_BLOCK.builtInRegistryHolder(),
-                OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK.builtInRegistryHolder()
+                OritechFabricContent.FLUID_PIPE_CONNECTION_BLOCK.builtInRegistryHolder(),
+                OritechFabricContent.FLUID_PIPE_DUCT_BLOCK.builtInRegistryHolder()
         );
         return new Tool(List.of(Tool.Rule.minesAndDrops(mineablePipes, 25.0f)), 1.0f, 1, true);
     }

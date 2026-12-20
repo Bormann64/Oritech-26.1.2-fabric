@@ -62,6 +62,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlock;
 import rearth.oritech.fabric.FluidPipeConnectionBlock;
+import rearth.oritech.fabric.FluidPipeDuctBlock;
 import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.EnergyPipeNetworkCache;
@@ -1967,6 +1968,88 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
+    public void fluidPipeDuctBridgesNetworkAndTransfersFluidWithoutBlockEntity(GameTestHelper helper) {
+        BlockPos sourcePumpPos = new BlockPos(1, 2, 2);
+        BlockPos firstPipePos = sourcePumpPos.east();
+        BlockPos ductPos = firstPipePos.east();
+        BlockPos secondPipePos = ductPos.east();
+        BlockPos targetPumpPos = secondPipePos.east();
+
+        helper.setBlock(sourcePumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(targetPumpPos, OritechFabricContent.PUMP_BLOCK);
+        helper.setBlock(firstPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+        helper.setBlock(ductPos, OritechFabricContent.FLUID_PIPE_DUCT_BLOCK);
+        helper.setBlock(secondPipePos, OritechFabricContent.FLUID_PIPE_BLOCK);
+
+        var level = helper.getLevel();
+        BlockPos absoluteFirstPipe = helper.absolutePos(firstPipePos);
+        BlockPos absoluteDuct = helper.absolutePos(ductPos);
+        BlockPos absoluteSecondPipe = helper.absolutePos(secondPipePos);
+        PumpBlockEntity sourcePump = helper.getBlockEntity(sourcePumpPos, PumpBlockEntity.class);
+        PumpBlockEntity targetPump = helper.getBlockEntity(targetPumpPos, PumpBlockEntity.class);
+        FluidPipeBlockEntity sourcePipe = helper.getBlockEntity(firstPipePos, FluidPipeBlockEntity.class);
+        helper.assertTrue(sourcePump != null && targetPump != null && sourcePipe != null,
+                "Both Pump endpoints and the source Fluid Pipe BlockEntity must be present");
+
+        helper.assertTrue(BuiltInRegistries.BLOCK.getValue(OritechFabric.id("fluid_pipe_duct"))
+                        == OritechFabricContent.FLUID_PIPE_DUCT_BLOCK
+                        && BuiltInRegistries.ITEM.getValue(OritechFabric.id("fluid_pipe_duct"))
+                        == OritechFabricContent.FLUID_PIPE_DUCT_ITEM,
+                "Fluid Pipe Duct must register its original block and item identifiers");
+        helper.assertTrue(level.getBlockEntity(absoluteDuct) == null
+                        && level.getBlockState(absoluteDuct).getBlock() instanceof FluidPipeDuctBlock
+                        && !(level.getBlockState(absoluteDuct).getBlock() instanceof EntityBlock)
+                        && Math.abs(level.getBlockState(absoluteDuct)
+                                .getShape(level, absoluteDuct, CollisionContext.empty()).bounds().getXsize() - 1.0) < 1.0E-6
+                        && Math.abs(level.getBlockState(absoluteDuct)
+                                .getShape(level, absoluteDuct, CollisionContext.empty()).bounds().getYsize() - 1.0) < 1.0E-6
+                        && Math.abs(level.getBlockState(absoluteDuct)
+                                .getShape(level, absoluteDuct, CollisionContext.empty()).bounds().getZsize() - 1.0) < 1.0E-6,
+                "Fluid Pipe Duct must remain a full-cube transit block without a BlockEntity");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(sourcePump.getFluidStorage().insert(WATER, 20_000L, transaction) == 20_000L,
+                    "The source Pump must receive the test fluid");
+            transaction.commit();
+        }
+
+        FluidPipeConnectionBlock sourceInterface =
+                (FluidPipeConnectionBlock) level.getBlockState(absoluteFirstPipe).getBlock();
+        helper.assertTrue(sourceInterface.toggleExtractSide(level, absoluteFirstPipe, Direction.WEST),
+                "The source-facing Fluid Pipe interface must be configured for extraction");
+        FluidPipeBlockEntity sourcePipeEntity =
+                helper.getBlockEntity(firstPipePos, FluidPipeBlockEntity.class);
+        FluidPipeNetworkCache.NetworkSnapshot network =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteFirstPipe);
+        helper.assertTrue(network.nodes().size() == 3 && network.nodes().contains(absoluteDuct)
+                        && network.targets().size() == 1,
+                "Fluid network discovery must traverse the duct and retain only the target Pump endpoint");
+
+        sourcePipeEntity.serverTick(level);
+        helper.assertTrue(sourcePump.getFluidStorage().amount()
+                        == 20_000L - FluidPipeBlockEntity.TRANSFER_PER_TICK
+                        && targetPump.getFluidStorage().amount() == FluidPipeBlockEntity.TRANSFER_PER_TICK
+                        && sourcePipeEntity.getFluidStorage().amount() == 0L,
+                "Fluid must transfer from the EXTRACT Pump through the duct directly into the remote Pump");
+
+        level.setBlockAndUpdate(absoluteDuct, Blocks.AIR.defaultBlockState());
+        BlockState firstAfterRemoval = level.getBlockState(absoluteFirstPipe);
+        BlockState secondAfterRemoval = level.getBlockState(absoluteSecondPipe);
+        FluidPipeNetworkCache.NetworkSnapshot leftAfterRemoval =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteFirstPipe);
+        FluidPipeNetworkCache.NetworkSnapshot rightAfterRemoval =
+                FluidPipeNetworkCache.getNetworkSnapshot(level, absoluteSecondPipe);
+        helper.assertTrue(firstAfterRemoval.getValue(FluidPipeBlock.EAST) == FluidPipeBlock.NO_CONNECTION
+                        && secondAfterRemoval.getValue(FluidPipeBlock.WEST) == FluidPipeBlock.NO_CONNECTION
+                        && leftAfterRemoval.nodes().size() == 1
+                        && leftAfterRemoval.targets().isEmpty()
+                        && rightAfterRemoval.nodes().size() == 1
+                        && rightAfterRemoval.targets().size() == 1,
+                "Removing the duct must disconnect both adjacent pipes and rebuild the two separated network snapshots");
+        helper.succeed();
+    }
+
+    @GameTest
     public void fluidPipeBoosterAcceleratesOnlySuccessfulFluidDelivery(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, OritechFabricContent.PUMP_BLOCK);
         helper.setBlock(1, 0, 0, OritechFabricContent.FLUID_PIPE_BLOCK);
@@ -2969,6 +3052,37 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && reconnected.nodes().size() == 2
                         && reconnected.targets().size() == 1,
                 "Reconnecting one Fluid Pipe face must restore its reciprocal state and full network route");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fluidPipeDuctWrenchOnlyBreaksWhenShiftIsHeld(GameTestHelper helper) {
+        BlockPos ductPos = new BlockPos(2, 2, 2);
+        helper.setBlock(ductPos, OritechFabricContent.FLUID_PIPE_DUCT_BLOCK);
+        BlockPos absoluteDuctPos = helper.absolutePos(ductPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+        BlockHitResult hit = new BlockHitResult(
+                Vec3.atCenterOf(absoluteDuctPos), Direction.UP, absoluteDuctPos, false);
+
+        InteractionResult ordinaryUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(ordinaryUse == InteractionResult.PASS
+                        && !helper.getLevel().getBlockState(absoluteDuctPos).isAir(),
+                "Wrench use on a Fluid Pipe duct without Shift must pass through without changing the duct");
+
+        player.setShiftKeyDown(true);
+        InteractionResult shiftUse = OritechFabricContent.WRENCH_ITEM.useOn(
+                new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+        helper.assertTrue(shiftUse == InteractionResult.SUCCESS
+                        && helper.getLevel().getBlockState(absoluteDuctPos).isAir(),
+                "Shift-Wrench use must break a Fluid Pipe duct");
+        boolean droppedDuct = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                        new AABB(absoluteDuctPos).inflate(3.0))
+                .stream().anyMatch(entity -> entity.getItem().is(OritechFabricContent.FLUID_PIPE_DUCT_ITEM));
+        helper.assertTrue(droppedDuct,
+                "Breaking a Fluid Pipe duct with Wrench must drop its registered item");
         helper.succeed();
     }
 

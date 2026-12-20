@@ -163,7 +163,8 @@ public class FluidPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         for (Direction side : Direction.values()) {
             BlockPos neighborPos = pos.relative(side);
             BlockState neighborState = level.getBlockState(neighborPos);
-            boolean pipeNeighbor = neighborState.getBlock() instanceof FluidPipeBlock;
+            boolean pipeNeighbor = neighborState.getBlock() instanceof FluidPipeBlock
+                    || neighborState.getBlock() instanceof FluidPipeDuctBlock;
             boolean handlerNeighbor = !pipeNeighbor
                     && FluidStorage.SIDED.find(level, neighborPos, side.getOpposite()) != null;
             boolean connected = pipeNeighbor || handlerNeighbor;
@@ -183,7 +184,9 @@ public class FluidPipeBlock extends BaseEntityBlock implements PipeWrenchable {
                                                     Direction side, BlockState neighborState) {
         int current = state.getValue(property(side));
         int next;
-        if (neighborState.getBlock() instanceof FluidPipeBlock) {
+        if (neighborState.getBlock() instanceof FluidPipeDuctBlock) {
+            next = CONNECTION;
+        } else if (neighborState.getBlock() instanceof FluidPipeBlock) {
             next = neighborState.getValue(property(side.getOpposite())) == NO_CONNECTION
                     ? NO_CONNECTION : CONNECTION;
         } else {
@@ -225,7 +228,9 @@ public class FluidPipeBlock extends BaseEntityBlock implements PipeWrenchable {
         boolean createConnection = state.getValue(property(side)) == NO_CONNECTION;
         BlockPos targetPos = pos.relative(side);
         BlockState targetState = level.getBlockState(targetPos);
-        if (createConnection && !(targetState.getBlock() instanceof FluidPipeBlock)
+        if (createConnection
+                && !(targetState.getBlock() instanceof FluidPipeBlock)
+                && !(targetState.getBlock() instanceof FluidPipeDuctBlock)
                 && FluidStorage.SIDED.find(level, targetPos, side.getOpposite()) == null) {
             return false;
         }
@@ -273,7 +278,8 @@ public class FluidPipeBlock extends BaseEntityBlock implements PipeWrenchable {
     private boolean hasFluidHandlerNeighbor(Level level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             BlockPos neighborPos = pos.relative(side);
-            if (level.getBlockState(neighborPos).getBlock() instanceof FluidPipeBlock) continue;
+            if (level.getBlockState(neighborPos).getBlock() instanceof FluidPipeBlock
+                    || level.getBlockState(neighborPos).getBlock() instanceof FluidPipeDuctBlock) continue;
             if (FluidStorage.SIDED.find(level, neighborPos, side.getOpposite()) != null) return true;
         }
         return false;

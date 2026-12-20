@@ -91,20 +91,20 @@ public final class FluidPipeNetworkCache {
         while (!queue.isEmpty() && nodes.size() <= MAX_SEARCH_COUNT) {
             BlockPos current = queue.removeFirst();
             BlockState currentState = level.getBlockState(current);
-            if (!(currentState.getBlock() instanceof FluidPipeBlock)) continue;
+            boolean currentIsDuct = currentState.getBlock() instanceof FluidPipeDuctBlock;
+            if (!currentIsDuct && !(currentState.getBlock() instanceof FluidPipeBlock)) continue;
 
             for (Direction side : Direction.values()) {
                 BlockPos neighborPos = current.relative(side);
                 BlockState neighborState = level.getBlockState(neighborPos);
                 BlockEntity neighborEntity = level.getBlockEntity(neighborPos);
 
-                // Fluid Pipe segments connect by physical adjacency. The
-                // directional properties describe visible machine/duct ports;
-                // they can briefly lag on one side while neighbor updates run.
-                if (neighborEntity instanceof FluidPipeBlockEntity
-                        && neighborState.getBlock() instanceof FluidPipeBlock) {
-                    boolean ownFaceConnected =
-                            currentState.getValue(FluidPipeBlock.property(side)) != FluidPipeBlock.NO_CONNECTION;
+                // Ordinary fluid-pipe segments and full-block ducts are graph
+                // nodes, not storage endpoints. A duct has no BlockEntity and
+                // bridges only compatible fluid-pipe segments.
+                if (neighborState.getBlock() instanceof FluidPipeBlock) {
+                    boolean ownFaceConnected = currentIsDuct
+                            || currentState.getValue(FluidPipeBlock.property(side)) != FluidPipeBlock.NO_CONNECTION;
                     boolean neighborFaceConnected =
                             neighborState.getValue(FluidPipeBlock.property(side.getOpposite()))
                                     != FluidPipeBlock.NO_CONNECTION;
@@ -114,8 +114,19 @@ public final class FluidPipeNetworkCache {
                     }
                     continue;
                 }
+                if (neighborState.getBlock() instanceof FluidPipeDuctBlock) {
+                    boolean ownFaceConnected = currentIsDuct
+                            || currentState.getValue(FluidPipeBlock.property(side)) != FluidPipeBlock.NO_CONNECTION;
+                    if (ownFaceConnected && nodes.add(neighborPos.immutable())) {
+                        queue.addLast(neighborPos.immutable());
+                    }
+                    continue;
+                }
 
-                if (currentState.getValue(FluidPipeBlock.property(side)) == FluidPipeBlock.NO_CONNECTION) {
+                // A duct never exposes fluid storage itself. Only normal and
+                // interface segments can collect machine-facing endpoints.
+                if (currentIsDuct
+                        || currentState.getValue(FluidPipeBlock.property(side)) == FluidPipeBlock.NO_CONNECTION) {
                     continue;
                 }
 
