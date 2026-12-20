@@ -135,49 +135,49 @@ tasks.withType(ProcessResources).configureEach {
 
 def mainResourceRootPaths = sourceSets.main.resources.srcDirs.collect { it.absolutePath }
 
-tasks.named('processResources') {
-    doLast {
-        // Re-introduce only explicitly ported upstream resources after the
-        // broad compatibility filters above. This isolated copy bypasses
-        // Gradle's inherited CopySpec excludes for the curated runtime data.
-        def curatedResourcePatterns = [
-                'data/oritech/recipe/refinery/**',
-                'data/oritech/recipe/centrifuge/**',
-                'data/oritech/recipe/dubious_container.json',
-                'data/oritech/loot_table/blocks/biomass_block.json',
-                'data/c/tags/item/clumps/iron.json',
-                'data/c/tags/item/clumps/copper.json',
-                'data/c/tags/item/clumps/gold.json',
-                'data/c/tags/item/clumps/nickel.json',
-                'data/c/tags/item/clumps/platinum.json',
-                'data/c/tags/item/dusts/coal.json',
-                'data/c/tags/item/dusts/quartz.json',
-                'data/c/tags/item/dusts/redstone.json',
-                'data/c/tags/item/ingots/steel.json',
-                'data/c/tags/item/fuels/bio.json',
-                'data/c/tags/item/fuels/block/bio.json',
-                'data/c/tags/item/plates/plastic.json',
-                'data/c/tags/fluid/biodiesel.json',
-                'data/c/tags/fluid/diesel.json',
-                'data/c/tags/fluid/naphtha.json',
-                'data/c/tags/fluid/sulfuric_acid.json'
-        ]
-        def outputDir = destinationDir
-        project.copy {
-            from(mainResourceRootPaths) {
-                curatedResourcePatterns.each { include(it) }
-            }
-            into(outputDir)
-            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-        }
+def curatedResourcePatterns = [
+        'data/oritech/recipe/refinery/**',
+        'data/oritech/recipe/centrifuge/**',
+        'data/oritech/recipe/dubious_container.json',
+        'data/oritech/loot_table/blocks/biomass_block.json',
+        'data/c/tags/item/clumps/iron.json',
+        'data/c/tags/item/clumps/copper.json',
+        'data/c/tags/item/clumps/gold.json',
+        'data/c/tags/item/clumps/nickel.json',
+        'data/c/tags/item/clumps/platinum.json',
+        'data/c/tags/item/dusts/coal.json',
+        'data/c/tags/item/dusts/quartz.json',
+        'data/c/tags/item/dusts/redstone.json',
+        'data/c/tags/item/ingots/steel.json',
+        'data/c/tags/item/fuels/bio.json',
+        'data/c/tags/item/fuels/block/bio.json',
+        'data/c/tags/item/plates/plastic.json',
+        'data/c/tags/fluid/biodiesel.json',
+        'data/c/tags/fluid/diesel.json',
+        'data/c/tags/fluid/naphtha.json',
+        'data/c/tags/fluid/sulfuric_acid.json'
+]
 
-        def relativePath = 'data/oritech/recipe/refinery/lava.json'
-        def sourceCandidates = mainResourceRootPaths.collect { new File(it, relativePath) }
-        def outputCandidate = new File(outputDir, relativePath)
-        logger.lifecycle("ORITECH_REFINERY_LAVA_SOURCE_CANDIDATES=" +
-                sourceCandidates.collect { "${it.absolutePath}:${it.exists()}" }.join(';'))
-        logger.lifecycle("ORITECH_REFINERY_LAVA_PROCESSED=${outputCandidate.absolutePath}:${outputCandidate.exists()}")
+// These curated upstream resources are deliberately copied to a separate
+// resource output after the filtered legacy source set. Keeping this as a
+// dedicated Copy task is compatible with Gradle's configuration cache.
+def curatedResourcesDir = layout.buildDirectory.dir('generated/curatedResources')
+def copyCuratedRuntimeResources = tasks.register('copyCuratedRuntimeResources', Copy) {
+    from(mainResourceRootPaths) {
+        curatedResourcePatterns.each { include(it) }
     }
+    into(curatedResourcesDir)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+sourceSets.main.output.dir([builtBy: copyCuratedRuntimeResources], curatedResourcesDir)
+
+tasks.named('jar') {
+    dependsOn(copyCuratedRuntimeResources)
+}
+
+tasks.matching { it.name == 'runGameTest' || it.name == 'runClientGameTest' }.configureEach {
+    dependsOn(copyCuratedRuntimeResources)
 }
 
 tasks.withType(Jar).configureEach {
