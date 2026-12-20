@@ -21,11 +21,11 @@ public final class OritechFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         OritechFabricConfig.load();
-        PayloadTypeRegistry.playC2S().register(
+        PayloadTypeRegistry.serverboundPlay().register(
                 ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ZiplinePlayerUsePayload.TYPE, (payload, context) ->
-                context.server().execute(() -> FabricZiplineHandler.receiveKeepAlive(context.player())));
-        ServerTickEvents.END_WORLD_TICK.register(level -> {
+                FabricZiplineHandler.receiveKeepAlive(context.player()));
+        ServerTickEvents.END_LEVEL_TICK.register(level -> {
             for (var player : level.players()) FabricZiplineHandler.onPlayerTick(player);
         });
         // Runtime network snapshots are rebuilt whenever a chunk enters or leaves the server world.
