@@ -11,6 +11,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,6 +29,10 @@ import java.util.function.Function;
 
 public final class OritechFabricContent {
     private OritechFabricContent() {}
+
+    public static final SoundEvent WRENCH_TURN_SOUND = Registry.register(
+            BuiltInRegistries.SOUND_EVENT, OritechFabric.id("wrench_turn"),
+            SoundEvent.createVariableRangeEvent(OritechFabric.id("wrench_turn")));
 
     private static ResourceKey<Block> blockKey(String path) {
         return ResourceKey.create(Registries.BLOCK, OritechFabric.id(path));
@@ -389,6 +395,10 @@ public final class OritechFabricContent {
     public static final Item BASIC_GENERATOR_ITEM = registerItem("basic_generator",
             properties -> new FabricGeoBlockItem(BASIC_GENERATOR_BLOCK, properties, "basic_generator"), new Item.Properties());
 
+    public static final Item WRENCH_ITEM = registerItem("wrench", OritechFabricWrench::new,
+            new Item.Properties().stacksTo(1)
+                    .component(DataComponents.TOOL, OritechFabricWrench.createToolComponent()));
+
     public static final Item ENERGY_PIPE_ITEM = registerItem("energy_pipe",
             properties -> new BlockItem(ENERGY_PIPE_BLOCK, properties), new Item.Properties());
     public static final Item ENERGY_PIPE_DUCT_ITEM = registerItem("energy_pipe_duct",
@@ -493,6 +503,7 @@ public final class OritechFabricContent {
                     .displayItems((parameters, output) -> {
                         output.accept(PULVERIZER_ITEM);
                         output.accept(BASIC_GENERATOR_ITEM);
+                        output.accept(WRENCH_ITEM);
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ENERGY_PIPE_DUCT_ITEM);
                         output.accept(SUPERCONDUCTOR_ITEM);

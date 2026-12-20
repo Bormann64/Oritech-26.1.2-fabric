@@ -6,6 +6,7 @@ import java.util.List;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.fluid.base.SingleFluidStorage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -42,6 +44,8 @@ import rearth.oritech.fabric.FluidPipeConnectionBlock;
 import rearth.oritech.fabric.FluidPipeNetworkCache;
 import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.EnergyPipeNetworkCache;
+import rearth.oritech.fabric.EnergyPipeBlock;
+import rearth.oritech.fabric.OritechFabricWrench;
 import rearth.oritech.fabric.OritechFabricConfig;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
@@ -2332,6 +2336,139 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && ((EnergyPipeBlockEntity) restoredEntity).isSuperConductor()
                         && ((EnergyPipeBlockEntity) restoredEntity).getStoredEnergy() == 2_375L,
                 "SuperConductor tier identity and stored energy must survive a full BlockEntity save/load");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeWrenchTogglesOnlyTheSelectedMachineFace(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos northBoosterPos = pipePos.north();
+        BlockPos southBoosterPos = pipePos.south();
+
+        helper.setBlock(northBoosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(southBoosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        BlockState initial = helper.getLevel().getBlockState(helper.absolutePos(pipePos));
+        helper.assertTrue(initial.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && initial.getValue(EnergyPipeBlock.NORTH) == 1
+                        && initial.getValue(EnergyPipeBlock.SOUTH) == 1,
+                "Placing an Energy Pipe beside sided energy handlers must promote it to an interface with both faces enabled");
+
+        EnergyPipeBlock interfaceBlock = (EnergyPipeBlock) initial.getBlock();
+        helper.assertTrue(interfaceBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(pipePos), Direction.NORTH),
+                "The wrench action must be able to disable one connected machine face");
+        BlockState oneSideOff = helper.getLevel().getBlockState(helper.absolutePos(pipePos));
+        helper.assertTrue(oneSideOff.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && oneSideOff.getValue(EnergyPipeBlock.NORTH) == 0
+                        && oneSideOff.getValue(EnergyPipeBlock.SOUTH) == 1,
+                "Disabling the north face must preserve the south interface and its connection state");
+
+        interfaceBlock = (EnergyPipeBlock) oneSideOff.getBlock();
+        helper.assertTrue(interfaceBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(pipePos), Direction.SOUTH),
+                "The remaining machine face must be independently switchable");
+        BlockState allMachineFacesOff = helper.getLevel().getBlockState(helper.absolutePos(pipePos));
+        helper.assertTrue(allMachineFacesOff.getBlock() == OritechFabricContent.ENERGY_PIPE_BLOCK
+                        && allMachineFacesOff.getValue(EnergyPipeBlock.NORTH) == 0
+                        && allMachineFacesOff.getValue(EnergyPipeBlock.SOUTH) == 0
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(pipePos)) == null,
+                "Disconnecting the last machine face must demote the interface to a node-only Energy Pipe segment");
+
+        EnergyPipeBlock segmentBlock = (EnergyPipeBlock) allMachineFacesOff.getBlock();
+        helper.assertTrue(segmentBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(pipePos), Direction.NORTH),
+                "A previously disconnected compatible machine face must be re-enableable from the ordinary segment");
+        BlockState reconnected = helper.getLevel().getBlockState(helper.absolutePos(pipePos));
+        helper.assertTrue(reconnected.getBlock() == OritechFabricContent.ENERGY_PIPE_CONNECTION_BLOCK
+                        && reconnected.getValue(EnergyPipeBlock.NORTH) == 1
+                        && helper.getBlockEntity(pipePos, EnergyPipeBlockEntity.class) != null,
+                "Re-enabling a machine face must restore the interface variant and its energy buffer");
+
+        EnergyPipeBlock currentBlock = (EnergyPipeBlock) reconnected.getBlock();
+        helper.assertTrue(!currentBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(pipePos), Direction.EAST)
+                        && helper.getLevel().getBlockState(helper.absolutePos(pipePos)).getValue(EnergyPipeBlock.EAST) == 0,
+                "The wrench must reject opening a side that has neither a compatible pipe nor an energy endpoint");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void superConductorWrenchPreservesTierIsolation(GameTestHelper helper) {
+        BlockPos superPos = new BlockPos(2, 2, 2);
+        BlockPos energyPos = superPos.east();
+        BlockPos boosterPos = superPos.north();
+
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(superPos, OritechFabricContent.SUPERCONDUCTOR_BLOCK);
+        helper.setBlock(energyPos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        BlockState initial = helper.getLevel().getBlockState(helper.absolutePos(superPos));
+        helper.assertTrue(initial.getBlock() == OritechFabricContent.SUPERCONDUCTOR_CONNECTION_BLOCK
+                        && initial.getValue(EnergyPipeBlock.NORTH) == 1,
+                "SuperConductor must promote to its own interface variant beside an energy-capable machine");
+
+        EnergyPipeBlock superBlock = (EnergyPipeBlock) initial.getBlock();
+        helper.assertTrue(!superBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(superPos), Direction.EAST)
+                        && helper.getLevel().getBlockState(helper.absolutePos(superPos))
+                        .getValue(EnergyPipeBlock.EAST) == 0,
+                "SuperConductor wrenching must reject an adjacent ordinary Energy Pipe node");
+
+        helper.assertTrue(superBlock.toggleSideConnection(helper.getLevel(),
+                        helper.absolutePos(superPos), Direction.NORTH),
+                "The SuperConductor interface must support independently disabling its own machine face");
+        BlockState disconnected = helper.getLevel().getBlockState(helper.absolutePos(superPos));
+        helper.assertTrue(disconnected.getBlock() == OritechFabricContent.SUPERCONDUCTOR_BLOCK
+                        && disconnected.getValue(EnergyPipeBlock.NORTH) == 0
+                        && helper.getLevel().getBlockEntity(helper.absolutePos(superPos)) == null,
+                "Disabling the last SuperConductor machine face must demote only to its own node-only segment");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeWrenchItemHasItsToolRuleAndSingletonStack(GameTestHelper helper) {
+        ItemStack wrench = OritechFabricContent.WRENCH_ITEM.getDefaultInstance();
+        helper.assertTrue(wrench.getCount() == 1 && wrench.get(DataComponents.TOOL) != null,
+                "The registered Oritech wrench must be a singleton item carrying its pipe-mining Tool component");
+        helper.assertTrue(OritechFabricContent.WRENCH_ITEM instanceof OritechFabricWrench,
+                "The registered wrench item must use the Fabric server interaction implementation");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeCacheRebuildsAcrossChunkLifecycleCallbacks(GameTestHelper helper) {
+        BlockPos pipePos = new BlockPos(2, 2, 2);
+        BlockPos boosterPos = pipePos.north();
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+        helper.setBlock(pipePos, OritechFabricContent.ENERGY_PIPE_BLOCK);
+
+        EnergyPipeBlockEntity pipe = helper.getBlockEntity(pipePos, EnergyPipeBlockEntity.class);
+        helper.assertTrue(pipe != null && pipe.receiveEnergy(2_345L) == 2_345L,
+                "The interface must retain an energy buffer before chunk lifecycle callbacks are processed");
+
+        var level = helper.getLevel();
+        var absolutePipePos = helper.absolutePos(pipePos);
+        var chunk = level.getChunkAt(absolutePipePos);
+        EnergyPipeNetworkCache.NetworkSnapshot beforeUnload =
+                EnergyPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(beforeUnload.targets().size() == 1,
+                "The initial cached snapshot must contain the adjacent Booster endpoint");
+
+        ServerChunkEvents.CHUNK_UNLOAD.invoker().onChunkUnload(level, chunk);
+        EnergyPipeNetworkCache.NetworkSnapshot afterUnload =
+                EnergyPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(afterUnload != beforeUnload && afterUnload.targets().size() == 1,
+                "The registered chunk-unload callback must discard the old snapshot and rebuild its endpoint set");
+
+        ServerChunkEvents.CHUNK_LOAD.invoker().onChunkLoad(level, chunk, false);
+        EnergyPipeNetworkCache.NetworkSnapshot afterLoad =
+                EnergyPipeNetworkCache.getNetworkSnapshot(level, absolutePipePos);
+        helper.assertTrue(afterLoad != afterUnload && afterLoad.targets().size() == 1,
+                "The registered chunk-load callback must trigger another clean topology rebuild");
+        helper.assertTrue(pipe.getStoredEnergy() == 2_345L,
+                "Invalidating transient topology snapshots must not change the saved interface energy buffer");
         helper.succeed();
     }
 

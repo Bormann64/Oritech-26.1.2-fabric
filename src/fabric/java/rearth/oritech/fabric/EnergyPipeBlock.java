@@ -6,6 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -26,16 +28,20 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Shared directional segment implementation for the two physically separate
  * Oritech energy tiers. Only connection variants own an energy buffer.
  */
-public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock {
+public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterloggedBlock, EnergyPipeWrenchable {
     public static final MapCodec<EnergyPipeBlock> CODEC = simpleCodec(EnergyPipeBlock::new);
 
     public static final IntegerProperty NORTH = IntegerProperty.create("north", 0, 1);
@@ -108,7 +114,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         boolean hasMachine = hasAdjacentEnergyHandler(level, pos);
         BlockState base = (hasMachine ? getConnectionBlock() : getNormalBlock()).defaultBlockState()
                 .setValue(BlockStateProperties.WATERLOGGED, waterlogged);
-        return updateConnections(base, level, pos);
+        return updateConnections(base, level, pos, true, null);
     }
 
     protected EnergyPipeBlock getNormalBlock() {
@@ -166,32 +172,66 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         return false;
     }
 
-    private BlockState refreshTopology(BlockState state, Level level, BlockPos pos) {
-        boolean shouldBeInterface = hasAdjacentEnergyHandler(level, pos);
-        BlockState updated = state;
-        if (shouldBeInterface != interfaceVariant) {
-            EnergyPipeBlock replacement = shouldBeInterface ? getConnectionBlock() : getNormalBlock();
-            updated = replacement.defaultBlockState()
-                    .setValue(BlockStateProperties.WATERLOGGED, state.getValue(BlockStateProperties.WATERLOGGED));
+    private boolean hasConnectedMachine(BlockState state, Level level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            if (!isConnected(state, side)) continue;
+            BlockPos targetPos = pos.relative(side);
+            if (isNetworkBlock(level.getBlockState(targetPos).getBlock())) continue;
+            if (EnergyStorage.SIDED.find(level, targetPos, side.getOpposite()) != null) return true;
         }
-        return updateConnections(updated, level, pos);
+        return false;
     }
 
-    private BlockState updateConnections(BlockState state, Level level, BlockPos pos) {
+    private BlockState refreshTopology(BlockState state, Level level, BlockPos pos,
+                                       boolean createAllConnections, @Nullable Direction createDirection) {
+        BlockState updated = updateConnections(state, level, pos, createAllConnections, createDirection);
+        boolean shouldBeInterface = hasConnectedMachine(updated, level, pos);
+        boolean isCurrentlyInterface = updated.getBlock() instanceof EnergyPipeBlock pipe
+                && pipe.interfaceVariant;
+
+        if (shouldBeInterface != isCurrentlyInterface) {
+            EnergyPipeBlock replacement = shouldBeInterface ? getConnectionBlock() : getNormalBlock();
+            updated = copyPipeState(updated, replacement);
+        }
+        return updateStraight(updated);
+    }
+
+    private BlockState updateConnections(BlockState state, Level level, BlockPos pos,
+                                         boolean createAllConnections, @Nullable Direction createDirection) {
         for (Direction side : Direction.values()) {
             BlockPos neighborPos = pos.relative(side);
-            Block neighborBlock = level.getBlockState(neighborPos).getBlock();
+            BlockState neighborState = level.getBlockState(neighborPos);
+            Block neighborBlock = neighborState.getBlock();
+            boolean forceConnection = createAllConnections || side == createDirection;
             boolean connected;
+
             if (isSameTierNode(neighborBlock, superConductor)) {
-                connected = true;
+                if (neighborBlock instanceof EnergyPipeDuctBlock) {
+                    connected = forceConnection || isConnected(state, side);
+                } else {
+                    connected = forceConnection || (isConnected(state, side)
+                            && neighborState.getValue(property(side.getOpposite())) != 0);
+                }
             } else if (isNetworkBlock(neighborBlock)) {
                 connected = false;
             } else {
-                connected = EnergyStorage.SIDED.find(level, neighborPos, side.getOpposite()) != null;
+                boolean hasHandler = EnergyStorage.SIDED.find(
+                        level, neighborPos, side.getOpposite()) != null;
+                connected = hasHandler && (forceConnection || isConnected(state, side));
             }
+
             state = state.setValue(property(side), connected ? 1 : 0);
         }
         return updateStraight(state);
+    }
+
+    private static BlockState copyPipeState(BlockState source, EnergyPipeBlock targetBlock) {
+        BlockState result = targetBlock.defaultBlockState()
+                .setValue(BlockStateProperties.WATERLOGGED, source.getValue(BlockStateProperties.WATERLOGGED));
+        for (Direction side : Direction.values()) {
+            result = result.setValue(property(side), source.getValue(property(side)));
+        }
+        return updateStraight(result);
     }
 
     private static BlockState updateStraight(BlockState state) {
@@ -212,9 +252,14 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         if (oldState.getBlock() == state.getBlock()) return;
         EnergyPipeNetworkCache.invalidate(level);
         if (level.isClientSide()) return;
+
+        boolean replacingSameTierNode = isSameTierNode(oldState.getBlock(), superConductor);
         BlockState current = level.getBlockState(pos);
-        BlockState updated = refreshTopology(current, level, pos);
-        if (!updated.equals(current)) level.setBlockAndUpdate(pos, updated);
+        BlockState updated = refreshTopology(current, level, pos, !replacingSameTierNode, null);
+        if (!updated.equals(current)) {
+            level.setBlockAndUpdate(pos, updated);
+        }
+        syncAdjacentPipeConnections(level, pos);
     }
 
     @Override
@@ -225,7 +270,7 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         if (state.getValue(BlockStateProperties.WATERLOGGED) && world instanceof ServerLevel serverLevel) {
             serverLevel.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(world));
         }
-        BlockState updated = refreshTopology(state, world, pos);
+        BlockState updated = refreshTopology(state, world, pos, false, directionToNeighbour);
         if (!updated.equals(state)) EnergyPipeNetworkCache.invalidate(world);
         return updated;
     }
@@ -238,8 +283,30 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         if (level.isClientSide()) return;
         BlockState current = level.getBlockState(pos);
         if (current.getBlock() instanceof EnergyPipeBlock pipe) {
-            BlockState updated = pipe.refreshTopology(current, level, pos);
+            BlockState updated = pipe.refreshTopology(current, level, pos, false, null);
             if (!updated.equals(current)) level.setBlockAndUpdate(pos, updated);
+            pipe.syncAdjacentPipeConnections(level, pos);
+        }
+    }
+
+    private void syncAdjacentPipeConnections(Level level, BlockPos pos) {
+        BlockState ownState = level.getBlockState(pos);
+        if (!(ownState.getBlock() instanceof EnergyPipeBlock ownPipe)) return;
+        for (Direction side : Direction.values()) {
+            BlockPos neighborPos = pos.relative(side);
+            BlockState neighborState = level.getBlockState(neighborPos);
+            if (!(neighborState.getBlock() instanceof EnergyPipeBlock neighborPipe)
+                    || neighborPipe.superConductor != ownPipe.superConductor) {
+                continue;
+            }
+            int desired = ownState.getValue(property(side));
+            BlockState updatedNeighbor = neighborState
+                    .setValue(property(side.getOpposite()), desired);
+            updatedNeighbor = updateStraight(updatedNeighbor);
+            if (!updatedNeighbor.equals(neighborState)) {
+                level.setBlock(neighborPos, updatedNeighbor,
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE, 0);
+            }
         }
     }
 
@@ -254,6 +321,100 @@ public class EnergyPipeBlock extends BaseEntityBlock implements SimpleWaterlogge
         return state.getValue(BlockStateProperties.WATERLOGGED)
                 ? Fluids.WATER.getSource(false)
                 : super.getFluidState(state);
+    }
+
+    /** Toggles one pipe face. A newly enabled face must lead to a compatible network or energy endpoint. */
+    public boolean toggleSideConnection(Level level, BlockPos pos, Direction side) {
+        if (level.isClientSide()) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof EnergyPipeBlock currentPipe)
+                || currentPipe.superConductor != superConductor) {
+            return false;
+        }
+
+        boolean createConnection = !isConnected(state, side);
+        BlockPos targetPos = pos.relative(side);
+        if (createConnection && !isValidConnectionTarget(level, targetPos, side.getOpposite())) return false;
+
+        BlockState updated = state.setValue(property(side), createConnection ? 1 : 0);
+        updated = refreshTopology(updated, level, pos, false, null);
+        level.setBlockAndUpdate(pos, updated);
+        syncAdjacentPipeConnections(level, pos);
+        EnergyPipeNetworkCache.invalidate(level);
+
+        var sound = getSoundType(state);
+        level.playSound(null, pos, sound.getPlaceSound(), net.minecraft.sounds.SoundSource.BLOCKS,
+                sound.getVolume() * 0.5f, sound.getPitch());
+        return true;
+    }
+
+    private boolean isValidConnectionTarget(Level level, BlockPos targetPos, Direction insertedFrom) {
+        Block targetBlock = level.getBlockState(targetPos).getBlock();
+        if (isSameTierNode(targetBlock, superConductor)) return true;
+        if (isNetworkBlock(targetBlock)) return false;
+        return EnergyStorage.SIDED.find(level, targetPos, insertedFrom) != null;
+    }
+
+    @Override
+    public InteractionResult onWrenchUse(BlockState state, Level level, BlockPos pos,
+                                         Player player, InteractionHand hand) {
+        if (player.isShiftKeyDown()) {
+            level.destroyBlock(pos, true, player);
+            EnergyPipeNetworkCache.invalidate(level);
+            return InteractionResult.SUCCESS;
+        }
+        return toggleSideConnection(level, pos, getInteractDirection(state, pos, player))
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
+    @Override
+    public InteractionResult onWrenchUseNeighbor(BlockState state, BlockState neighborState,
+                                                  Level level, BlockPos pos, BlockPos neighborPos,
+                                                  Direction neighborFace, Player player, InteractionHand hand) {
+        if (player.isShiftKeyDown()) {
+            level.destroyBlock(pos, true, player);
+            EnergyPipeNetworkCache.invalidate(level);
+            return InteractionResult.SUCCESS;
+        }
+        return toggleSideConnection(level, pos, neighborFace.getOpposite())
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+    }
+
+    private Direction getInteractDirection(BlockState state, BlockPos pos, Player player) {
+        List<VoxelShape> activeShapes = new ArrayList<>();
+        if (isConnected(state, Direction.NORTH)) activeShapes.add(Block.box(5, 5, 0, 11, 11, 5));
+        if (isConnected(state, Direction.EAST)) activeShapes.add(Block.box(11, 5, 5, 16, 11, 11));
+        if (isConnected(state, Direction.SOUTH)) activeShapes.add(Block.box(5, 5, 11, 11, 11, 16));
+        if (isConnected(state, Direction.WEST)) activeShapes.add(Block.box(0, 5, 5, 5, 11, 11));
+        if (isConnected(state, Direction.UP)) activeShapes.add(Block.box(5, 11, 5, 11, 16, 11));
+        if (isConnected(state, Direction.DOWN)) activeShapes.add(Block.box(5, 0, 5, 11, 5, 11));
+        activeShapes.add(Block.box(5, 5, 5, 11, 11, 11));
+
+        VoxelShape targetShape = activeShapes.getFirst();
+        double nearestDistance = Double.MAX_VALUE;
+        Vec3 hitPosition = Vec3.ZERO;
+        Vec3 start = player.getEyePosition(0.0f);
+        Vec3 end = start.add(player.getViewVector(0.0f).scale(5.0));
+
+        for (VoxelShape shape : activeShapes) {
+            var hit = shape.clip(start, end, pos);
+            if (hit == null) continue;
+            if (shape == activeShapes.getLast() && nearestDistance < Double.MAX_VALUE) continue;
+
+            double distance = hit.getLocation().distanceTo(start);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                targetShape = shape;
+                hitPosition = hit.getLocation();
+            }
+        }
+
+        Vec3 center = targetShape.bounds().getCenter();
+        Vec3 difference = center.subtract(new Vec3(0.5, 0.5, 0.5));
+        if (difference.equals(Vec3.ZERO)) {
+            difference = hitPosition.subtract(center.add(Vec3.atLowerCornerOf(pos)));
+        }
+        return Direction.getApproximateNearest(difference.x, difference.y, difference.z);
     }
 
     @Nullable
