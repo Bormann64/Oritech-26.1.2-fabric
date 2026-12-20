@@ -106,6 +106,19 @@ tasks.withType(ProcessResources).configureEach {
                 'data/oritech/tags/fluid/pump/infinite.json'
             ])
         }
+        // Only these five recipe serializers are registered on Fabric so far.
+        // Other original recipes/advancements reference content not yet ported.
+        if (resourcePath.startsWith('data/oritech/advancement/')) {
+            return true
+        }
+        if (resourcePath.startsWith('data/oritech/recipe/')) {
+            String recipePath = resourcePath.substring('data/oritech/recipe/'.length())
+            return !(recipePath.startsWith('foundry/')
+                    || recipePath.startsWith('assembler/')
+                    || recipePath.startsWith('pulverizer/')
+                    || recipePath.startsWith('fragment_forge/')
+                    || recipePath.startsWith('refinery/'))
+        }
         return false
     }
 }
