@@ -537,6 +537,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         player.setPos(absoluteFilterPos.getX() + 0.5, absoluteFilterPos.getY() + 0.5,
                 absoluteFilterPos.getZ() + 0.5);
         ItemFilterMenu menu = new ItemFilterMenu(17, player.getInventory(), filter);
+        helper.assertTrue(menu.getSlot(0).mayPlace(new ItemStack(Items.DIAMOND))
+                        && menu.getSlot(0).mayPickup(player),
+                "Ghost slots must accept client pointer input so vanilla sends clicks to the custom menu handler");
 
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 8));
         menu.quickMoveStack(player, 12 + 27);

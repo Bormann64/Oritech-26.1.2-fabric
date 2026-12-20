@@ -57,17 +57,9 @@ public final class ItemFilterMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 4; column++) {
                 int filterSlot = row * 4 + column;
-                addSlot(new Slot(filterSlots, filterSlot, 5 + column * 20, 18 + row * 20) {
-                    @Override
-                    public boolean mayPlace(ItemStack stack) {
-                        return false;
-                    }
-
-                    @Override
-                    public boolean mayPickup(Player player) {
-                        return false;
-                    }
-                });
+                // These must remain interactable so AbstractContainerScreen sends
+                // the click to this menu; clicked() turns it into a ghost-slot copy.
+                addSlot(new Slot(filterSlots, filterSlot, 5 + column * 20, 18 + row * 20));
             }
         }
 
