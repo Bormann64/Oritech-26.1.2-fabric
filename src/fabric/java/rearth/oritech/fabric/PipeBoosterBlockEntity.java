@@ -8,13 +8,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import team.reborn.energy.api.base.SimpleEnergyStorage;
 
 /**
  * Server-side Pipe Booster: discovers the Item Pipe interface behind its facing
  * and provides the upstream energy budget and boost-consumption rules.
  */
-public final class PipeBoosterBlockEntity extends BlockEntity {
+public final class PipeBoosterBlockEntity extends BlockEntity implements FabricEnergyReceiver {
     public static final long ENERGY_CAPACITY = 50_000L;
     public static final long MAX_ENERGY_RECEIVE_PER_OPERATION = 4_000L;
     public static final long BOOST_ENERGY_COST = 32L;
@@ -37,6 +38,20 @@ public final class PipeBoosterBlockEntity extends BlockEntity {
 
     public SimpleEnergyStorage getEnergyStorage() {
         return energyStorage;
+    }
+
+    /**
+     * Bridge for Oritech's existing energy-pipe/generator network. The same
+     * 4,000-per-operation limit applies as for external Team Reborn providers.
+     */
+    @Override
+    public long receiveEnergy(long maxReceive) {
+        if (maxReceive <= 0) return 0L;
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = energyStorage.insert(maxReceive, transaction);
+            if (inserted > 0) transaction.commit();
+            return inserted;
+        }
     }
 
     public long getStoredEnergy() {

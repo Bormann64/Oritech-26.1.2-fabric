@@ -31,6 +31,7 @@ import rearth.oritech.fabric.FabricOritechRecipes;
 import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
+import rearth.oritech.fabric.EnergyPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
@@ -807,6 +808,29 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(booster.getStoredEnergy() == 4_000L,
                 "The committed energy insertion must be persisted in the Booster storage");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void energyPipeCanChargePipeBooster(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, OritechFabricContent.ENERGY_PIPE_BLOCK);
+        helper.setBlock(1, 0, 0, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        EnergyPipeBlockEntity energyPipe =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), EnergyPipeBlockEntity.class);
+        PipeBoosterBlockEntity booster =
+                helper.getBlockEntity(new BlockPos(1, 0, 0), PipeBoosterBlockEntity.class);
+        helper.assertTrue(energyPipe != null && booster != null,
+                "Energy Pipe and Pipe Booster block entities must both be present");
+
+        helper.assertTrue(energyPipe.receiveEnergy(8_000L) == 8_000L,
+                "The test Energy Pipe must accept the initial eight-thousand energy buffer");
+        energyPipe.serverTick(helper.getLevel());
+
+        helper.assertTrue(booster.getStoredEnergy() == PipeBoosterBlockEntity.MAX_ENERGY_RECEIVE_PER_OPERATION,
+                "Oritech's existing energy network must charge the Booster up to its four-thousand input limit");
+        helper.assertTrue(energyPipe.getStoredEnergy() == 4_000L,
+                "Energy that the Booster cannot accept in one operation must remain buffered in the Energy Pipe");
         helper.succeed();
     }
 
