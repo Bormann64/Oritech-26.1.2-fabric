@@ -108,6 +108,7 @@ import rearth.oritech.fabric.RefineryChamberModuleBlock;
 import rearth.oritech.fabric.RefineryChamberModuleBlockEntity;
 import team.reborn.energy.api.EnergyStorage;
 import team.reborn.energy.api.base.SimpleEnergyStorage;
+import net.fabricmc.fabric.api.transfer.v1.storage.base.SingleSlotStorage;
 
 /**
  * Server-side integration tests for the Fabric port.
