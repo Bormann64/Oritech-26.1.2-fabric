@@ -510,6 +510,42 @@ public final class OritechFabricContent {
         EnergyStorage.SIDED.registerForBlockEntity(
                 (booster, side) -> booster.getEnergyStorage(),
                 PIPE_BOOSTER_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (pipe, side) -> pipe.getEnergyStorage(),
+                ENERGY_PIPE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (generator, side) -> generator.getEnergyStorage(),
+                BASIC_GENERATOR_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (pump, side) -> pump.getEnergyStorage(),
+                PUMP_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (furnace, side) -> furnace.getEnergyStorage(),
+                POWERED_FURNACE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (pulverizer, side) -> pulverizer.getEnergyStorage(),
+                PULVERIZER_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (foundry, side) -> foundry.getEnergyStorage(),
+                FOUNDRY_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (assembler, side) -> assembler.getEnergyStorage(),
+                ASSEMBLER_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (cutter, side) -> cutter.getEnergyStorage(),
+                TREE_CUTTER_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (centrifuge, side) -> centrifuge.getEnergyStorage(),
+                CENTRIFUGE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (extractor, side) -> extractor.getEnergyStorage(),
+                BEDROCK_EXTRACTOR_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (forge, side) -> forge.getEnergyStorage(),
+                FRAGMENT_FORGE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (refinery, side) -> refinery.getEnergyStorage(),
+                REFINERY_TYPE);
         net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> pipe.getFluidStorage(),
                 FLUID_PIPE_TYPE);
