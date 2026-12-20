@@ -88,7 +88,8 @@ public final class ItemPipeNetworkCache {
         while (!queue.isEmpty() && nodes.size() <= MAX_SEARCH_COUNT) {
             BlockPos current = queue.removeFirst();
             BlockState currentState = level.getBlockState(current);
-            if (!(currentState.getBlock() instanceof ItemPipeBlock)) continue;
+            boolean currentIsDuct = currentState.getBlock() instanceof ItemPipeDuctBlock;
+            if (!currentIsDuct && !(currentState.getBlock() instanceof ItemPipeBlock)) continue;
 
             for (Direction side : Direction.values()) {
                 BlockPos neighborPos = current.relative(side);
@@ -104,6 +105,10 @@ public final class ItemPipeNetworkCache {
                     if (nodes.add(neighborPos.immutable())) queue.addLast(neighborPos.immutable());
                     continue;
                 }
+
+                // Ducts only bridge pipe segments; unlike interface segments,
+                // they never expose a machine-facing inventory endpoint.
+                if (currentIsDuct) continue;
 
                 if (currentState.getValue(ItemPipeBlock.property(side)) == 0) continue;
 
