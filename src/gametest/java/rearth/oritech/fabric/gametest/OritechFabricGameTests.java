@@ -544,7 +544,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The original Item Filter recipe-unlock advancement must be loaded by the server");
 
         ItemStack processingUnit = new ItemStack(
-                BuiltInRegistries.ITEM.get(OritechFabric.id("processing_unit")));
+                BuiltInRegistries.ITEM.getValue(OritechFabric.id("processing_unit")));
         helper.assertTrue(!processingUnit.isEmpty(),
                 "The original Item Filter recipe processing_unit ingredient must be registered");
 
