@@ -23,8 +23,9 @@ import java.util.Set;
 
 /**
  * Buffered item relay for the first Fabric Oritech pipe tier.
- * Each segment extracts from adjacent inventories and routes its buffer
- * through the connected pipe graph to the first compatible inventory.
+ * Interface segments pull only from explicitly selected EXTRACT sides; buffered
+ * items travel through the connected pipe graph to compatible non-extracting
+ * inventory interfaces.
  */
 public final class ItemPipeBlockEntity extends BlockEntity {
     public static final int TRANSFER_PER_TICK = 16;
@@ -69,9 +70,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             return;
         }
 
-        // The buffer is empty: pull from a directly adjacent inventory.
-        // Pipe segments themselves are skipped; they have their own buffers.
+        // Only an interface segment may extract, and only from sides explicitly
+        // switched to EXTRACT. Ordinary connections remain output-only.
+        BlockState interfaceState = level.getBlockState(worldPosition);
+        if (!(interfaceState.getBlock() instanceof ItemPipeConnectionBlock interfaceBlock)) return;
+
         for (Direction side : Direction.values()) {
+            if (!interfaceBlock.isSideExtracting(interfaceState, side)) continue;
+
             BlockPos sourcePos = worldPosition.relative(side);
             if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
 
@@ -115,6 +121,11 @@ public final class ItemPipeBlockEntity extends BlockEntity {
 
                 Storage<ItemVariant> storage = ItemStorage.SIDED.find(level, neighborPos, side.getOpposite());
                 if (storage != null) {
+                    BlockState pipeState = level.getBlockState(current);
+                    if (pipeState.getBlock() instanceof ItemPipeConnectionBlock interfaceBlock
+                            && interfaceBlock.isSideExtracting(pipeState, side)) {
+                        continue;
+                    }
                     endpoints.add(new Endpoint(neighborPos, storage));
                 }
             }

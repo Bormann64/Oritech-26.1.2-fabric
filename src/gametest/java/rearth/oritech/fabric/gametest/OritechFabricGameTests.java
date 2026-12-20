@@ -31,6 +31,7 @@ import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FluidPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.ItemPipeDuctBlock;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
@@ -52,6 +53,17 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     private static final long BUCKET = 81_000L;
     private static final FluidVariant WATER = FluidVariant.of(Fluids.WATER);
     private static final FluidVariant LAVA = FluidVariant.of(Fluids.LAVA);
+
+    private static int getPipeSideValue(BlockState state, Direction side) {
+        return switch (side) {
+            case NORTH -> state.getValue(ItemPipeBlock.NORTH);
+            case EAST -> state.getValue(ItemPipeBlock.EAST);
+            case SOUTH -> state.getValue(ItemPipeBlock.SOUTH);
+            case WEST -> state.getValue(ItemPipeBlock.WEST);
+            case UP -> state.getValue(ItemPipeBlock.UP);
+            case DOWN -> state.getValue(ItemPipeBlock.DOWN);
+        };
+    }
 
     @GameTest
     public void fluidTankCapacityMixingAndRollback(GameTestHelper helper) {
@@ -370,6 +382,113 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void itemPipeInterfaceTogglesExtractionOnEachInventorySide(GameTestHelper helper) {
+        BlockPos interfacePos = new BlockPos(2, 2, 2);
+        helper.setBlock(1, 2, 2, Blocks.BARREL);
+        helper.setBlock(3, 2, 2, Blocks.BARREL);
+        helper.setBlock(2, 2, 1, Blocks.BARREL);
+        helper.setBlock(2, 2, 3, Blocks.BARREL);
+        helper.setBlock(2, 3, 2, Blocks.BARREL);
+        helper.setBlock(2, 1, 2, Blocks.BARREL);
+
+        BlockState interfaceState = OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK.defaultBlockState()
+                .setValue(ItemPipeBlock.NORTH, 1)
+                .setValue(ItemPipeBlock.EAST, 1)
+                .setValue(ItemPipeBlock.SOUTH, 1)
+                .setValue(ItemPipeBlock.WEST, 1)
+                .setValue(ItemPipeBlock.UP, 1)
+                .setValue(ItemPipeBlock.DOWN, 1);
+        helper.setBlock(2, 2, 2, interfaceState);
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        BlockPos absolutePos = helper.absolutePos(interfacePos);
+
+        for (Direction side : Direction.values()) {
+            helper.assertTrue(interfaceBlock.toggleExtractSide(helper.getLevel(), absolutePos, side),
+                    "Every connected inventory side must be switchable to EXTRACT: " + side);
+            BlockState extractingState = helper.getLevel().getBlockState(absolutePos);
+            helper.assertTrue(interfaceBlock.isSideExtracting(extractingState, side),
+                    "The selected side must store EXTRACT=2: " + side);
+
+            helper.assertTrue(interfaceBlock.toggleExtractSide(helper.getLevel(), absolutePos, side),
+                    "Every extracting side must be switchable back to CONNECTION: " + side);
+            BlockState normalState = helper.getLevel().getBlockState(absolutePos);
+            helper.assertTrue(!interfaceBlock.isSideExtracting(normalState, side)
+                            && getPipeSideValue(normalState, side) == 1,
+                    "The selected side must return to CONNECTION=1 without changing the others: " + side);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void itemPipeOnlyExtractsFromSelectedSideAndDoesNotPullFromOutput(GameTestHelper helper) {
+        helper.setBlock(0, 0, 0, Blocks.BARREL);
+        helper.setBlock(2, 0, 2, Blocks.BARREL);
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockPos sourceInterfacePos = new BlockPos(1, 0, 0);
+        BlockPos middlePipePos = new BlockPos(1, 0, 1);
+        BlockPos destinationInterfacePos = new BlockPos(1, 0, 2);
+        helper.setBlock(1, 0, 0, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(sourceInterfacePos)));
+        helper.setBlock(1, 0, 1, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(middlePipePos)));
+        helper.setBlock(1, 0, 2, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(destinationInterfacePos)));
+
+        BarrelBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);
+        BarrelBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(2, 0, 2), BarrelBlockEntity.class);
+        ItemPipeBlockEntity sourcePipe =
+                helper.getBlockEntity(sourceInterfacePos, ItemPipeBlockEntity.class);
+        ItemPipeBlockEntity destinationPipe =
+                helper.getBlockEntity(destinationInterfacePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(source != null && destination != null
+                        && sourcePipe != null && destinationPipe != null,
+                "Both inventories and both interface block entities must exist");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        BlockPos absoluteSourcePos = helper.absolutePos(sourceInterfacePos);
+        BlockPos absoluteDestinationPos = helper.absolutePos(destinationInterfacePos);
+        BlockState sourceState = helper.getLevel().getBlockState(absoluteSourcePos);
+        BlockState destinationState = helper.getLevel().getBlockState(absoluteDestinationPos);
+        helper.assertTrue(sourceState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK)
+                        && sourceState.getValue(ItemPipeBlock.WEST) == 1,
+                "The source inventory must initially be a normal connection");
+        helper.assertTrue(destinationState.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK)
+                        && destinationState.getValue(ItemPipeBlock.EAST) == 1,
+                "The destination inventory must remain a normal output connection");
+
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
+        sourcePipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getItem(0).getCount() == 16
+                        && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
+                "A CONNECTION side must not extract items");
+
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), absoluteSourcePos, Direction.WEST),
+                "The source-facing side must switch to EXTRACT");
+        sourcePipe.serverTick(helper.getLevel());
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && sourcePipe.getAutomationInventory().getItem(0).getCount() == 16,
+                "The selected EXTRACT side must pull items into the pipe buffer");
+
+        sourcePipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getItem(0).getCount() == 16
+                        && sourcePipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Buffered items must be delivered to the normal destination connection");
+
+        destinationPipe.serverTick(helper.getLevel());
+        helper.assertTrue(destination.getItem(0).getCount() == 16
+                        && destinationPipe.getAutomationInventory().getItem(0).isEmpty(),
+                "A destination side left in CONNECTION mode must not pull items back out");
+        helper.succeed();
+    }
+
+    @GameTest
     public void itemPipeTransfersBufferedItemsBetweenInventories(GameTestHelper helper) {
         helper.setBlock(0, 0, 0, Blocks.BARREL);
         helper.setBlock(1, 0, 2, Blocks.BARREL);
@@ -410,6 +529,15 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(interfaceState.getValue(ItemPipeBlock.WEST) == 1
                         && interfaceState.getValue(ItemPipeBlock.SOUTH) == 1,
                 "The interface segment must expose its inventory and pipe connections");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(interfacePos), Direction.WEST),
+                "The source-facing interface side must be explicitly set to EXTRACT");
+        interfaceState = helper.getLevel().getBlockState(helper.absolutePos(interfacePos));
+        helper.assertTrue(interfaceBlock.isSideExtracting(interfaceState, Direction.WEST),
+                "The source-facing side must retain EXTRACT mode");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
 
@@ -472,6 +600,15 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(firstState.getValue(ItemPipeBlock.SOUTH) == 1
                         && secondState.getValue(ItemPipeBlock.NORTH) == 1,
                 "Both regular pipe segments must connect to the duct");
+
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(firstPipePos), Direction.WEST),
+                "The source-facing interface must be switched to EXTRACT before pulling");
+        firstState = helper.getLevel().getBlockState(helper.absolutePos(firstPipePos));
+        helper.assertTrue(interfaceBlock.isSideExtracting(firstState, Direction.WEST),
+                "The duct route must retain the source's explicit EXTRACT side");
 
         source.setItem(0, new ItemStack(Items.IRON_INGOT, 16));
         firstPipe.serverTick(helper.getLevel());

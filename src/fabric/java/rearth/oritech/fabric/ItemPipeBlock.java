@@ -141,7 +141,13 @@ public class ItemPipeBlock extends BaseEntityBlock {
             if (!connected && level instanceof Level world) {
                 connected = ItemStorage.SIDED.find(world, neighborPos, direction.getOpposite()) != null;
             }
-            state = state.setValue(property(direction), connected ? 1 : 0);
+            int currentConnection = state.getValue(property(direction));
+            int nextConnection = connected ? 1 : 0;
+            if (connected && state.getBlock() instanceof ItemPipeConnectionBlock
+                    && currentConnection == ItemPipeConnectionBlock.EXTRACT) {
+                nextConnection = ItemPipeConnectionBlock.EXTRACT;
+            }
+            state = state.setValue(property(direction), nextConnection);
         }
         return updateStraight(state);
     }
@@ -171,7 +177,7 @@ public class ItemPipeBlock extends BaseEntityBlock {
         return state.setValue(STRAIGHT, straight);
     }
 
-    private static IntegerProperty property(Direction direction) {
+    static IntegerProperty property(Direction direction) {
         return switch (direction) {
             case NORTH -> NORTH;
             case EAST -> EAST;
