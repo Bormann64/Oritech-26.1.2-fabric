@@ -228,7 +228,7 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - Actions #408 для `db41539a`: 68 tests, 1 failed раньше цикла размещения, на `!player.isCreative()`. Смена mode и прямое изменение abilities у `makeMockServerPlayerInLevel()` не исправили ситуацию.
 - Причина выяснена по API Minecraft 26.1.2: `GameTestHelper.makeMockServerPlayerInLevel()` — устаревший helper, который создаёт creative ServerPlayer; `makeMockPlayer(GameType)` создаёт простой Player с заданным режимом. Upstream `MultiblockMachineController.tryPlaceNextCore` также проверяет `!player.isCreative()` и использует main-hand stack.
 - Последнее кодовое исправление: commit `898a3e729f384af3b0c8d05a3aebf7087108f58a`, изменён только `src/gametest/java/rearth/oritech/fabric/gametest/OritechFabricGameTests.java`. Тест использует `helper.makeMockPlayer(GameType.SURVIVAL)`, проверяет survival-семантику, ставит 15 cores в main hand, затем сохраняет проверку полного списания и tear-down на разрушении core. Production-код не менялся.
-- Для `898a3e72` Actions run ещё не появился при последней проверке API (commit уже стал HEAD). Сборка и GameTests не подтверждены; не считать ревизию зелёной.
+- Для `898a3e72` создан Actions [#409](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50669217685); run `in_progress`, job `build` находится на Set up Gradle. Сборка и GameTests не подтверждены; не считать ревизию зелёной.
 - **Следующее конкретное действие:** проверить появление/завершение Fabric build для `898a3e72`. Если он всё ещё падает — извлечь конкретную причину из job и корректировать тест без ослабления проверки механики. После зелёного запуска продолжить inventory-pass оставшегося оригинального контента.
 
 ### Следующий этап
