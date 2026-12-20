@@ -92,9 +92,8 @@ tasks.withType(ProcessResources).configureEach {
     // and Pump; restore the remaining data as their referenced content is ported.
     exclude { details ->
         String resourcePath = details.path
-        String absoluteResourcePath = details.file.absolutePath.replace('\\\\', '/')
-        if (details.file.name == 'lava.json' && absoluteResourcePath.contains('/data/oritech/recipe/refinery/')) {
-            logger.lifecycle("ORITECH_REFINERY_FILTER_PATH relative='${resourcePath}' absolute='${absoluteResourcePath}'")
+        if (resourcePath.contains('refinery/lava.json')) {
+            logger.lifecycle("ORITECH_REFINERY_FILTER_PATH='${resourcePath}'")
             return false
         }
         if (resourcePath.startsWith('data/c/tags/')
@@ -138,9 +137,43 @@ def mainResourceRootPaths = sourceSets.main.resources.srcDirs.collect { it.absol
 
 tasks.named('processResources') {
     doLast {
+        // Re-introduce only explicitly ported upstream resources after the
+        // broad compatibility filters above. This isolated copy bypasses
+        // Gradle's inherited CopySpec excludes for the curated runtime data.
+        def curatedResourcePatterns = [
+                'data/oritech/recipe/refinery/**',
+                'data/oritech/recipe/centrifuge/**',
+                'data/oritech/recipe/dubious_container.json',
+                'data/oritech/loot_table/blocks/biomass_block.json',
+                'data/c/tags/item/clumps/iron.json',
+                'data/c/tags/item/clumps/copper.json',
+                'data/c/tags/item/clumps/gold.json',
+                'data/c/tags/item/clumps/nickel.json',
+                'data/c/tags/item/clumps/platinum.json',
+                'data/c/tags/item/dusts/coal.json',
+                'data/c/tags/item/dusts/quartz.json',
+                'data/c/tags/item/dusts/redstone.json',
+                'data/c/tags/item/ingots/steel.json',
+                'data/c/tags/item/fuels/bio.json',
+                'data/c/tags/item/fuels/block/bio.json',
+                'data/c/tags/item/plates/plastic.json',
+                'data/c/tags/fluid/biodiesel.json',
+                'data/c/tags/fluid/diesel.json',
+                'data/c/tags/fluid/naphtha.json',
+                'data/c/tags/fluid/sulfuric_acid.json'
+        ]
+        def outputDir = destinationDir
+        project.copy {
+            from(mainResourceRootPaths) {
+                curatedResourcePatterns.each { include(it) }
+            }
+            into(outputDir)
+            duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        }
+
         def relativePath = 'data/oritech/recipe/refinery/lava.json'
         def sourceCandidates = mainResourceRootPaths.collect { new File(it, relativePath) }
-        def outputCandidate = new File(destinationDir, relativePath)
+        def outputCandidate = new File(outputDir, relativePath)
         logger.lifecycle("ORITECH_REFINERY_LAVA_SOURCE_CANDIDATES=" +
                 sourceCandidates.collect { "${it.absolutePath}:${it.exists()}" }.join(';'))
         logger.lifecycle("ORITECH_REFINERY_LAVA_PROCESSED=${outputCandidate.absolutePath}:${outputCandidate.exists()}")
