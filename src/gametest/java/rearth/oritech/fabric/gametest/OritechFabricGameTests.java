@@ -233,6 +233,95 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void refineryProcessesLiquidOnlyLavaRecipe(GameTestHelper helper) {
+        BlockState refineryState = OritechFabricContent.REFINERY_BLOCK.defaultBlockState()
+                .setValue(RefineryBlock.ASSEMBLED, true);
+        helper.setBlock(0, 0, 0, refineryState);
+
+        RefineryBlockEntity refinery =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), RefineryBlockEntity.class);
+        helper.assertTrue(refinery != null, "Refinery block entity must exist");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = refinery.getInputFluidTank().insert(LAVA, BUCKET, transaction);
+            helper.assertTrue(inserted == BUCKET, "Refinery must accept one bucket of lava");
+            transaction.commit();
+        }
+
+        // The upstream lava recipe has no item inputs. It consumes one bucket
+        // of lava and, without chamber modules, returns twice its primary
+        // 4,000 mB steam result into the main output tank.
+        for (int tick = 0; tick < 50; tick++) {
+            helper.assertTrue(refinery.receiveEnergy(RefineryBlockEntity.ENERGY_PER_TICK)
+                            == RefineryBlockEntity.ENERGY_PER_TICK,
+                    "Refinery must accept enough energy for every processing tick");
+            refinery.serverTick(helper.getLevel());
+        }
+
+        helper.assertTrue(refinery.getInputFluidTank().amount() == 0L,
+                "A completed liquid-only recipe must consume its fluid input");
+        helper.assertTrue(refinery.getOutputFluidTank().amount() == 8L * BUCKET,
+                "Without chambers, the primary 4,000 mB steam output must be doubled");
+        helper.assertTrue(refinery.getOutputFluidTank().fluid()
+                        .equals(FluidVariant.of(OritechFabricFluids.source("steam"))),
+                "The main output tank must contain Oritech steam");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void refineryRoutesThreeFluidOutputsAcrossTwoChambers(GameTestHelper helper) {
+        BlockState refineryState = OritechFabricContent.REFINERY_BLOCK.defaultBlockState()
+                .setValue(RefineryBlock.ASSEMBLED, true);
+        BlockState chamberState = OritechFabricContent.REFINERY_CHAMBER_MODULE_BLOCK.defaultBlockState()
+                .setValue(RefineryChamberModuleBlock.ASSEMBLED, true);
+        helper.setBlock(0, 0, 0, refineryState);
+        helper.setBlock(0, 2, 0, chamberState);
+        helper.setBlock(0, 3, 0, chamberState);
+
+        RefineryBlockEntity refinery =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), RefineryBlockEntity.class);
+        RefineryChamberModuleBlockEntity moduleA =
+                helper.getBlockEntity(new BlockPos(0, 2, 0), RefineryChamberModuleBlockEntity.class);
+        RefineryChamberModuleBlockEntity moduleB =
+                helper.getBlockEntity(new BlockPos(0, 3, 0), RefineryChamberModuleBlockEntity.class);
+        helper.assertTrue(refinery != null && moduleA != null && moduleB != null,
+                "Refinery and both chamber block entities must exist");
+
+        refinery.refreshModules(helper.getLevel());
+        helper.assertTrue(refinery.getModuleCount() == 2,
+                "Both assembled chambers must be detected before processing");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = refinery.getInputFluidTank().insert(LAVA, BUCKET, transaction);
+            helper.assertTrue(inserted == BUCKET, "Refinery must accept one bucket of lava");
+            transaction.commit();
+        }
+
+        for (int tick = 0; tick < 50; tick++) {
+            helper.assertTrue(refinery.receiveEnergy(RefineryBlockEntity.ENERGY_PER_TICK)
+                            == RefineryBlockEntity.ENERGY_PER_TICK,
+                    "Refinery must accept enough energy for every processing tick");
+            refinery.serverTick(helper.getLevel());
+        }
+
+        helper.assertTrue(refinery.getInputFluidTank().amount() == 0L,
+                "The three-output recipe must consume its lava input");
+        helper.assertTrue(refinery.getOutputFluidTank().amount() == 4_000L * 81L
+                        && refinery.getOutputFluidTank().fluid()
+                        .equals(FluidVariant.of(OritechFabricFluids.source("steam"))),
+                "The primary steam output must go into the refinery's main tank");
+        helper.assertTrue(refinery.getModuleTank(0).amount() == 100L * 81L
+                        && refinery.getModuleTank(0).fluid()
+                        .equals(FluidVariant.of(OritechFabricFluids.source("sulfuric_acid"))),
+                "The second recipe output must go into chamber A");
+        helper.assertTrue(refinery.getModuleTank(1).amount() == 200L * 81L
+                        && refinery.getModuleTank(1).fluid()
+                        .equals(FluidVariant.of(OritechFabricFluids.source("sheol_fire"))),
+                "The third recipe output must go into chamber B");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
         context.setBlock(0, 0, 0, net.minecraft.world.level.block.Blocks.AIR);
