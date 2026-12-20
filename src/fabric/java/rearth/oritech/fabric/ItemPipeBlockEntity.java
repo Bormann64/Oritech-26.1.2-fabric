@@ -47,6 +47,8 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     };
     private BlockPos lastSourcePos;
     private final PipeTransferBackoff transferBackoff;
+    private BlockPos connectedBoosterPos;
+    private PipeBoosterBlockEntity cachedBooster;
     private final java.util.EnumMap<Direction, Integer> extractionWindowStarts =
             new java.util.EnumMap<>(Direction.class);
 
@@ -60,6 +62,39 @@ public final class ItemPipeBlockEntity extends BlockEntity {
 
     public SimpleContainer getAutomationInventory() {
         return inventory;
+    }
+
+    void setConnectedBooster(BlockPos boosterPos) {
+        connectedBoosterPos = boosterPos.immutable();
+        cachedBooster = null;
+    }
+
+    void clearConnectedBooster(BlockPos boosterPos) {
+        if (boosterPos.equals(connectedBoosterPos)) {
+            connectedBoosterPos = null;
+            cachedBooster = null;
+        }
+    }
+
+    public boolean isBoostAvailable(ServerLevel level) {
+        PipeBoosterBlockEntity booster = getConnectedBooster(level);
+        return booster != null && booster.canUseBoost();
+    }
+
+    private PipeBoosterBlockEntity getConnectedBooster(ServerLevel level) {
+        if (cachedBooster != null && cachedBooster.isRemoved()) {
+            cachedBooster = null;
+            connectedBoosterPos = null;
+        }
+        if (connectedBoosterPos == null) return null;
+        if (cachedBooster == null) {
+            if (level.getBlockEntity(connectedBoosterPos) instanceof PipeBoosterBlockEntity booster) {
+                cachedBooster = booster;
+            } else {
+                connectedBoosterPos = null;
+            }
+        }
+        return cachedBooster;
     }
 
     public void serverTick(ServerLevel level) {
@@ -84,9 +119,15 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             }
         }
 
+        PipeBoosterBlockEntity activeBooster = getConnectedBooster(level);
+        boolean boosted = activeBooster != null && activeBooster.canUseBoost();
+        int transferPeriod = boosted ? PipeBoosterBlockEntity.BOOST_TRANSFER_INTERVAL_TICKS
+                : TRANSFER_INTERVAL_TICKS;
+        int transferAmount = boosted ? PipeBoosterBlockEntity.BOOST_TRANSFER_AMOUNT : TRANSFER_AMOUNT;
+
         boolean hasBufferedItems = !inventory.getItem(0).isEmpty();
         if (!hasBufferedItems && !hasExtractSide) return;
-        if (!transferBackoff.shouldAttempt(gameTime, TRANSFER_INTERVAL_TICKS)) return;
+        if (!transferBackoff.shouldAttempt(gameTime, transferPeriod)) return;
 
         boolean transferred = false;
         if (hasBufferedItems) {
@@ -98,12 +139,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         ownStorage,
                         endpoint.storage(),
                         variant -> true,
-                        TRANSFER_AMOUNT,
+                        transferAmount,
                         null);
                 if (moved > 0) {
                     if (inventory.getItem(0).isEmpty()) lastSourcePos = null;
                     inventory.setChanged();
                     transferred = true;
+                    // Charge only for a successful insertion into the actual network destination.
+                    if (boosted) activeBooster.consumeBoost();
                     break;
                 }
             }
@@ -125,14 +168,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                     @SuppressWarnings("unchecked")
                     SlottedStorage<ItemVariant> slottedSource =
                             (SlottedStorage<ItemVariant>) rawSlottedSource;
-                    moved = extractFromSlottedSource(slottedSource, side, bufferStorage);
+                    moved = extractFromSlottedSource(slottedSource, side, bufferStorage, transferAmount);
                 } else {
                     // Some Fabric item providers expose only an aggregate Storage.
                     // Keep those inventories functional, but windowing is only possible
                     // when the provider exposes indexed slots.
                     extractionWindowStarts.remove(side);
                     moved = StorageUtil.move(
-                            source, bufferStorage, variant -> true, TRANSFER_AMOUNT, null);
+                            source, bufferStorage, variant -> true, transferAmount, null);
                 }
 
                 if (moved > 0) {
@@ -144,13 +187,14 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             }
         }
 
-        transferBackoff.recordAttempt(gameTime, TRANSFER_INTERVAL_TICKS, transferred);
+        transferBackoff.recordAttempt(gameTime, transferPeriod, transferred);
     }
 
     private long extractFromSlottedSource(
             SlottedStorage<ItemVariant> source,
             Direction sourceSide,
-            Storage<ItemVariant> bufferStorage) {
+            Storage<ItemVariant> bufferStorage,
+            int transferAmount) {
         int slotCount = source.getSlotCount();
         boolean windowedExtraction = slotCount > EXTRACTION_WINDOW_THRESHOLD;
         int firstSlot = 0;
@@ -167,13 +211,13 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         long moved = 0;
         try (Transaction transaction = Transaction.openOuter()) {
             for (int slotIndex = firstSlot;
-                 slotIndex < lastSlot && moved < TRANSFER_AMOUNT;
+                 slotIndex < lastSlot && moved < transferAmount;
                  slotIndex++) {
                 moved += StorageUtil.move(
                         source.getSlot(slotIndex),
                         bufferStorage,
                         variant -> true,
-                        TRANSFER_AMOUNT - moved,
+                        transferAmount - moved,
                         transaction);
             }
 

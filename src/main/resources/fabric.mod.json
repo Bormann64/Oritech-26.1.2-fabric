@@ -20,6 +20,7 @@
     "minecraft": "~26.1.2",
     "java": ">=25",
     "fabric-api": ">=0.155.5",
+    "team_reborn_energy": ">=5.0.0",
     "geckolib": ">=5.5.3",
     "athena": ">=4.7.3"
   }

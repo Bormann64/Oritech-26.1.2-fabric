@@ -35,6 +35,8 @@ import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import rearth.oritech.fabric.PipeTransferBackoff;
+import rearth.oritech.fabric.PipeBoosterBlock;
+import rearth.oritech.fabric.PipeBoosterBlockEntity;
 import rearth.oritech.fabric.ItemPipeDuctBlock;
 import rearth.oritech.fabric.OritechFabricContent;
 import rearth.oritech.fabric.OritechFabricFluids;
@@ -44,6 +46,7 @@ import rearth.oritech.fabric.RefineryBlock;
 import rearth.oritech.fabric.RefineryBlockEntity;
 import rearth.oritech.fabric.RefineryChamberModuleBlock;
 import rearth.oritech.fabric.RefineryChamberModuleBlockEntity;
+import team.reborn.energy.api.EnergyStorage;
 
 /**
  * Server-side integration tests for the Fabric port.
@@ -767,6 +770,176 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "The second extraction and output cycles must deliver the complete sixteen-item stack");
         helper.assertTrue(firstPipe.getAutomationInventory().getItem(0).isEmpty(),
                 "Items delivered through the duct must leave the source pipe buffer");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void pipeBoosterExposesBoundedSidedEnergyStorage(GameTestHelper helper) {
+        BlockPos boosterPos = new BlockPos(1, 1, 1);
+        helper.setBlock(boosterPos, OritechFabricContent.PIPE_BOOSTER_BLOCK);
+
+        PipeBoosterBlockEntity booster =
+                helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(booster != null,
+                "Placing Pipe Booster must create its block entity");
+
+        EnergyStorage storage = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(boosterPos), Direction.UP);
+        helper.assertTrue(storage != null && storage.supportsInsertion(),
+                "Pipe Booster must expose Team Reborn Energy through the sided block lookup");
+        helper.assertTrue(!storage.supportsExtraction(),
+                "Pipe Booster energy must not be externally extracted");
+        helper.assertTrue(storage.getCapacity() == PipeBoosterBlockEntity.ENERGY_CAPACITY,
+                "Pipe Booster must retain the upstream 50,000 energy capacity");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long inserted = storage.insert(5_000L, transaction);
+            helper.assertTrue(inserted == PipeBoosterBlockEntity.MAX_ENERGY_RECEIVE_PER_OPERATION,
+                    "Pipe Booster must limit a single incoming energy operation to 4,000");
+            transaction.commit();
+        }
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            long extracted = storage.extract(1L, transaction);
+            helper.assertTrue(extracted == 0L,
+                    "External storage providers must not be able to extract Pipe Booster energy");
+        }
+
+        helper.assertTrue(booster.getStoredEnergy() == 4_000L,
+                "The committed energy insertion must be persisted in the Booster storage");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void pipeBoosterAcceleratesOnlySuccessfulItemPipeDelivery(GameTestHelper helper) {
+        BlockPos samplePos = new BlockPos(4, 4, 4);
+        for (Direction facing : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST)) {
+            helper.assertTrue(
+                    PipeBoosterBlock.getTargetPipePos(samplePos, facing)
+                            .equals(samplePos.relative(facing.getOpposite())),
+                    "Booster facing " + facing + " must select the pipe directly behind it");
+        }
+
+        helper.setBlock(0, 0, 0, Blocks.BARREL);
+        helper.setBlock(1, 0, 2, Blocks.BARREL);
+
+        BarrelBlockEntity source =
+                helper.getBlockEntity(new BlockPos(0, 0, 0), BarrelBlockEntity.class);
+        BarrelBlockEntity destination =
+                helper.getBlockEntity(new BlockPos(1, 0, 2), BarrelBlockEntity.class);
+        helper.assertTrue(source != null && destination != null,
+                "The test source and output barrels must exist");
+
+        ItemPipeBlock itemPipeBlock = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+        BlockPos interfacePos = new BlockPos(1, 0, 0);
+        BlockPos outputPipePos = new BlockPos(1, 0, 1);
+        BlockState interfacePlacement = itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(interfacePos));
+        helper.assertTrue(interfacePlacement.is(OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK),
+                "The source-facing pipe must use the Item Pipe interface block");
+        helper.setBlock(interfacePos, interfacePlacement);
+        helper.setBlock(outputPipePos, itemPipeBlock.getPlacementState(
+                helper.getLevel(), helper.absolutePos(outputPipePos)));
+
+        ItemPipeBlockEntity pipe =
+                helper.getBlockEntity(interfacePos, ItemPipeBlockEntity.class);
+        helper.assertTrue(pipe != null,
+                "The source-facing Item Pipe block entity must exist");
+        ItemPipeConnectionBlock interfaceBlock =
+                (ItemPipeConnectionBlock) OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK;
+        helper.assertTrue(interfaceBlock.toggleExtractSide(
+                        helper.getLevel(), helper.absolutePos(interfacePos), Direction.WEST),
+                "The source-facing side must be explicitly set to EXTRACT");
+
+        BlockPos boosterPos = new BlockPos(2, 0, 0);
+        BlockState boosterState = OritechFabricContent.PIPE_BOOSTER_BLOCK.defaultBlockState()
+                .setValue(PipeBoosterBlock.FACING, Direction.EAST);
+        helper.setBlock(boosterPos, boosterState);
+        PipeBoosterBlockEntity booster =
+                helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(booster != null,
+                "Placing Pipe Booster beside the interface must create its block entity");
+
+        EnergyStorage energy = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(boosterPos), Direction.WEST);
+        helper.assertTrue(energy != null,
+                "Pipe Booster must be discoverable through the standard Energy API");
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(energy.insert(PipeBoosterBlockEntity.BOOST_ENERGY_COST, transaction)
+                            == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                    "The Booster must accept enough energy for one boost");
+            transaction.commit();
+        }
+
+        booster.serverTick(helper.getLevel(), 0L);
+        helper.assertTrue(pipe.isBoostAvailable(helper.getLevel()),
+                "A Booster facing east must attach to the interface immediately west of it");
+
+        for (int slot = 0; slot < destination.getContainerSize(); slot++) {
+            destination.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        source.setItem(0, new ItemStack(Items.IRON_INGOT, 64));
+
+        long firstCycle = Math.floorMod(pipe.getBlockPos().hashCode(),
+                ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS);
+        pipe.serverTick(helper.getLevel(), firstCycle);
+        helper.assertTrue(source.getItem(0).isEmpty()
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 64,
+                "A powered Booster must raise the extraction staging limit from eight to sixty-four");
+        helper.assertTrue(booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "Staging items in the local pipe buffer must not spend the boost delivery charge");
+
+        pipe.serverTick(helper.getLevel(), firstCycle + 1L);
+        helper.assertTrue(pipe.getAutomationInventory().getItem(0).getCount() == 64
+                        && booster.getStoredEnergy() == PipeBoosterBlockEntity.BOOST_ENERGY_COST,
+                "A blocked output must keep the buffered items and must not consume energy");
+
+        destination.setItem(0, ItemStack.EMPTY);
+        pipe.serverTick(helper.getLevel(), firstCycle + 2L);
+        helper.assertTrue(destination.getItem(0).getCount() == 64
+                        && pipe.getAutomationInventory().getItem(0).isEmpty(),
+                "Once an output slot is available, the Booster must deliver the full sixty-four items");
+        helper.assertTrue(booster.getStoredEnergy() == 0L,
+                "Exactly one 32-energy charge must be consumed for the successful boosted delivery");
+
+        source.setItem(0, new ItemStack(Items.DIAMOND, 16));
+        pipe.serverTick(helper.getLevel(), firstCycle + 5L);
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "Without the required 32 energy, Item Pipe must return to its normal eight-item limit");
+        pipe.serverTick(helper.getLevel(), firstCycle + 6L);
+        helper.assertTrue(source.getItem(0).getCount() == 8
+                        && pipe.getAutomationInventory().getItem(0).getCount() == 8,
+                "Without boost energy, the original five-tick transfer cadence must be restored");
+
+        helper.setBlock(boosterPos, Blocks.AIR);
+        pipe.serverTick(helper.getLevel(), firstCycle + 7L);
+        helper.assertTrue(!pipe.isBoostAvailable(helper.getLevel()),
+                "A removed Booster block entity must no longer accelerate its linked pipe");
+
+        helper.setBlock(boosterPos, boosterState);
+        PipeBoosterBlockEntity replacement =
+                helper.getBlockEntity(boosterPos, PipeBoosterBlockEntity.class);
+        helper.assertTrue(replacement != null,
+                "Replacing Pipe Booster must create a fresh block entity instance");
+        EnergyStorage replacementEnergy = EnergyStorage.SIDED.find(
+                helper.getLevel(), helper.absolutePos(boosterPos), Direction.WEST);
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(replacementEnergy != null
+                            && replacementEnergy.insert(31L, transaction) == 31L,
+                    "The replacement Booster must accept a partial charge below the boost threshold");
+            transaction.commit();
+        }
+        replacement.serverTick(helper.getLevel(), 32L);
+        helper.assertTrue(!pipe.isBoostAvailable(helper.getLevel()),
+                "Thirty-one stored energy must not activate boost mode after relinking");
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(replacementEnergy.insert(1L, transaction) == 1L,
+                    "The final energy unit must be accepted");
+            transaction.commit();
+        }
+        helper.assertTrue(pipe.isBoostAvailable(helper.getLevel()),
+                "A newly discovered Booster must restore the boost link with a sufficient charge");
         helper.succeed();
     }
 

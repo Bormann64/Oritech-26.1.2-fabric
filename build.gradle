@@ -50,6 +50,11 @@ dependencies {
     // individual API modules (Transfer, Biome, Recipe Sync, etc.) transitively.
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
+    // Team Reborn Energy is the standard Fabric energy API for Minecraft 26.1+.
+    include modApi("teamreborn:energy:${energy_api_version}") {
+        exclude(group: "net.fabricmc.fabric-api")
+    }
+
     // Required libraries used by Oritech's original model and CTM assets.
     implementation "curse.maven:geckolib-388172:${geckolib_fabric_file}"
     implementation "curse.maven:athena-841890:${athena_fabric_file}"
@@ -136,6 +141,8 @@ def curatedResourcePatterns = [
         'data/oritech/recipe/refinery/**',
         'data/oritech/recipe/centrifuge/**',
         'data/oritech/recipe/dubious_container.json',
+        'data/oritech/recipe/pipe_booster.json',
+        'data/oritech/loot_table/blocks/pipe_booster.json',
         'data/oritech/loot_table/blocks/biomass_block.json',
         'data/oritech/loot_table/blocks/item_pipe_duct.json',
         'data/c/tags/item/clumps/iron.json',

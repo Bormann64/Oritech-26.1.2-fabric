@@ -3,6 +3,7 @@ package rearth.oritech.fabric;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
+import team.reborn.energy.api.EnergyStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -205,6 +206,10 @@ public final class OritechFabricContent {
             "item_pipe_duct", ItemPipeDuctBlock::new,
             BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK));
 
+    public static final Block PIPE_BOOSTER_BLOCK = registerBlock(
+            "pipe_booster", PipeBoosterBlock::new,
+            BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+
     public static final Block FLUID_PIPE_BLOCK = registerBlock(
             "fluid_pipe", FluidPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
@@ -262,6 +267,10 @@ public final class OritechFabricContent {
     public static final BlockEntityType<ItemPipeBlockEntity> ITEM_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("item_pipe"),
             FabricBlockEntityTypeBuilder.create(ItemPipeBlockEntity::new, ITEM_PIPE_BLOCK, ITEM_PIPE_CONNECTION_BLOCK).build());
+
+    public static final BlockEntityType<PipeBoosterBlockEntity> PIPE_BOOSTER_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pipe_booster"),
+            FabricBlockEntityTypeBuilder.create(PipeBoosterBlockEntity::new, PIPE_BOOSTER_BLOCK).build());
 
     public static final BlockEntityType<FluidPipeBlockEntity> FLUID_PIPE_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("fluid_pipe"),
@@ -369,6 +378,9 @@ public final class OritechFabricContent {
     public static final Item ITEM_PIPE_DUCT_ITEM = registerItem("item_pipe_duct",
             properties -> new BlockItem(ITEM_PIPE_DUCT_BLOCK, properties), new Item.Properties());
 
+    public static final Item PIPE_BOOSTER_ITEM = registerItem("pipe_booster",
+            properties -> new FabricGeoBlockItem(PIPE_BOOSTER_BLOCK, properties, "pipe_booster"), new Item.Properties());
+
     public static final Item FLUID_PIPE_ITEM = registerItem("fluid_pipe",
             properties -> new BlockItem(FLUID_PIPE_BLOCK, properties), new Item.Properties());
 
@@ -458,6 +470,7 @@ public final class OritechFabricContent {
                         output.accept(ENERGY_PIPE_ITEM);
                         output.accept(ITEM_PIPE_ITEM);
                         output.accept(ITEM_PIPE_DUCT_ITEM);
+                        output.accept(PIPE_BOOSTER_ITEM);
                         output.accept(FLUID_PIPE_ITEM);
                         output.accept(PUMP_ITEM);
                         output.accept(POWERED_FURNACE_ITEM);
@@ -490,6 +503,9 @@ public final class OritechFabricContent {
         ItemStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> ContainerStorage.of(pipe.getAutomationInventory(), side),
                 ITEM_PIPE_TYPE);
+        EnergyStorage.SIDED.registerForBlockEntity(
+                (booster, side) -> booster.getEnergyStorage(),
+                PIPE_BOOSTER_TYPE);
         net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage.SIDED.registerForBlockEntity(
                 (pipe, side) -> pipe.getFluidStorage(),
                 FLUID_PIPE_TYPE);
