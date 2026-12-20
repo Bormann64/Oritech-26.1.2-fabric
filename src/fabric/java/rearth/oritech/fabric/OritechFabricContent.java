@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -21,9 +22,42 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.List;
+import java.util.function.Function;
 
 public final class OritechFabricContent {
     private OritechFabricContent() {}
+
+    private static ResourceKey<Block> blockKey(String path) {
+        return ResourceKey.create(Registries.BLOCK, OritechFabric.id(path));
+    }
+
+    private static ResourceKey<Item> itemKey(String path) {
+        return ResourceKey.create(Registries.ITEM, OritechFabric.id(path));
+    }
+
+    private static BlockBehaviour.Properties blockProperties(
+            String path, BlockBehaviour.Properties properties) {
+        return properties.setId(blockKey(path));
+    }
+
+    private static Item.Properties itemProperties(String path, Item.Properties properties) {
+        return properties.setId(itemKey(path));
+    }
+
+    private static <T extends Block> T registerBlock(
+            String path, Function<BlockBehaviour.Properties, T> factory,
+            BlockBehaviour.Properties properties) {
+        ResourceKey<Block> key = blockKey(path);
+        T block = factory.apply(properties.setId(key));
+        return Registry.register(BuiltInRegistries.BLOCK, key, block);
+    }
+
+    private static <T extends Item> T registerItem(
+            String path, Function<Item.Properties, T> factory, Item.Properties properties) {
+        ResourceKey<Item> key = itemKey(path);
+        T item = factory.apply(properties.setId(key));
+        return Registry.register(BuiltInRegistries.ITEM, key, item);
+    }
 
     private static final List<String> MATERIAL_ITEMS = List.of(
             "nickel_ingot",
@@ -113,8 +147,7 @@ public final class OritechFabricContent {
     public static final Block STILL_FUEL_BLOCK = OritechFabricFluids.block("fuel");
 
     private static Block registerResourceNodeBlock(String path) {
-        return Registry.register(BuiltInRegistries.BLOCK, OritechFabric.id(path),
-                new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK)));
+        return registerBlock(path, Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.BEDROCK));
     }
 
     public static final Block REDSTONE_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("redstone_resource_node");
@@ -140,100 +173,71 @@ public final class OritechFabricContent {
     public static final Block TUNGSTEN_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("tungsten_resource_node");
     public static final Block TITANIUM_RESOURCE_NODE_BLOCK = registerResourceNodeBlock("titanium_resource_node");
 
-    public static final Block URANITE_CRYSTAL_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("uranite_crystal"),
-            new AmethystClusterBlock(11, 6, BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
-                    .lightLevel(state -> 5)));
+    public static final Block URANITE_CRYSTAL_BLOCK = registerBlock("uranite_crystal",
+            properties -> new AmethystClusterBlock(11, 6, properties.lightLevel(state -> 5)),
+            BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER));
 
     // Oritech's original natural ore blocks. Their existing blockstates,
     // models and loot tables are kept in the shared resource tree.
-    public static final Block NICKEL_ORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("nickel_ore"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE)));
-    public static final Block DEEPSLATE_NICKEL_ORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_nickel_ore"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_IRON_ORE)));
-    public static final Block DEEPSLATE_PLATINUM_ORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_platinum_ore"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE)));
-    public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("endstone_platinum_ore"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE)));
-    public static final Block DEEPSLATE_URANIUM_ORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("deepslate_uranium_ore"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE)));
+    public static final Block NICKEL_ORE_BLOCK = registerBlock("nickel_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE));
+    public static final Block DEEPSLATE_NICKEL_ORE_BLOCK = registerBlock("deepslate_nickel_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_IRON_ORE));
+    public static final Block DEEPSLATE_PLATINUM_ORE_BLOCK = registerBlock("deepslate_platinum_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE));
+    public static final Block ENDSTONE_PLATINUM_ORE_BLOCK = registerBlock("endstone_platinum_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DIAMOND_ORE));
+    public static final Block DEEPSLATE_URANIUM_ORE_BLOCK = registerBlock("deepslate_uranium_ore", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE));
 
-    public static final Block PULVERIZER_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("pulverizer"),
-            new PulverizerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block PULVERIZER_BLOCK = registerBlock(
+            "pulverizer", PulverizerBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block BASIC_GENERATOR_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("basic_generator"),
-            new BasicGeneratorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block BASIC_GENERATOR_BLOCK = registerBlock(
+            "basic_generator", BasicGeneratorBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block ENERGY_PIPE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("energy_pipe"),
-            new EnergyPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
+    public static final Block ENERGY_PIPE_BLOCK = registerBlock(
+            "energy_pipe", EnergyPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
-    public static final Block ITEM_PIPE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("item_pipe"),
-            new ItemPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
+    public static final Block ITEM_PIPE_BLOCK = registerBlock(
+            "item_pipe", ItemPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
-    public static final Block FLUID_PIPE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("fluid_pipe"),
-            new FluidPipeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion()));
+    public static final Block FLUID_PIPE_BLOCK = registerBlock(
+            "fluid_pipe", FluidPipeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BARS).strength(1.0f, 2.0f).noOcclusion());
 
-    public static final Block PUMP_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("pump"),
-            new PumpBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block PUMP_BLOCK = registerBlock(
+            "pump", PumpBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block PUMP_TRUNK_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("pump_trunk"),
-            new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_CHAIN).noOcclusion()));
+    public static final Block PUMP_TRUNK_BLOCK = registerBlock(
+            "pump_trunk", Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_CHAIN).noOcclusion());
 
-    public static final Block POWERED_FURNACE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("powered_furnace"),
-            new PoweredFurnaceBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block POWERED_FURNACE_BLOCK = registerBlock(
+            "powered_furnace", PoweredFurnaceBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block FOUNDRY_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("foundry"),
-            new FoundryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block FOUNDRY_BLOCK = registerBlock(
+            "foundry", FoundryBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block ASSEMBLER_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("assembler"),
-            new AssemblerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block ASSEMBLER_BLOCK = registerBlock(
+            "assembler", AssemblerBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block TREE_CUTTER_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("tree_cutter"),
-            new TreeCutterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block TREE_CUTTER_BLOCK = registerBlock(
+            "tree_cutter", TreeCutterBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block CENTRIFUGE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("centrifuge"),
-            new CentrifugeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block CENTRIFUGE_BLOCK = registerBlock(
+            "centrifuge", CentrifugeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block BEDROCK_EXTRACTOR_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("bedrock_extractor"),
-            new BedrockExtractorBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block BEDROCK_EXTRACTOR_BLOCK = registerBlock(
+            "bedrock_extractor", BedrockExtractorBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block MACHINE_YIELD_ADDON_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("machine_yield_addon"),
-            new FabricMachineYieldAddonBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block MACHINE_YIELD_ADDON_BLOCK = registerBlock(
+            "machine_yield_addon", FabricMachineYieldAddonBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block MACHINE_CORE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("machine_core_1"),
-            new FabricMachineCoreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block MACHINE_CORE_BLOCK = registerBlock(
+            "machine_core_1", FabricMachineCoreBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block FRAGMENT_FORGE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("fragment_forge"),
-            new FragmentForgeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block FRAGMENT_FORGE_BLOCK = registerBlock(
+            "fragment_forge", FragmentForgeBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block REFINERY_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("refinery"),
-            new RefineryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block REFINERY_BLOCK = registerBlock(
+            "refinery", RefineryBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
-    public static final Block REFINERY_CHAMBER_MODULE_BLOCK = Registry.register(
-            BuiltInRegistries.BLOCK, OritechFabric.id("refinery_chamber_module"),
-            new RefineryChamberModuleBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+    public static final Block REFINERY_CHAMBER_MODULE_BLOCK = registerBlock(
+            "refinery_chamber_module", RefineryChamberModuleBlock::new, BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
 
     public static final BlockEntityType<PulverizerBlockEntity> PULVERIZER_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, OritechFabric.id("pulverizer"),
@@ -304,8 +308,8 @@ public final class OritechFabricContent {
             FabricBlockEntityTypeBuilder.create(RefineryChamberModuleBlockEntity::new, REFINERY_CHAMBER_MODULE_BLOCK).build());
 
     private static Item registerResourceNodeItem(String path, Block block) {
-        return Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path),
-                new BlockItem(block, new Item.Properties().useBlockDescriptionPrefix()));
+        return registerItem(path, properties -> new BlockItem(block, properties.useBlockDescriptionPrefix()),
+                new Item.Properties());
     }
     public static final Item REDSTONE_RESOURCE_NODE_ITEM = registerResourceNodeItem("redstone_resource_node", REDSTONE_RESOURCE_NODE_BLOCK);
     public static final Item LAPIS_RESOURCE_NODE_ITEM = registerResourceNodeItem("resource_node_lapis", LAPIS_RESOURCE_NODE_BLOCK);
@@ -318,9 +322,8 @@ public final class OritechFabricContent {
     public static final Item NICKEL_RESOURCE_NODE_ITEM = registerResourceNodeItem("nickel_resource_node", NICKEL_RESOURCE_NODE_BLOCK);
     public static final Item PLATINUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("platinum_resource_node", PLATINUM_RESOURCE_NODE_BLOCK);
     public static final Item URANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("uranium_resource_node", URANIUM_RESOURCE_NODE_BLOCK);
-    public static final Item URANITE_CRYSTAL_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("uranite_crystal"),
-            new BlockItem(URANITE_CRYSTAL_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item URANITE_CRYSTAL_ITEM = registerItem("uranite_crystal",
+            properties -> new BlockItem(URANITE_CRYSTAL_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
     public static final Item ALUMINUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("aluminum_resource_node", ALUMINUM_RESOURCE_NODE_BLOCK);
     public static final Item LEAD_RESOURCE_NODE_ITEM = registerResourceNodeItem("lead_resource_node", LEAD_RESOURCE_NODE_BLOCK);
@@ -332,89 +335,67 @@ public final class OritechFabricContent {
     public static final Item TUNGSTEN_RESOURCE_NODE_ITEM = registerResourceNodeItem("tungsten_resource_node", TUNGSTEN_RESOURCE_NODE_BLOCK);
     public static final Item TITANIUM_RESOURCE_NODE_ITEM = registerResourceNodeItem("titanium_resource_node", TITANIUM_RESOURCE_NODE_BLOCK);
 
-    public static final Item NICKEL_ORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("nickel_ore"),
-            new BlockItem(NICKEL_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
-    public static final Item DEEPSLATE_NICKEL_ORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_nickel_ore"),
-            new BlockItem(DEEPSLATE_NICKEL_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
-    public static final Item DEEPSLATE_PLATINUM_ORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_platinum_ore"),
-            new BlockItem(DEEPSLATE_PLATINUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
-    public static final Item ENDSTONE_PLATINUM_ORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("endstone_platinum_ore"),
-            new BlockItem(ENDSTONE_PLATINUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
-    public static final Item DEEPSLATE_URANIUM_ORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("deepslate_uranium_ore"),
-            new BlockItem(DEEPSLATE_URANIUM_ORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item NICKEL_ORE_ITEM = registerItem("nickel_ore",
+            properties -> new BlockItem(NICKEL_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item DEEPSLATE_NICKEL_ORE_ITEM = registerItem("deepslate_nickel_ore",
+            properties -> new BlockItem(DEEPSLATE_NICKEL_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item DEEPSLATE_PLATINUM_ORE_ITEM = registerItem("deepslate_platinum_ore",
+            properties -> new BlockItem(DEEPSLATE_PLATINUM_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item ENDSTONE_PLATINUM_ORE_ITEM = registerItem("endstone_platinum_ore",
+            properties -> new BlockItem(ENDSTONE_PLATINUM_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
+    public static final Item DEEPSLATE_URANIUM_ORE_ITEM = registerItem("deepslate_uranium_ore",
+            properties -> new BlockItem(DEEPSLATE_URANIUM_ORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
-    public static final Item PULVERIZER_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("pulverizer"),
-            new FabricGeoBlockItem(PULVERIZER_BLOCK, new Item.Properties(), "pulverizer"));
+    public static final Item PULVERIZER_ITEM = registerItem("pulverizer",
+            properties -> new FabricGeoBlockItem(PULVERIZER_BLOCK, properties, "pulverizer"), new Item.Properties());
 
-    public static final Item BASIC_GENERATOR_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("basic_generator"),
-            new FabricGeoBlockItem(BASIC_GENERATOR_BLOCK, new Item.Properties(), "basic_generator"));
+    public static final Item BASIC_GENERATOR_ITEM = registerItem("basic_generator",
+            properties -> new FabricGeoBlockItem(BASIC_GENERATOR_BLOCK, properties, "basic_generator"), new Item.Properties());
 
-    public static final Item ENERGY_PIPE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("energy_pipe"),
-            new BlockItem(ENERGY_PIPE_BLOCK, new Item.Properties()));
+    public static final Item ENERGY_PIPE_ITEM = registerItem("energy_pipe",
+            properties -> new BlockItem(ENERGY_PIPE_BLOCK, properties), new Item.Properties());
 
-    public static final Item ITEM_PIPE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("item_pipe"),
-            new BlockItem(ITEM_PIPE_BLOCK, new Item.Properties()));
+    public static final Item ITEM_PIPE_ITEM = registerItem("item_pipe",
+            properties -> new BlockItem(ITEM_PIPE_BLOCK, properties), new Item.Properties());
 
-    public static final Item FLUID_PIPE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("fluid_pipe"),
-            new BlockItem(FLUID_PIPE_BLOCK, new Item.Properties()));
+    public static final Item FLUID_PIPE_ITEM = registerItem("fluid_pipe",
+            properties -> new BlockItem(FLUID_PIPE_BLOCK, properties), new Item.Properties());
 
-    public static final Item PUMP_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("pump"),
-            new FabricGeoBlockItem(PUMP_BLOCK, new Item.Properties(), "pump"));
+    public static final Item PUMP_ITEM = registerItem("pump",
+            properties -> new FabricGeoBlockItem(PUMP_BLOCK, properties, "pump"), new Item.Properties());
 
-    public static final Item POWERED_FURNACE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("powered_furnace"),
-            new FabricGeoBlockItem(POWERED_FURNACE_BLOCK, new Item.Properties(), "powered_furnace"));
+    public static final Item POWERED_FURNACE_ITEM = registerItem("powered_furnace",
+            properties -> new FabricGeoBlockItem(POWERED_FURNACE_BLOCK, properties, "powered_furnace"), new Item.Properties());
 
-    public static final Item FOUNDRY_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("foundry"),
-            new FabricGeoBlockItem(FOUNDRY_BLOCK, new Item.Properties(), "foundry"));
+    public static final Item FOUNDRY_ITEM = registerItem("foundry",
+            properties -> new FabricGeoBlockItem(FOUNDRY_BLOCK, properties, "foundry"), new Item.Properties());
 
-    public static final Item ASSEMBLER_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("assembler"),
-            new FabricGeoBlockItem(ASSEMBLER_BLOCK, new Item.Properties(), "assembler"));
+    public static final Item ASSEMBLER_ITEM = registerItem("assembler",
+            properties -> new FabricGeoBlockItem(ASSEMBLER_BLOCK, properties, "assembler"), new Item.Properties());
 
-    public static final Item TREE_CUTTER_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("tree_cutter"),
-            new FabricGeoBlockItem(TREE_CUTTER_BLOCK, new Item.Properties(), "tree_cutter"));
+    public static final Item TREE_CUTTER_ITEM = registerItem("tree_cutter",
+            properties -> new FabricGeoBlockItem(TREE_CUTTER_BLOCK, properties, "tree_cutter"), new Item.Properties());
 
-    public static final Item CENTRIFUGE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("centrifuge"),
-            new FabricGeoBlockItem(CENTRIFUGE_BLOCK, new Item.Properties(), "centrifuge"));
+    public static final Item CENTRIFUGE_ITEM = registerItem("centrifuge",
+            properties -> new FabricGeoBlockItem(CENTRIFUGE_BLOCK, properties, "centrifuge"), new Item.Properties());
 
-    public static final Item BEDROCK_EXTRACTOR_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("bedrock_extractor"),
-            new FabricGeoBlockItem(BEDROCK_EXTRACTOR_BLOCK, new Item.Properties(), "bedrock_extractor"));
+    public static final Item BEDROCK_EXTRACTOR_ITEM = registerItem("bedrock_extractor",
+            properties -> new FabricGeoBlockItem(BEDROCK_EXTRACTOR_BLOCK, properties, "bedrock_extractor"), new Item.Properties());
 
-    public static final Item MACHINE_YIELD_ADDON_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("machine_yield_addon"),
-            new BlockItem(MACHINE_YIELD_ADDON_BLOCK, new Item.Properties()));
+    public static final Item MACHINE_YIELD_ADDON_ITEM = registerItem("machine_yield_addon",
+            properties -> new BlockItem(MACHINE_YIELD_ADDON_BLOCK, properties), new Item.Properties());
 
-    public static final Item MACHINE_CORE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("machine_core_1"),
-            new BlockItem(MACHINE_CORE_BLOCK, new Item.Properties().useBlockDescriptionPrefix()));
+    public static final Item MACHINE_CORE_ITEM = registerItem("machine_core_1",
+            properties -> new BlockItem(MACHINE_CORE_BLOCK, properties.useBlockDescriptionPrefix()), new Item.Properties());
 
-    public static final Item FRAGMENT_FORGE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("fragment_forge"),
-            new FabricGeoBlockItem(FRAGMENT_FORGE_BLOCK, new Item.Properties(), "fragment_forge"));
+    public static final Item FRAGMENT_FORGE_ITEM = registerItem("fragment_forge",
+            properties -> new FabricGeoBlockItem(FRAGMENT_FORGE_BLOCK, properties, "fragment_forge"), new Item.Properties());
 
-    public static final Item REFINERY_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("refinery"),
-            new FabricGeoBlockItem(REFINERY_BLOCK, new Item.Properties(), "refinery"));
+    public static final Item REFINERY_ITEM = registerItem("refinery",
+            properties -> new FabricGeoBlockItem(REFINERY_BLOCK, properties, "refinery"), new Item.Properties());
 
-    public static final Item REFINERY_CHAMBER_MODULE_ITEM = Registry.register(
-            BuiltInRegistries.ITEM, OritechFabric.id("refinery_chamber_module"),
-            new FabricGeoBlockItem(REFINERY_CHAMBER_MODULE_BLOCK, new Item.Properties(), "refinery_chamber_module"));
+    public static final Item REFINERY_CHAMBER_MODULE_ITEM = registerItem("refinery_chamber_module",
+            properties -> new FabricGeoBlockItem(REFINERY_CHAMBER_MODULE_BLOCK, properties, "refinery_chamber_module"), new Item.Properties());
 
     public static final CreativeModeTab COMPONENTS_TAB = Registry.register(
             BuiltInRegistries.CREATIVE_MODE_TAB, OritechFabric.id("component_group"),
@@ -483,7 +464,7 @@ public final class OritechFabricContent {
 
     public static void registerItems() {
         for (String path : MATERIAL_ITEMS) {
-            Registry.register(BuiltInRegistries.ITEM, OritechFabric.id(path), new Item(new Item.Properties()));
+            registerItem(path, Item::new, new Item.Properties());
         }
 
         // Hoppers and other Fabric Transfer API consumers can insert fuel/input

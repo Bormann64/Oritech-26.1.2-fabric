@@ -3,6 +3,8 @@ package rearth.oritech.fabric;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -58,17 +60,22 @@ public final class OritechFabricFluids {
 
         for (String path : PATHS) {
             FlowingFluid source = SOURCES.get(path);
+            ResourceKey<Block> blockKey = ResourceKey.create(
+                    Registries.BLOCK, OritechFabric.id("still_" + path + "_block"));
             Block block = Registry.register(
                     BuiltInRegistries.BLOCK,
-                    OritechFabric.id("still_" + path + "_block"),
-                    new LiquidBlock(source, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER))
+                    blockKey,
+                    new LiquidBlock(source, BlockBehaviour.Properties.ofFullCopy(Blocks.WATER).setId(blockKey))
             );
             BLOCKS.put(path, block);
 
+            ResourceKey<Item> bucketKey = ResourceKey.create(
+                    Registries.ITEM, OritechFabric.id("still_" + path + "_bucket"));
             Item bucket = Registry.register(
                     BuiltInRegistries.ITEM,
-                    OritechFabric.id("still_" + path + "_bucket"),
+                    bucketKey,
                     new BucketItem(source, new Item.Properties()
+                            .setId(bucketKey)
                             .craftRemainder(Items.BUCKET)
                             .stacksTo(1))
             );
