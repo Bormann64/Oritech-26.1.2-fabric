@@ -24,6 +24,14 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
     protected long storedEnergy;
     protected final long energyCapacity;
     protected boolean working;
+    private final FabricEnergyStorageAdapter energyStorage = new FabricEnergyStorageAdapter(
+            () -> storedEnergy,
+            value -> storedEnergy = value,
+            () -> energyCapacity,
+            this::getMaxEnergyInsertion,
+            this::getMaxEnergyExtraction,
+            this::setChanged
+    );
 
     private final AnimationController<FabricPoweredBlockEntity> animationController =
             new AnimationController<FabricPoweredBlockEntity>("machine", 0,
@@ -34,14 +42,35 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
         this.energyCapacity = energyCapacity;
     }
 
+    /**
+     * Maximum energy accepted by one sided Transfer API operation. Concrete
+     * machines override this to retain their original Oritech insertion rate.
+     */
+    protected long getMaxEnergyInsertion() {
+        return energyCapacity;
+    }
+
+    /**
+     * Powered machines are sinks; extraction is disabled unless a machine
+     * explicitly overrides this storage contract.
+     */
+    protected long getMaxEnergyExtraction() {
+        return 0L;
+    }
+
+    public FabricEnergyStorageAdapter getEnergyStorage() {
+        return energyStorage;
+    }
+
     @Override
     public long receiveEnergy(long maxReceive) {
-        if (maxReceive <= 0) return 0;
-        long accepted = Math.min(maxReceive, energyCapacity - storedEnergy);
-        if (accepted <= 0) return 0;
-        storedEnergy += accepted;
-        setChanged();
-        return accepted;
+        if (maxReceive <= 0) return 0L;
+        try (net.fabricmc.fabric.api.transfer.v1.transaction.Transaction transaction =
+                     net.fabricmc.fabric.api.transfer.v1.transaction.Transaction.openOuter()) {
+            long inserted = energyStorage.insert(maxReceive, transaction);
+            if (inserted > 0L) transaction.commit();
+            return inserted;
+        }
     }
 
     public long getStoredEnergy() {
