@@ -86,6 +86,8 @@ import rearth.oritech.fabric.OritechFabricConfig;
 import rearth.oritech.fabric.ItemPipeBlock;
 import rearth.oritech.fabric.ItemPipeBlockEntity;
 import rearth.oritech.fabric.ItemFilterBlock;
+import rearth.oritech.fabric.SmartSplitterBlock;
+import rearth.oritech.fabric.SmartSplitterBlockEntity;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
@@ -714,6 +716,198 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(unsupported == InteractionResult.PASS
                         && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
                 "Paint cartridges must pass through on blocks without the shared paintable state property");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterClosedSideBecomesInputOnlyAfterRootTransactionCommit(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        Storage<ItemVariant> north = splitter.getStorage(Direction.NORTH);
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(north.insert(diamonds, 3, transaction) == 3,
+                    "A CLOSED horizontal side must accept an insertion");
+            helper.assertTrue(splitter.hasPendingInputSide(Direction.NORTH),
+                    "Insertion through CLOSED must be staged in the transaction journal");
+            helper.assertTrue(helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                            == SmartSplitterBlock.SideMode.CLOSED,
+                    "The blockstate must remain CLOSED before the root transaction commits");
+            transaction.commit();
+        }
+
+        helper.assertTrue(helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                        == SmartSplitterBlock.SideMode.INPUT
+                        && !splitter.hasPendingInputSide(Direction.NORTH),
+                "Root commit must apply INPUT and clear the pending input-side journal");
+        helper.assertTrue(splitter.getStoredStack().getCount() == 3,
+                "Committed insertion must store all three diamonds");
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(north.insert(diamonds, 2, transaction) == 2,
+                    "A side already marked INPUT must continue to accept matching items");
+            helper.assertTrue(splitter.getStoredStack().getCount() == 5,
+                    "The uncommitted storage view must include the staged insertion");
+            // Deliberately do not commit: closing the transaction must roll everything back.
+        }
+
+        helper.assertTrue(splitter.getStoredStack().getCount() == 3
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                                == SmartSplitterBlock.SideMode.INPUT,
+                "Rollback must restore the inventory and keep the previously committed INPUT state");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterRollbackLeavesClosedSideClosedAndDoesNotStoreItems(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+        Storage<ItemVariant> west = splitter.getStorage(Direction.WEST);
+        ItemVariant iron = ItemVariant.of(new ItemStack(Items.IRON_INGOT));
+
+        try (Transaction outer = Transaction.openOuter()) {
+            helper.assertTrue(west.insert(iron, 4, outer) == 4,
+                    "A CLOSED side must stage insertion in an outer transaction");
+            try (Transaction nested = outer.openNested()) {
+                helper.assertTrue(west.insert(iron, 2, nested) == 2,
+                        "A nested transaction must see the parent insertion");
+                // Nested transaction is intentionally rolled back.
+            }
+            helper.assertTrue(splitter.getStoredStack().getCount() == 4,
+                    "Nested rollback must restore the parent transaction's four items");
+            // Outer transaction is intentionally rolled back too.
+        }
+
+        helper.assertTrue(splitter.getStoredStack().isEmpty()
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.WEST)
+                                == SmartSplitterBlock.SideMode.CLOSED
+                        && !splitter.hasPendingInputSide(Direction.WEST),
+                "Root rollback must restore inventory and pending side state without changing CLOSED to INPUT");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterHorizontalExtractionProbeConfiguresOutputEvenWhenEmpty(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
+        BlockPos pos = helper.absolutePos(localPos);
+        SmartSplitterBlockEntity splitter = helper.getBlockEntity(localPos, SmartSplitterBlockEntity.class);
+
+        ItemVariant emptyProbe = splitter.getStorage(Direction.NORTH).getResource();
+        helper.assertTrue(emptyProbe.isBlank()
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                                == SmartSplitterBlock.SideMode.OUTPUT,
+                "A horizontal extraction probe must configure OUTPUT even while the slot is empty");
+
+        splitter.getStorage(Direction.UP).getResource();
+        helper.assertTrue(helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.NORTH)
+                        == SmartSplitterBlock.SideMode.OUTPUT
+                        && helper.getLevel().getBlockState(pos).getValue(SmartSplitterBlock.EAST)
+                                == SmartSplitterBlock.SideMode.CLOSED,
+                "An unsided vertical extraction probe must not configure any horizontal output");
+
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(splitter.getStorage(Direction.NORTH).insert(diamonds, 1, transaction) == 0,
+                    "An OUTPUT side must reject insertion even though extraction is currently empty");
+            transaction.commit();
+        }
+        helper.assertTrue(splitter.getStoredStack().isEmpty(),
+                "Rejected output-side insertion must leave the one-slot inventory empty");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartSplitterStrictReservationsRebalanceAndRoundRobinRollsBackCursor(GameTestHelper helper) {
+        BlockPos strictLocalPos = new BlockPos(1, 1, 1);
+        BlockState strictState = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                .setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.EAST, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.SOUTH, SmartSplitterBlock.SideMode.OUTPUT);
+        helper.setBlock(strictLocalPos, strictState);
+        SmartSplitterBlockEntity strict = helper.getBlockEntity(strictLocalPos, SmartSplitterBlockEntity.class);
+        Storage<ItemVariant> unsided = strict.getStorage(null);
+        ItemVariant diamonds = ItemVariant.of(new ItemStack(Items.DIAMOND));
+
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(unsided.insert(diamonds, 10, transaction) == 10,
+                    "The unsided inventory API must accept one item resource");
+            transaction.commit();
+        }
+        helper.assertTrue(strict.getReservation(Direction.NORTH) == 4
+                        && strict.getReservation(Direction.EAST) == 3
+                        && strict.getReservation(Direction.SOUTH) == 3,
+                "Strict mode must split ten items evenly and allocate its first remainder NORTH");
+        helper.assertTrue(strict.getStoredStack().getCount() == 10,
+                "Strict reservations must not duplicate or consume stored items");
+
+        BlockPos strictPos = helper.absolutePos(strictLocalPos);
+        helper.getLevel().setBlock(strictPos,
+                strict.getBlockState().setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.CLOSED),
+                Block.UPDATE_ALL);
+        strict.onOutputConfigurationChanged();
+        helper.assertTrue(strict.getReservation(Direction.NORTH) == 0
+                        && strict.getReservation(Direction.EAST) == 5
+                        && strict.getReservation(Direction.SOUTH) == 5,
+                "Changing the output set must rebalance all stored items across the remaining outputs");
+
+        BlockPos rrLocalPos = new BlockPos(4, 1, 1);
+        BlockState rrState = OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
+                .setValue(SmartSplitterBlock.NORTH, SmartSplitterBlock.SideMode.OUTPUT)
+                .setValue(SmartSplitterBlock.EAST, SmartSplitterBlock.SideMode.OUTPUT);
+        helper.setBlock(rrLocalPos, rrState);
+        SmartSplitterBlockEntity roundRobin = helper.getBlockEntity(rrLocalPos, SmartSplitterBlockEntity.class);
+        roundRobin.cycleMode(); // OVERFLOW
+        roundRobin.cycleMode(); // ROUND_ROBIN
+        Storage<ItemVariant> rrUnslotted = roundRobin.getStorage(null);
+        try (Transaction transaction = Transaction.openOuter()) {
+            helper.assertTrue(rrUnslotted.insert(diamonds, 3, transaction) == 3,
+                    "Round Robin mode must accept items without assigning strict reservations");
+            transaction.commit();
+        }
+
+        helper.assertTrue(roundRobin.getReservation(Direction.NORTH) == 0
+                        && roundRobin.getReservation(Direction.EAST) == 0
+                        && roundRobin.getRoundRobinCursor() == 0,
+                "Round Robin must begin with NORTH and must not create per-output quantity reservations");
+
+        Storage<ItemVariant> north = roundRobin.getStorage(Direction.NORTH);
+        try (Transaction simulated = Transaction.openOuter()) {
+            helper.assertTrue(north.extract(diamonds, 1, simulated) == 1,
+                    "The currently selected Round Robin output may simulate one extraction");
+            // Rollback simulates a downstream rejection.
+        }
+        helper.assertTrue(roundRobin.getStoredStack().getCount() == 3
+                        && roundRobin.getRoundRobinCursor() == 0,
+                "A rolled-back extraction must restore both inventory and Round Robin cursor");
+
+        try (Transaction committed = Transaction.openOuter()) {
+            helper.assertTrue(north.extract(diamonds, 1, committed) == 1,
+                    "NORTH must extract the first committed Round Robin turn");
+            committed.commit();
+        }
+        helper.assertTrue(roundRobin.getStoredStack().getCount() == 2
+                        && roundRobin.getRoundRobinCursor() == 1,
+                "A committed NORTH extraction must advance the Round Robin cursor to EAST");
+
+        try (Transaction blocked = Transaction.openOuter()) {
+            helper.assertTrue(north.extract(diamonds, 1, blocked) == 0,
+                    "NORTH must not extract again while EAST owns the Round Robin turn");
+            blocked.commit();
+        }
+        try (Transaction committed = Transaction.openOuter()) {
+            helper.assertTrue(roundRobin.getStorage(Direction.EAST).extract(diamonds, 1, committed) == 1,
+                    "EAST must extract the next Round Robin turn");
+            committed.commit();
+        }
+        helper.assertTrue(roundRobin.getStoredStack().getCount() == 1
+                        && roundRobin.getRoundRobinCursor() == 0,
+                "A committed EAST extraction must advance the cursor back to NORTH");
         helper.succeed();
     }
 
