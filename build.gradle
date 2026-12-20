@@ -116,8 +116,9 @@ tasks.withType(ProcessResources).configureEach {
                 || resourcePath.startsWith('data/minecraft/advancement/oritech/')) {
             return true
         }
-        if (resourcePath.startsWith('data/oritech/recipe/')) {
-            String recipePath = resourcePath.substring('data/oritech/recipe/'.length())
+        int recipeMarker = resourcePath.indexOf('oritech/recipe/')
+        if (recipeMarker >= 0) {
+            String recipePath = resourcePath.substring(recipeMarker + 'oritech/recipe/'.length())
             return !(recipePath.startsWith('foundry/')
                     || recipePath.startsWith('assembler/')
                     || recipePath.startsWith('pulverizer/')
