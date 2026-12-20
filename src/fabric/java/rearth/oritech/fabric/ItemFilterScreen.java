@@ -152,8 +152,10 @@ public final class ItemFilterScreen extends AbstractContainerScreen<ItemFilterMe
     @Override
     protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         // The original screen has a panel title but no vanilla "Inventory" label.
+        // AbstractContainerScreen has already translated the label layer to
+        // the panel origin, so use panel-local coordinates here.
         graphics.text(Minecraft.getInstance().font, panelTitle,
-                leftPos + 8, topPos + 6, DARK_TEXT, false);
+                8, 6, DARK_TEXT, false);
     }
 
     @Override
