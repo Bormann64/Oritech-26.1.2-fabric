@@ -451,19 +451,10 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                     throw new AssertionError("Transparent Item Pipe visual scene is missing an inventory or source interface");
                 }
 
-                ItemPipeConnectionBlock transparentInterface =
-                        (ItemPipeConnectionBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK;
-                if (!transparentInterface.toggleExtractSide(level, sourcePipePos, Direction.WEST)) {
-                    throw new AssertionError("Could not set the transparent source interface to EXTRACT");
-                }
-                source.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
-                long cycleTime = Math.floorMod(sourcePipePos.hashCode(),
-                        ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS);
-                sourcePipe.serverTick(level, cycleTime);
-
-                if (!source.getItem(0).isEmpty() || destination.getItem(0).getCount() != 8) {
-                    throw new AssertionError("The real pipe transaction did not deliver eight iron ingots");
-                }
+                // Return the fully placed scene first. The client must receive the
+                // chunk's block states and BlockEntities before the server emits the
+                // one-shot visual payload, otherwise the client receiver can race the
+                // chunk update and legitimately discard a payload for an unknown BE.
                 return new BlockPos[] { sourceMachine, sourcePipePos, destinationPipePos, destinationMachine };
             });
 
@@ -477,6 +468,37 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 client.player.setOldPosAndRot();
             });
             context.waitTicks(10);
+            context.runOnClient(client -> {
+                if (client.level == null
+                        || !client.level.getBlockState(positions[1]).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)
+                        || !(client.level.getBlockEntity(positions[1]) instanceof ItemPipeBlockEntity)) {
+                    throw new AssertionError("Transparent pipe interface BlockEntity was not synchronized before transfer");
+                }
+            });
+            pipeScene.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                ServerLevel level = (ServerLevel) player.level();
+                if (!(level.getBlockEntity(positions[0]) instanceof BarrelBlockEntity source)
+                        || !(level.getBlockEntity(positions[3]) instanceof BarrelBlockEntity destination)
+                        || !(level.getBlockEntity(positions[1]) instanceof ItemPipeBlockEntity sourcePipe)) {
+                    throw new AssertionError("Transparent Item Pipe visual scene lost an inventory or source interface");
+                }
+                ItemPipeConnectionBlock transparentInterface =
+                        (ItemPipeConnectionBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK;
+                if (!transparentInterface.toggleExtractSide(level, positions[1], Direction.WEST)) {
+                    throw new AssertionError("Could not set the transparent source interface to EXTRACT");
+                }
+                source.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+                long cycleTime = Math.floorMod(positions[1].hashCode(),
+                        ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS);
+                sourcePipe.serverTick(level, cycleTime);
+                if (!source.getItem(0).isEmpty() || destination.getItem(0).getCount() != 8) {
+                    throw new AssertionError("The real pipe transaction did not deliver eight iron ingots");
+                }
+                return null;
+            });
+            context.waitTicks(2);
             context.runOnClient(client -> {
                 if (client.level == null) throw new AssertionError("Client level is unavailable for pipe visual validation");
                 if (!client.level.getBlockState(positions[1]).is(
