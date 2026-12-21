@@ -730,32 +730,48 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     public void allOriginalPaintCartridgesRecolorConnectedYieldAddonThroughMachineCore(GameTestHelper helper) {
         BlockPos forgeLocalPos = new BlockPos(1, 1, 1);
         BlockPos addonLocalPos = forgeLocalPos.offset(2, 0, 0);
-        BlockPos coreLocalPos = forgeLocalPos.above();
-
         helper.setBlock(forgeLocalPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
         helper.setBlock(addonLocalPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
                 .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
-        helper.setBlock(coreLocalPos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState()
-                .setValue(FabricMachineCoreBlock.USED, true));
 
         BlockPos forgePos = helper.absolutePos(forgeLocalPos);
         BlockPos addonPos = helper.absolutePos(addonLocalPos);
-        BlockPos corePos = helper.absolutePos(coreLocalPos);
         FragmentForgeBlockEntity forge = helper.getBlockEntity(forgeLocalPos, FragmentForgeBlockEntity.class);
-        FabricMachineCoreBlockEntity core = helper.getBlockEntity(coreLocalPos, FabricMachineCoreBlockEntity.class);
-        forge.refreshYieldAddons(null);
-        core.setControllerPos(forgePos);
+        List<BlockPos> requiredCorePositions = forge.getRequiredCorePositions();
+        helper.assertTrue(requiredCorePositions.size() == 7,
+                "Fragment Forge must expose exactly seven orientation-adjusted core positions");
 
-        helper.assertTrue(forge.getConnectedPaintableAddons().equals(List.of(addonPos))
-                        && core.getControllerPos().equals(forgePos),
-                "The test must use the Fragment Forge's persisted controller-to-addon and core-to-controller links");
-        helper.assertTrue(helper.getBlockEntity(addonLocalPos, rearth.oritech.fabric.FabricMachineYieldAddonBlockEntity.class)
-                        .getControllerPos().equals(forgePos),
-                "The yield addon must point back to the owning Fragment Forge");
+        for (BlockPos corePos : requiredCorePositions) {
+            helper.getLevel().setBlockAndUpdate(corePos,
+                    OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        helper.assertTrue(forge.assembleMultiblock(helper.getLevel()),
+                "Fragment Forge must assemble through its normal seven-core lifecycle");
+        helper.assertTrue(helper.getBlockState(forgeLocalPos).getValue(FragmentForgeBlock.ASSEMBLED),
+                "Fragment Forge must enter its assembled state after linking all seven cores");
+
+        BlockPos interactionCorePos = forgePos.above();
+        helper.assertTrue(requiredCorePositions.contains(interactionCorePos),
+                "The interaction target must be one of the seven assembled cores");
+        for (BlockPos corePos : requiredCorePositions) {
+            BlockState state = helper.getLevel().getBlockState(corePos);
+            FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(corePos);
+            helper.assertTrue(state.getValue(FabricMachineCoreBlock.USED)
+                            && core != null && core.getControllerPos().equals(forgePos),
+                    "Every assembled core must be marked USED and persist its owning Fragment Forge position");
+        }
+
+        helper.assertTrue(forge.getConnectedPaintableAddons().equals(List.of(addonPos)),
+                "The assembled Fragment Forge must discover its connected paintable Yield Addon");
+        FabricMachineYieldAddonBlockEntity addon = helper.getBlockEntity(
+                addonLocalPos, FabricMachineYieldAddonBlockEntity.class);
+        helper.assertTrue(addon.getControllerPos().equals(forgePos)
+                        && helper.getBlockState(addonLocalPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED),
+                "Assembly must persist the addon-to-controller link and mark the addon as used");
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setPos(corePos.getX() + 0.5, corePos.getY() + 0.5, corePos.getZ() + 0.5);
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(corePos), Direction.UP, corePos, false);
+        player.setPos(interactionCorePos.getX() + 0.5, interactionCorePos.getY() + 0.5, interactionCorePos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
         Item[] paints = {
                 OritechFabricContent.ORANGE_PAINT_ITEM,
                 OritechFabricContent.DIAMOND_PAINT_ITEM,
@@ -771,17 +787,19 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         for (int i = 0; i < paints.length; i++) {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
-            InteractionResult applied = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            InteractionResult applied = paints[i].useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
             helper.assertTrue(applied == InteractionResult.SUCCESS
                             && helper.getLevel().getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) == variants[i]
                             && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
-                    "Painting through the used Machine Core must recolor its connected yield addon and consume one cartridge");
+                    "Painting through an assembled Machine Core must recolor the connected addon and consume one cartridge");
 
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
-            InteractionResult sameColor = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            InteractionResult sameColor = paints[i].useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
             helper.assertTrue(sameColor == InteractionResult.PASS
                             && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
-                    "Reapplying the current color through the Machine Core must pass without consuming a cartridge");
+                    "Reapplying the current color through the assembled core must pass without consuming a cartridge");
         }
         helper.succeed();
     }

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import java.util.List;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -382,7 +383,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                                     + direction.getName() + " side");
                         }
                     });
-                    context.waitTicks(3);
+                    context.waitTicks(10);
                     context.runOnClient(minecraft -> {
                         if (minecraft.level == null) {
                             throw new AssertionError("Client level is unavailable during Smart Splitter side render");
@@ -423,10 +424,9 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             context.waitTicks(3);
             singleplayer.getClientLevel().waitForChunksRender();
 
-            // Build a real Fragment Forge -> Machine Core -> Yield Addon relationship.
-            // Every screenshot below is produced by using the original cartridge on the invisible used core.
+            // Build the real seven-core Fragment Forge structure through its normal assembly lifecycle.
             BlockPos forgePos = modelPos.west(2);
-            BlockPos corePos = forgePos.above();
+            BlockPos interactionCorePos = forgePos.above();
             BlockPos addonPos = modelPos;
             singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().stream()
@@ -434,17 +434,27 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
                 ServerLevel level = (ServerLevel) player.level();
                 level.setBlockAndUpdate(forgePos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
-                level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState()
-                        .setValue(FabricMachineCoreBlock.USED, true));
                 level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
                         .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
                         .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
                 FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
-                FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) level.getBlockEntity(corePos);
-                forge.refreshYieldAddons(null);
-                core.setControllerPos(forgePos);
+                List<BlockPos> requiredCorePositions = forge.getRequiredCorePositions();
+                if (requiredCorePositions.size() != 7) {
+                    throw new AssertionError("Fragment Forge did not expose exactly seven core positions");
+                }
+                for (BlockPos corePos : requiredCorePositions) {
+                    level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+                }
+                if (!forge.assembleMultiblock(level)) {
+                    throw new AssertionError("Fragment Forge did not assemble its seven-core visual test structure");
+                }
+                FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) level.getBlockEntity(interactionCorePos);
+                if (core == null || !core.getControllerPos().equals(forgePos)
+                        || !level.getBlockState(interactionCorePos).getValue(FabricMachineCoreBlock.USED)) {
+                    throw new AssertionError("The assembled Machine Core did not receive its persisted controller link");
+                }
                 if (!forge.getConnectedPaintableAddons().contains(addonPos)) {
-                    throw new AssertionError("Fragment Forge did not discover the visual test's connected yield addon");
+                    throw new AssertionError("Fragment Forge did not discover the connected Yield Addon");
                 }
                 return null;
             });
@@ -482,7 +492,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                     }
                     return null;
                 });
-                context.waitTicks(3);
+                context.waitTicks(6);
                 context.runOnClient(minecraft -> {
                     if (minecraft.level == null) {
                         throw new AssertionError("Client level is unavailable during machine yield addon render");

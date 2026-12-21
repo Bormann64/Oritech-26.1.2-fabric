@@ -104,6 +104,17 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
         return false;
     }
 
+    /**
+     * Returns the seven world positions occupied by this Fragment Forge's machine cores.
+     * The same facing transform is used by placeNextCore() and assembleMultiblock().
+     */
+    public List<BlockPos> getRequiredCorePositions() {
+        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        return CORE_POSITIONS.stream()
+                .map(offset -> worldPosition.offset(rotatePosition(offset, facing)))
+                .toList();
+    }
+
     public boolean assembleMultiblock(ServerLevel serverLevel) {
         if (getBlockState().getValue(FragmentForgeBlock.ASSEMBLED)) return true;
         Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
