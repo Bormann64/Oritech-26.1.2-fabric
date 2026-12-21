@@ -503,8 +503,8 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             });
             int previousFrameAge = 0;
             int frameNumber = 1;
-            // Capture the item before it enters the opaque destination inventory.
-            for (int frameAge : new int[] { 6, 9, 12, 15 }) {
+            // Capture the item across the full transparent route before destination delivery.
+            for (int frameAge : new int[] { 6, 8, 10, 12 }) {
                 context.waitTicks(frameAge - previousFrameAge);
                 previousFrameAge = frameAge;
                 context.runOnClient(client -> {
