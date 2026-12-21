@@ -904,8 +904,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
 
         for (int i = 0; i < requiredCores.size(); i++) {
-            InteractionResult result = OritechFabricContent.FOUNDRY_BLOCK.useWithoutItem(
-                    helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos, player, hit);
+            InteractionResult result = helper.getLevel().getBlockState(foundryPos)
+                    .useWithoutItem(helper.getLevel(), player, hit);
             helper.assertTrue(result == InteractionResult.SUCCESS
                             && helper.getLevel().getBlockState(requiredCores.get(i)).getBlock()
                             == OritechFabricContent.MACHINE_CORE_BLOCK
@@ -917,8 +917,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
                 "The third core placement must empty the consumed main-hand stack");
-        InteractionResult assembled = OritechFabricContent.FOUNDRY_BLOCK.useWithoutItem(
-                helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos, player, hit);
+        InteractionResult assembled = helper.getLevel().getBlockState(foundryPos)
+                .useWithoutItem(helper.getLevel(), player, hit);
         helper.assertTrue(assembled == InteractionResult.SUCCESS
                         && helper.getLevel().getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
                         && foundry.getConnectedCorePositions().equals(requiredCores),
