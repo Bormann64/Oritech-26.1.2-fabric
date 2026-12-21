@@ -48,6 +48,26 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
 
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && state.getValue(USED)
+                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
+            core.notifyControllerCoreBroken();
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
+                                  net.minecraft.world.level.Explosion explosion,
+                                  java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
+        if (state.getValue(USED)
+                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
+            core.notifyControllerCoreBroken();
+        }
+        super.onExplosionHit(state, level, pos, explosion, onHit);
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (state.getBlock() != newState.getBlock() && !level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {

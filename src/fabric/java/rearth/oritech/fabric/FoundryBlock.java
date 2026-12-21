@@ -106,6 +106,24 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
+            foundry.onControllerBroken();
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
+                                  net.minecraft.world.level.Explosion explosion,
+                                  java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
+        if (level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
+            foundry.onControllerBroken();
+        }
+        super.onExplosionHit(state, level, pos, explosion, onHit);
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (state.getBlock() != newState.getBlock() && !level.isClientSide()
                 && level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {

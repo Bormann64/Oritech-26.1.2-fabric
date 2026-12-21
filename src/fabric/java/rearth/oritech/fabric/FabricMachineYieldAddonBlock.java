@@ -117,6 +117,21 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
         return super.playerWillDestroy(level, pos, state, player);
     }
 
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (state.getBlock() != newState.getBlock() && !level.isClientSide()
+                && state.getValue(ADDON_USED)
+                && level.getBlockEntity(pos) instanceof FabricMachineYieldAddonBlockEntity addon) {
+            BlockPos controllerPos = addon.getControllerPos();
+            if (level.getBlockEntity(controllerPos) instanceof FragmentForgeBlockEntity forge) {
+                forge.refreshYieldAddons(pos);
+            } else if (level.getBlockEntity(controllerPos) instanceof FoundryBlockEntity foundry) {
+                foundry.refreshYieldAddons(pos);
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
     private static BlockPos rotateOffset(Vec3iOffset offset, Direction facing) {
         return switch (facing) {
             case NORTH -> new BlockPos(offset.z(), offset.y(), offset.x());

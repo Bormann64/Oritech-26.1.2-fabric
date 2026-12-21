@@ -97,6 +97,7 @@ import rearth.oritech.fabric.FabricMachineYieldAddonBlockEntity;
 import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
 import rearth.oritech.fabric.FragmentForgeBlockEntity;
 import rearth.oritech.fabric.FragmentForgeBlock;
+import rearth.oritech.fabric.FoundryBlock;
 import rearth.oritech.fabric.FoundryBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
@@ -895,6 +896,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockPos foundryPos = helper.absolutePos(localPos);
         FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
         List<BlockPos> cores = foundry.getRequiredCorePositions();
+        ItemStack unassembledInput = new ItemStack(Items.DIAMOND);
+        helper.assertTrue(!foundry.insertInput(helper.getLevel(), unassembledInput)
+                        && unassembledInput.getCount() == 1
+                        && !foundry.getAutomationInventory().canPlaceItem(0, unassembledInput),
+                "An unassembled Foundry must reject manual and automated recipe inputs");
 
         for (int i = 0; i < cores.size() - 1; i++) {
             helper.getLevel().setBlockAndUpdate(cores.get(i), OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
@@ -918,6 +924,10 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                         && helper.getBlockState(localPos).getValue(FoundryBlock.ASSEMBLED)
                         && foundry.getConnectedCorePositions().equals(cores),
                 "Adding the final core must allow complete Foundry assembly");
+        helper.assertTrue(foundry.insertInput(helper.getLevel(), unassembledInput)
+                        && unassembledInput.isEmpty()
+                        && foundry.getAutomationInventory().canPlaceItem(0, new ItemStack(Items.IRON_INGOT)),
+                "An assembled Foundry must accept manual and automated recipe inputs");
         helper.succeed();
     }
 
