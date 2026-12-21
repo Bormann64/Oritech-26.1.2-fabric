@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -34,16 +33,6 @@ public final class FabricItemPipeTransferRenderer implements
     @Override
     public boolean shouldRenderOffScreen() {
         return true;
-    }
-
-    /**
-     * A travelling item can be anywhere along the connected pipe network, not
-     * just inside the source interface block. Match the original NeoForge
-     * renderer's unbounded render region so distant path segments are not culled.
-     */
-    @Override
-    public AABB getRenderBoundingBox(ItemPipeBlockEntity blockEntity) {
-        return AABB.INFINITE;
     }
 
     @Override
