@@ -334,7 +334,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         ServerLevel level = (ServerLevel) player.level();
                         BlockState state = SmartSplitterBlock.setSideMode(
                                 OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
-                                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK),
+                                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE),
                                 direction,
                                 sideMode);
                         level.setBlockAndUpdate(modelPos, state);
@@ -438,7 +438,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         .setValue(FabricMachineCoreBlock.USED, true));
                 level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
                         .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
-                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE));
+                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
                 FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
                 FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) level.getBlockEntity(corePos);
                 forge.refreshYieldAddons(null);
