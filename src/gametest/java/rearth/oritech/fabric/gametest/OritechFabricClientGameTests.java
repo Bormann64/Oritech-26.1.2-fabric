@@ -413,7 +413,13 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             BlockPos[] positions = pipeScene.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 ServerLevel level = (ServerLevel) player.level();
-                BlockPos sourceMachine = player.blockPosition().offset(-4, 0, 0);
+                BlockPos playerPosition = player.blockPosition();
+                int chunkBaseX = Math.floorDiv(playerPosition.getX(), 16) * 16;
+                int chunkBaseZ = Math.floorDiv(playerPosition.getZ(), 16) * 16;
+                // Keep the entire pipe scene in the player's currently tracked chunk
+                // so the chunk-tracking payload is delivered during this same test tick.
+                BlockPos sourceMachine = new BlockPos(
+                        chunkBaseX + 2, playerPosition.getY(), chunkBaseZ + 2);
                 BlockPos sourcePipePos = sourceMachine.east();
                 BlockPos firstMiddlePipe = sourceMachine.offset(2, 0, 0);
                 BlockPos secondMiddlePipe = sourceMachine.offset(3, 0, 0);
