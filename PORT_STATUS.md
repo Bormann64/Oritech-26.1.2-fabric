@@ -1,5 +1,11 @@
 # Oritech → Fabric 26.1.2 — контрольная точка
 
+
+> **Работа после последней полной зелёной контрольной точки (в процессе):**  
+> Кодовый этап Big Solar Panel visual coverage начат на HEAD `8998385763d762bfd4bbcb69b980fe714190cbd2`. Кодовый коммит `4ec9daaac39489a2f2724bc888308a4a9e8c113b` добавляет в настоящий Fabric Client GameTest три кадра исходной GeckoLib-модели: packaged, daylight/assembled и folded/night. Коммит `8998385763d762bfd4bbcb69b980fe714190cbd2` добавляет обязательную проверку существования всех трёх PNG в CI. Оригинальная NeoForge-модель: `src/main/resources/assets/oritech/geckolib/models/block/models/big_solar_panel.geo.json`; анимации `deploy`, `packaged`, `unfold`, `fold`, `idle` находятся в `src/main/resources/assets/oritech/geckolib/animations/block/models/big_solar_panel.animation.json`. Fabric использует общий исходный geo/texture/animation asset и зарегистрированный GeckoLib renderer.  
+> **CI:** Actions [#50736348142](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50736348142) для HEAD `8998385` создан, но на момент записи остаётся `queued`; build job ещё не стартовал. Сборка, GameTests, Client Runtime и визуальные PNG для этого этапа пока **не подтверждены**. Не считать этап завершённым.  
+> **Следующий точный шаг:** дождаться выполнения Actions #50736348142; при падении извлечь конкретную ошибку и исправить. При успехе скачать `oritech-fabric-client-visual`, открыть и визуально проанализировать три Big Solar Panel PNG; проверить, что packaged действительно сложен, daylight развёрнут, folded сложен. Затем записать фактические числа GameTests, runtime-результаты, renderer llvmpipe и артефакт в этот файл. Если runner остаётся queued, зафиксировать инфраструктурное ограничение без объявления тестов успешными.
+
 **Снимок состояния:** 21 декабря 2026 г. (проверен Actions #455)  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
