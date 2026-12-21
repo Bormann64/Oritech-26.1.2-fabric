@@ -404,6 +404,21 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                     publishScreenshot(context.takeScreenshot(frameName), frameName);
                 }
             }
+            // Earlier solar-panel coverage deliberately leaves the world at night.
+            // Reset the scene to a fixed clear noon so all nine paint variants are visually comparable.
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                ServerLevel level = (ServerLevel) player.level();
+                var source = server.createCommandSourceStack().withLevel(level);
+                server.getCommands().performPrefixedCommand(source, "time set 6000");
+                server.getCommands().performPrefixedCommand(source, "weather clear");
+                return null;
+            });
+            context.waitTicks(3);
+            singleplayer.getClientLevel().waitForChunksRender();
+
             // Render every upstream machine-yield-addon color model in the same real client scene.
             // The blockstate JSON selects one of the shared, original nine colored model variants.
             for (FabricPaintableBlock.ColorVariant variant : FabricPaintableBlock.ColorVariant.values()) {
