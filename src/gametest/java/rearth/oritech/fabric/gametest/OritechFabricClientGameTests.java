@@ -334,7 +334,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         ServerLevel level = (ServerLevel) player.level();
                         BlockState state = SmartSplitterBlock.setSideMode(
                                 OritechFabricContent.SMART_SPLITTER_BLOCK.defaultBlockState()
-                                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE),
+                                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK),
                                 direction,
                                 sideMode);
                         level.setBlockAndUpdate(modelPos, state);

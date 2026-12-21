@@ -734,7 +734,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.setBlock(forgeLocalPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
         helper.setBlock(addonLocalPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
-                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE));
+                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
         helper.setBlock(coreLocalPos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState()
                 .setValue(FabricMachineCoreBlock.USED, true));
 
