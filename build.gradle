@@ -11,6 +11,12 @@ base {
 }
 
 repositories {
+    // Google-hosted Maven Central mirror reduces CI failures when the canonical
+    // repo.maven.apache.org endpoint rate-limits Minecraft's large runtime graph.
+    maven {
+        name = 'GoogleMavenCentralMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    }
     maven { url = 'https://maven.fabricmc.net/' }
     exclusiveContent {
         forRepository {
