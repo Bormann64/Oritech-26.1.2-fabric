@@ -691,7 +691,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 Item paint = paints[i];
                 FabricPaintableBlock.ColorVariant variant = FabricPaintableBlock.ColorVariant.values()[i];
                 singleplayer.getServer().computeOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().stream().findFirst()
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst()
                             .orElseThrow(() -> new AssertionError("Foundry visual player disappeared"));
                     ServerLevel level = (ServerLevel) player.level();
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));

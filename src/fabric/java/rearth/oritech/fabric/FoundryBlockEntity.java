@@ -184,12 +184,11 @@ public final class FoundryBlockEntity extends FabricRecipeMachineBlockEntity imp
                 return;
             }
 
-            if (state.getValue(FabricMachineCoreBlock.USED) && !core.getControllerPos().equals(worldPosition)) {
-                BlockEntity linkedController = serverLevel.getBlockEntity(core.getControllerPos());
-                if (!(linkedController instanceof FabricMachineCoreBlockEntity)) {
-                    resetInvalidMultiblock(serverLevel);
-                    return;
-                }
+            if (state.getValue(FabricMachineCoreBlock.USED)
+                    && !core.getControllerPos().equals(worldPosition)) {
+                // Never steal a core already owned by another machine controller.
+                resetInvalidMultiblock(serverLevel);
+                return;
             }
             found.add(corePos);
         }
