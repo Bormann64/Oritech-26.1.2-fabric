@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -51,7 +50,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
                 ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().offset(0, 0, 5);
-                ((ServerLevelData) level.getLevelData()).setTimeOfDay(6000L);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "time set 6000");
                 level.setBlockAndUpdate(pos, OritechFabricContent.BIG_SOLAR_PANEL_BLOCK.defaultBlockState());
                 return pos;
             });
@@ -77,7 +76,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 if (!panel.assembleMultiblock(level)) {
                     throw new AssertionError("Big Solar Panel could not assemble its 15 original machine cores");
                 }
-                ((ServerLevelData) level.getLevelData()).setTimeOfDay(6000L);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "time set 6000");
                 return null;
             });
             context.waitTicks(50);
@@ -86,7 +85,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
 
             singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel level = (ServerLevel) server.getPlayerList().getPlayers().getFirst().level();
-                ((ServerLevelData) level.getLevelData()).setTimeOfDay(18000L);
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(level), "time set 18000");
                 return null;
             });
             context.waitTicks(50);
