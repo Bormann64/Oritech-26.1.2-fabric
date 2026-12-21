@@ -900,13 +900,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 0.5, foundryPos.getZ() + 0.5);
         player.setItemInHand(InteractionHand.MAIN_HAND,
-                new ItemStack(OritechFabricContent.MACHINE_CORE_BLOCK.asItem(), 3));
+                new ItemStack(OritechFabricContent.MACHINE_CORE_ITEM, 3));
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
 
         for (int i = 0; i < requiredCores.size(); i++) {
-            InteractionResult result = helper.getLevel().getBlockState(foundryPos)
-                    .useItemOn(player.getItemInHand(InteractionHand.MAIN_HAND),
-                            helper.getLevel(), player, InteractionHand.MAIN_HAND, hit);
+            InteractionResult result = ((FoundryBlock) OritechFabricContent.FOUNDRY_BLOCK).useItemOn(
+                    player.getItemInHand(InteractionHand.MAIN_HAND),
+                    helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos,
+                    player, InteractionHand.MAIN_HAND, hit);
             helper.assertTrue(result == InteractionResult.SUCCESS
                             && helper.getLevel().getBlockState(requiredCores.get(i)).getBlock()
                             == OritechFabricContent.MACHINE_CORE_BLOCK
@@ -918,8 +919,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
                 "The third core placement must empty the consumed main-hand stack");
-        InteractionResult assembled = helper.getLevel().getBlockState(foundryPos)
-                .useWithoutItem(helper.getLevel(), player, hit);
+        InteractionResult assembled = ((FoundryBlock) OritechFabricContent.FOUNDRY_BLOCK).useWithoutItem(
+                helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos, player, hit);
         helper.assertTrue(assembled == InteractionResult.SUCCESS
                         && helper.getLevel().getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
                         && foundry.getConnectedCorePositions().equals(requiredCores),
