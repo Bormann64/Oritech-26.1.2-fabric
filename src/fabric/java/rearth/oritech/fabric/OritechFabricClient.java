@@ -17,6 +17,8 @@ public final class OritechFabricClient implements ClientModInitializer {
         OritechFabricWrench.registerClientUseHandler(FabricClientZiplineHandler::handleWrenchUse);
         ClientPlayNetworking.registerGlobalReceiver(ZiplineStatePayload.TYPE, (payload, context) ->
                 FabricClientZiplineHandler.setRemoteZiplining(payload.entityId(), payload.active()));
+        ClientPlayNetworking.registerGlobalReceiver(ItemPipeTransferVisualPayload.TYPE, (payload, context) ->
+                FabricItemPipeTransferClient.receive(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 FabricClientZiplineHandler.clearRemoteZipliners());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -26,6 +28,8 @@ public final class OritechFabricClient implements ClientModInitializer {
         LevelRenderEvents.END_MAIN.register(FabricActiveCableRenderer::render);
         BlockEntityRenderers.register(OritechFabricContent.ENERGY_TRANSMISSION_POLE_TYPE,
                 FabricEnergyTransmissionPoleCableRenderer::new);
+        BlockEntityRenderers.register(OritechFabricContent.ITEM_PIPE_TYPE,
+                FabricItemPipeTransferRenderer::new);
         BlockEntityRenderers.register(OritechFabricContent.BASIC_GENERATOR_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/basic_generator"))));
