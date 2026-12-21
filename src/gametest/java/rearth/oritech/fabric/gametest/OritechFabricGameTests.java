@@ -897,7 +897,11 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockPos foundryPos = helper.absolutePos(localPos);
         FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
         List<BlockPos> requiredCores = foundry.getRequiredCorePositions();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        // makeMockServerPlayerInLevel() is always creative in Minecraft 26.1.2;
+        // use survival so the test verifies the original core-item consumption behavior.
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        helper.assertTrue(!player.isCreative(),
+                "The Foundry interaction test player must have survival inventory semantics");
         player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 0.5, foundryPos.getZ() + 0.5);
         player.setItemInHand(InteractionHand.MAIN_HAND,
                 new ItemStack(OritechFabricContent.MACHINE_CORE_ITEM, 3));
