@@ -550,9 +550,6 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             BlockPos interactionCorePos = positions[1];
             BlockPos addonPos = positions[2];
             singleplayer.getClientLevel().waitForChunksRender();
-            // Let the initial recipe toast expire before the nine-color comparison series.
-            context.waitTicks(100);
-            singleplayer.getClientLevel().waitForChunksRender();
             context.waitTicks(8);
             context.runOnClient(minecraft -> {
                 if (minecraft.player == null || minecraft.level == null
@@ -609,6 +606,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 // GUST particles are part of the original cartridge effect; let them clear so the
                 // comparison frame measures the baked machine texture rather than transient FX.
                 context.waitTicks(30);
+                context.runOnClient(minecraft -> minecraft.getToastManager().clear());
                 String frameName = "oritech-fragment-forge-machine-" + variant.getSerializedName();
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
