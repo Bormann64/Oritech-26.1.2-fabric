@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -50,7 +51,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
                 ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().offset(0, 0, 5);
-                level.setDayTime(6000L);
+                ((ServerLevelData) level.getLevelData()).setDayTime(6000L);
                 level.setBlockAndUpdate(pos, OritechFabricContent.BIG_SOLAR_PANEL_BLOCK.defaultBlockState());
                 return pos;
             });
@@ -76,7 +77,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 if (!panel.assembleMultiblock(level)) {
                     throw new AssertionError("Big Solar Panel could not assemble its 15 original machine cores");
                 }
-                level.setDayTime(6000L);
+                ((ServerLevelData) level.getLevelData()).setDayTime(6000L);
                 return null;
             });
             context.waitTicks(50);
@@ -85,7 +86,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
 
             singleplayer.getServer().computeOnServer(server -> {
                 ServerLevel level = (ServerLevel) server.getPlayerList().getPlayers().getFirst().level();
-                level.setDayTime(18000L);
+                ((ServerLevelData) level.getLevelData()).setDayTime(18000L);
                 return null;
             });
             context.waitTicks(50);
