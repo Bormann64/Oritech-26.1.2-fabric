@@ -18,8 +18,8 @@ import java.util.function.Consumer;
 
 /**
  * Fabric-side equivalent of the original ColorCartridgeItem for blocks exposing
- * the shared paint color property. Connected multiblock/addon propagation is
- * deliberately kept separate until those controller systems are ported.
+ * the shared paint color property and connected addon positions exposed by
+ * explicitly supported Fabric machine controllers.
  */
 public final class FabricColorCartridgeItem extends Item {
     private final FabricPaintableBlock.ColorVariant variant;
@@ -116,5 +116,4 @@ public final class FabricColorCartridgeItem extends Item {
 
         return InteractionResult.SUCCESS;
     }
-}
 }
