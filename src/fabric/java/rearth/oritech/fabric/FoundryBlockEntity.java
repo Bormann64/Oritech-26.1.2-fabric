@@ -34,6 +34,16 @@ public final class FoundryBlockEntity extends FabricRecipeMachineBlockEntity imp
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null && !level.isClientSide()
+                && state.getBlock() instanceof FoundryBlock
+                && state.getValue(FoundryBlock.ASSEMBLED)) {
+            onControllerBroken();
+        }
+    }
+
+    @Override
     public boolean supportRecoloring() {
         return true;
     }

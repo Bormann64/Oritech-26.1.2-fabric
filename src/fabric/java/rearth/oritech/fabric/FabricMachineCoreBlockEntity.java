@@ -51,6 +51,16 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
         }
     }
 
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level != null && !level.isClientSide()
+                && state.getBlock() instanceof FabricMachineCoreBlock
+                && state.getValue(FabricMachineCoreBlock.USED)) {
+            notifyControllerCoreBroken();
+        }
+    }
+
     public void notifyControllerCoreBroken() {
         if (level == null || level.isClientSide() || controllerBreakNotified) return;
         controllerBreakNotified = true;

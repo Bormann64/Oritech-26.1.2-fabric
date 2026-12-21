@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -63,6 +64,25 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
     }
 
     @Override
+    public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+                                       Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(level instanceof ServerLevel)
+                || !(level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry)) {
+            return InteractionResult.PASS;
+        }
+
+        if (!state.getValue(ASSEMBLED)
+                && stack.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof FabricMachineCoreBlock
+                && foundry.placeNextCore(player)) {
+            return InteractionResult.SUCCESS;
+        }
+
+        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                             Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -72,11 +92,6 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
         }
 
         if (!state.getValue(ASSEMBLED)) {
-            // Upstream MultiblockMachine first places a held Machine Core, then attempts assembly.
-            if (foundry.placeNextCore(player)) {
-                player.sendOverlayMessage(Component.literal("Foundry machine core placed"));
-                return InteractionResult.SUCCESS;
-            }
             if (foundry.assembleMultiblock(serverLevel)) {
                 player.sendOverlayMessage(Component.literal("Foundry assembled"));
             } else {

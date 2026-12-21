@@ -905,7 +905,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         for (int i = 0; i < requiredCores.size(); i++) {
             InteractionResult result = helper.getLevel().getBlockState(foundryPos)
-                    .useWithoutItem(helper.getLevel(), player, hit);
+                    .useItemOn(player.getItemInHand(InteractionHand.MAIN_HAND),
+                            helper.getLevel(), player, InteractionHand.MAIN_HAND, hit);
             helper.assertTrue(result == InteractionResult.SUCCESS
                             && helper.getLevel().getBlockState(requiredCores.get(i)).getBlock()
                             == OritechFabricContent.MACHINE_CORE_BLOCK
