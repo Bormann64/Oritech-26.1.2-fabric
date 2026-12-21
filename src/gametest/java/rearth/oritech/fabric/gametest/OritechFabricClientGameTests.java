@@ -529,7 +529,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         throw new AssertionError("Moving-item payload path length does not match the original edge-distance contract");
                     }
                     double elapsed = client.level.getGameTime() - active.startedAt();
-                    if (elapsed < 0 || elapsed >= FabricItemPipeTransferRenderer.calculatePathLength(active.pathLength())) {
+                    if (elapsed < 0 || elapsed >= Math.pow(active.pathLength() * 32.0, 0.6)) {
                         throw new AssertionError("Moving item was not active at the expected animation frame");
                     }
                 });
