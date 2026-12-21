@@ -106,6 +106,9 @@ jobs:
         run: |
           set -euo pipefail
           test -s build/client-test-artifacts/screenshots/oritech-world-runtime.png
+          test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-packaged.png
+          test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-daylight.png
+          test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-folded.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-cartridges.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-tooltip.png
