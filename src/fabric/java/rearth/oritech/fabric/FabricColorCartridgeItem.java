@@ -50,11 +50,34 @@ public final class FabricColorCartridgeItem extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         var level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
-        var state = level.getBlockState(pos);
+        BlockPos clickedPos = context.getClickedPos();
+        var clickedState = level.getBlockState(clickedPos);
+        java.util.LinkedHashSet<BlockPos> candidates = new java.util.LinkedHashSet<>();
 
-        if (!state.hasProperty(FabricPaintableBlock.COLOR)
-                || state.getValue(FabricPaintableBlock.COLOR) == variant) {
+        if (clickedState.hasProperty(FabricPaintableBlock.COLOR)) {
+            candidates.add(clickedPos);
+        }
+
+        BlockPos controllerPos = clickedPos;
+        if (clickedState.getBlock() instanceof FabricMachineCoreBlock
+                && clickedState.getValue(FabricMachineCoreBlock.USED)
+                && level.getBlockEntity(clickedPos) instanceof FabricMachineCoreBlockEntity core) {
+            controllerPos = core.getControllerPos();
+        }
+
+        if (level.getBlockEntity(controllerPos) instanceof FabricMachineAddonController controller) {
+            candidates.addAll(controller.getConnectedPaintableAddons());
+        }
+
+        java.util.List<BlockPos> changedPositions = candidates.stream()
+                .filter(level::hasChunkAt)
+                .filter(target -> {
+                    var state = level.getBlockState(target);
+                    return state.hasProperty(FabricPaintableBlock.COLOR)
+                            && state.getValue(FabricPaintableBlock.COLOR) != variant;
+                })
+                .toList();
+        if (changedPositions.isEmpty()) {
             return InteractionResult.PASS;
         }
 
@@ -63,7 +86,10 @@ public final class FabricColorCartridgeItem extends Item {
             return InteractionResult.SUCCESS;
         }
 
-        level.setBlockAndUpdate(pos, state.setValue(FabricPaintableBlock.COLOR, variant));
+        for (BlockPos target : changedPositions) {
+            var state = level.getBlockState(target);
+            level.setBlockAndUpdate(target, state.setValue(FabricPaintableBlock.COLOR, variant));
+        }
 
         ItemStack stack = context.getItemInHand();
         stack.shrink(1);
@@ -71,21 +97,24 @@ public final class FabricColorCartridgeItem extends Item {
             context.getPlayer().setItemInHand(context.getHand(), stack);
         }
 
-        level.playSound(null, pos, SoundEvents.AXOLOTL_SPLASH, SoundSource.PLAYERS, 1.0f, 0.6f);
+        level.playSound(null, clickedPos, SoundEvents.AXOLOTL_SPLASH, SoundSource.PLAYERS, 1.0f, 0.6f);
         if (level instanceof ServerLevel serverLevel) {
-            var random = level.getRandom();
-            var at = pos.getCenter().add(
-                    random.nextFloat() * 0.1,
-                    random.nextFloat() * 0.1,
-                    random.nextFloat() * 0.1);
-            serverLevel.sendParticles(
-                    ParticleTypes.GUST,
-                    at.x, at.y, at.z,
-                    1,
-                    random.nextFloat(), random.nextFloat(), random.nextFloat(),
-                    0.15f);
+            for (BlockPos target : changedPositions) {
+                var random = level.getRandom();
+                var at = target.getCenter().add(
+                        random.nextFloat() * 0.1,
+                        random.nextFloat() * 0.1,
+                        random.nextFloat() * 0.1);
+                serverLevel.sendParticles(
+                        ParticleTypes.GUST,
+                        at.x, at.y, at.z,
+                        1,
+                        random.nextFloat(), random.nextFloat(), random.nextFloat(),
+                        0.15f);
+            }
         }
 
         return InteractionResult.SUCCESS;
     }
+}
 }

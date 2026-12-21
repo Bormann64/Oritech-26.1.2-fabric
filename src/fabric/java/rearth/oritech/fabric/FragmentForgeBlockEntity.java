@@ -24,7 +24,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
+public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity implements FabricMachineAddonController {
     public static final long CAPACITY = 50_000L;
     public static final long MAX_INSERTION_PER_TICK = 2_048L;
     public static final long ENERGY_PER_TICK = 256L;
@@ -137,6 +137,11 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
         return hasByproductAddon;
     }
 
+    @Override
+    public List<BlockPos> getConnectedPaintableAddons() {
+        return List.copyOf(connectedYieldAddons);
+    }
+
     /**
      * Rebuild the Fragment Forge's fixed addon links using the same five
      * positions as the original multiblock. The excluded position is used
@@ -193,6 +198,9 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity {
 
         hasByproductAddon = !connectedYieldAddons.isEmpty();
         setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     private void disconnectYieldAddons(ServerLevel serverLevel) {

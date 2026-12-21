@@ -24,8 +24,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.fabric.BigSolarPanelBlockEntity;
+import rearth.oritech.fabric.FragmentForgeBlockEntity;
+import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FabricPaintableBlock;
 import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
+import rearth.oritech.fabric.FabricMachineCoreBlock;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterMenu;
@@ -419,26 +422,71 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             context.waitTicks(3);
             singleplayer.getClientLevel().waitForChunksRender();
 
-            // Render every upstream machine-yield-addon color model in the same real client scene.
-            // The blockstate JSON selects one of the shared, original nine colored model variants.
-            for (FabricPaintableBlock.ColorVariant variant : FabricPaintableBlock.ColorVariant.values()) {
+            // Build a real Fragment Forge -> Machine Core -> Yield Addon relationship.
+            // Every screenshot below is produced by using the original cartridge on the invisible used core.
+            BlockPos forgePos = modelPos.west(2);
+            BlockPos corePos = forgePos.above();
+            BlockPos addonPos = modelPos;
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                ServerLevel level = (ServerLevel) player.level();
+                level.setBlockAndUpdate(forgePos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
+                level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState()
+                        .setValue(FabricMachineCoreBlock.USED, true));
+                level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                        .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
+                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.ORANGE));
+                FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
+                FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) level.getBlockEntity(corePos);
+                forge.refreshYieldAddons(null);
+                core.setControllerPos(forgePos);
+                if (!forge.getConnectedPaintableAddons().contains(addonPos)) {
+                    throw new AssertionError("Fragment Forge did not discover the visual test's connected yield addon");
+                }
+                return null;
+            });
+            singleplayer.getClientLevel().waitForChunksRender();
+
+            Item[] paintItems = {
+                    OritechFabricContent.ORANGE_PAINT_ITEM,
+                    OritechFabricContent.DIAMOND_PAINT_ITEM,
+                    OritechFabricContent.CAMO_PAINT_ITEM,
+                    OritechFabricContent.FLUXITE_PAINT_ITEM,
+                    OritechFabricContent.WHITE_PAINT_ITEM,
+                    OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                    OritechFabricContent.NETHERITE_PAINT_ITEM,
+                    OritechFabricContent.REDSTONE_PAINT_ITEM,
+                    OritechFabricContent.SCULK_PAINT_ITEM
+            };
+            for (int i = 0; i < paintItems.length; i++) {
+                Item paint = paintItems[i];
+                FabricPaintableBlock.ColorVariant variant = FabricPaintableBlock.ColorVariant.values()[i];
                 singleplayer.getServer().computeOnServer(server -> {
                     ServerPlayer player = server.getPlayerList().getPlayers().stream()
                             .findFirst()
                             .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
                     ServerLevel level = (ServerLevel) player.level();
-                    BlockState state = OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
-                            .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
-                            .setValue(FabricPaintableBlock.COLOR, variant);
-                    level.setBlockAndUpdate(modelPos, state);
-                    return true;
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));
+                    var hit = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(corePos), Direction.UP, corePos, false);
+                    var result = paint.useOn(new net.minecraft.world.item.context.UseOnContext(
+                            player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                    if (result != net.minecraft.world.InteractionResult.SUCCESS
+                            || level.getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) != variant
+                            || player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).getCount() != 1) {
+                        throw new AssertionError("Color Cartridge did not propagate "
+                                + variant.getSerializedName() + " through the Machine Core controller link");
+                    }
+                    return null;
                 });
                 context.waitTicks(3);
                 context.runOnClient(minecraft -> {
                     if (minecraft.level == null) {
                         throw new AssertionError("Client level is unavailable during machine yield addon render");
                     }
-                    BlockState state = minecraft.level.getBlockState(modelPos);
+                    BlockState state = minecraft.level.getBlockState(addonPos);
                     if (!state.is(OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK)
                             || state.getValue(FabricPaintableBlock.COLOR) != variant) {
                         throw new AssertionError("Client did not receive machine yield addon color "
