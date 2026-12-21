@@ -12,7 +12,20 @@ base {
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
-    maven { url = 'https://www.cursemaven.com' }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseMaven'
+                url = 'https://www.cursemaven.com'
+            }
+        }
+        // Curse Maven coordinates are not published to Maven Central. Make the
+        // repository exclusive for this group so a central 429/404 fallback
+        // cannot mask resolution from the canonical CurseMaven endpoint.
+        filter {
+            includeGroup 'curse.maven'
+        }
+    }
     maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
     maven { url = 'https://maven.teamresourceful.com/repository/maven-public/' }
 }
