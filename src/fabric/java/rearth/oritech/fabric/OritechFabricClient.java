@@ -53,6 +53,11 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/foundry"))));
 
+        // Match the original NeoForge ModRenderers registration and shared Fragment Forge geo assets.
+        BlockEntityRenderers.register(OritechFabricContent.FRAGMENT_FORGE_TYPE,
+                context -> new GeoBlockRenderer<>(context,
+                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/fragment_forge"))));
+
         BlockEntityRenderers.register(OritechFabricContent.ASSEMBLER_TYPE,
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/assembler"))));
