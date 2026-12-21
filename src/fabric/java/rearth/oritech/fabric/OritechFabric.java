@@ -29,6 +29,8 @@ public final class OritechFabric implements ModInitializer {
                 ZiplinePlayerUsePayload.TYPE, ZiplinePlayerUsePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(
                 ZiplineStatePayload.TYPE, ZiplineStatePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(
+                ItemPipeTransferVisualPayload.TYPE, ItemPipeTransferVisualPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ZiplinePlayerUsePayload.TYPE, (payload, context) ->
                 FabricZiplineHandler.receiveKeepAlive(context.player()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
