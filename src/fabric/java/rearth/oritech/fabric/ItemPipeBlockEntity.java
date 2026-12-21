@@ -449,8 +449,13 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             List<BlockPos> path = calculateVisualPath(level, sourcePos,
                     transfer.target().machinePos(), network.nodes());
             if (path.isEmpty()) continue;
+            int pathLength = 0;
+            for (int index = 1; index < path.size(); index++) {
+                pathLength += path.get(index - 1).distManhattan(path.get(index));
+            }
+            if (pathLength <= 0) continue;
             ItemPipeTransferVisualPayload payload = new ItemPipeTransferVisualPayload(
-                    worldPosition, transfer.resource().toStack(transfer.amount()), path, path.size());
+                    worldPosition, transfer.resource().toStack(transfer.amount()), path, pathLength);
             for (var player : PlayerLookup.tracking(level, worldPosition)) {
                 ServerPlayNetworking.send(player, payload);
             }
