@@ -125,9 +125,9 @@ public final class FabricItemPipeTransferRenderer implements
         }
     }
 
-    /** Same easing and duration formula as ItemPipeTransferRenderer in NeoForge. */
+    /** Uses the shared server/client duration formula from the pipe BlockEntity. */
     public static double calculatePathLength(int pathBlocksCount) {
-        return Math.pow(pathBlocksCount * 32.0, 0.6);
+        return ItemPipeBlockEntity.calculateVisualDuration(pathBlocksCount);
     }
 
     private static double sigmoidFitted(double value) {
