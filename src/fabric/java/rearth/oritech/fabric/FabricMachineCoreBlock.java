@@ -68,12 +68,13 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.getBlock() != newState.getBlock() && !level.isClientSide() && state.getValue(USED)
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
+                                               boolean movedByPiston) {
+        if (state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
             core.notifyControllerCoreBroken();
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     @Override

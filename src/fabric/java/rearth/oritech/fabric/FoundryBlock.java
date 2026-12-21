@@ -124,11 +124,11 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
     }
 
     @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (state.getBlock() != newState.getBlock() && !level.isClientSide()
-                && level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
+                                               boolean movedByPiston) {
+        if (level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
             foundry.onControllerBroken();
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 }
