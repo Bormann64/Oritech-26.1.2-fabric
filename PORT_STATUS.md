@@ -1,11 +1,11 @@
 # Oritech → Fabric 26.1.2 — контрольная точка
 
-**Снимок состояния:** 20 декабря 2026 г. (проверен Actions #442)  
+**Снимок состояния:** 21 декабря 2026 г. (проверен Actions #455)  
 **Репозиторий:** https://github.com/Bormann64/Oritech-26.1.2-fabric  
 **Рабочая ветка:** `fabric-port/mc-26.1.2-recipes`  
-**Последняя зелёная проверенная кодовая ревизия:** `85053f3e2b77e85da93b9290f020fca9164a700e` (Actions [#442](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50686750496): success; 82/82 server GameTests, actual Fabric Client GameTest, production-remapped client smoke test, Xvfb/Mesa llvmpipe, 13 verified PNG including nine separate color-model frames).
-**Последний кодовый HEAD:** `85053f3e2b77e85da93b9290f020fca9164a700e` (Item Filter original recipe/advancement, nine paint cartridges and recipes, color application, all nine block-model client visual frames; industrial glass unlock advancement).
-**Последний CI:** Actions [#442](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50686750496) для `85053f3` завершился **success**: `BUILD SUCCESSFUL in 58s`, `82 GAME TESTS COMPLETE IN 3.192 s`, `All 82 required tests passed`; client `runClientGameTest` и `runProductionClientGameTest` завершились success, Xvfb/Mesa подтвердил `llvmpipe`, screenshot verification прошёл для 13 PNG 854×480. Артефакт `oritech-fabric-client-visual` ID `17390747278`, 6,380,998 bytes, SHA-256 `c36ce248d0851513fe412bb0d29683c50b157a52a86e0ddf5b79392923845b88`.
+**Последняя зелёная проверенная кодовая ревизия:** `95985df89aceef1e43fcf97e37732ff725bc835e` (Actions [#455](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50697325051): success; 93/93 server GameTests, actual Fabric Client GameTest, production-remapped client smoke test, Xvfb/Mesa llvmpipe, 30 verified PNG including nine Smart Splitter color frames and eight side overlays).
+**Последний кодовый HEAD:** `95985df89aceef1e43fcf97e37732ff725bc835e` (Item Filter visual/recipe/paint stage and Smart Splitter transactional storage, Strict/Overflow/Round Robin, external Transfer API integration, shared paint support and side-model visual pass).
+**Последний CI:** Actions [#455](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50697325051) для `95985df` завершился **success**: `BUILD SUCCESSFUL in 1m 3s`, `93 GAME TESTS COMPLETE IN 3.461 s`, `All 93 required tests passed`; client `runClientGameTest` и `runProductionClientGameTest` завершились success, Xvfb/Mesa подтвердил `llvmpipe`, screenshot verification прошёл для 30 PNG 854×480. Артефакт `oritech-fabric-client-visual` ID `17395091005`, 13,291,660 bytes, SHA-256 `83231661f52703eef1abed9c3d8cb32bfd974485fe0f80d9a93c904bf2a4c935`.
 **Предыдущий запуск:** Actions [#411](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50670704734) для `a6a6cfe` завершился failure из-за отсутствующего в runtime item tag `oritech:plating`; проблема исправлена добавлением тега в curated runtime patterns и подтверждена успешным #412.
 **Предыдущая зелёная ревизия:** `7c317719fe9b7e24adb2c640464351efe3d2c69a`, Actions #412 success, 72/72 required GameTests.
 **Предыдущий запуск:** Actions [#413](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50672616236) для `a00433c` завершился failure на `compileGametestJava`: тест вызывал protected `BlockBehaviour.getShape` через поля, объявленные типом `Block`. Исправлено в `bdd4743`: доступ к форме выполняется через явный `ItemPipeBlock` cast; геометрические assertions сохранены.
@@ -14,7 +14,7 @@
 
 GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.1.2-fabric/blob/fabric-port/mc-26.1.2-recipes/.github/workflows/build.yml).
 
-Последний проверенный запуск: [Actions run #442 — 50686750496](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50686750496), commit `85053f3e2b77e85da93b9290f020fca9164a700e`. Предыдущая цветовая контрольная точка: [Actions #441](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50685698074), 82/82 GameTests и четыре клиентских PNG.
+Последний проверенный запуск: [Actions run #455 — 50697325051](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50697325051), commit `95985df89aceef1e43fcf97e37732ff725bc835e`. [Actions #453](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50696576532) отдельно подтвердил 91/91 GameTests и исправленные ракурсы четырёх Smart Splitter сторон; #455 добавил две integration-проверки и сохранил зелёный client pipeline.
 
 Результат:
 - workflow завершился со статусом **success**; выполнялась команда `./gradlew build --stacktrace`, лог содержит `BUILD SUCCESSFUL in 1m 9s`;
@@ -320,49 +320,46 @@ GitHub Actions workflow: [Fabric build](https://github.com/Bormann64/Oritech-26.
 - В headless test runner нет native flite narrator и ALSA audio device; визуальные кадры не доказывают физическое воспроизведение звука.
 - В остальных частях проекта остаются ранее записанные partial-port ресурсные сообщения: oritech:centrifuge_fluid / oritech:centrifuge serializers, oritech:dubious_container recipe, item tags c:chains / c:raw_materials/nickel / c:raw_materials/platinum, models oritech:creative_tank / oritech:portable_tank. Запуск Item Filter и его Client GameTests они не блокируют, но эти content families не считаются runtime-проверенными.
 
-### Следующий этап — Smart Splitter (отдельная transactional logistics subsystem)
+### Smart Splitter — реализованный и визуально проверенный этап (21 декабря 2026 г.)
 
-Оригинальные файлы и resources уже изучены:
-- src/main/java/rearth/oritech/block/blocks/pipes/item/SmartSplitterBlock.java — четыре horizontal side properties (north/east/south/west) со значениями closed/input/output, shared paint COLOR, server interaction rules, block tooltip и click sound.
-- src/main/java/rearth/oritech/block/entity/pipes/SmartSplitterBlockEntity.java — 1-slot inventory, sided/unsided item handlers, per-output reservations, progress timers, input-side transaction journal, round-robin/remainder cursors, persistent NBT и overflow tick.
-- src/generated/resources/data/oritech/recipe/crafting/smart_splitter.json — shaped recipe из Item Filter + четырёх Item Pipes; advancement recipes/misc/crafting/smart_splitter и loot table data/oritech/loot_table/blocks/smart_splitter.json.
-- Visual resources: исходный smart_splitter.json blockstate, четыре base models (base/closed/input/output), девять color textures и 32 colored overlay models. В Fabric code на HEAD 85053f3 Smart Splitter ещё не зарегистрирован/не реализован.
+**Кодовая ревизия:** `95985df89aceef1e43fcf97e37732ff725bc835e`. **Actions [#455](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50697325051): success, 93/93 server GameTests, client GameTest, production-remapped client smoke test, llvmpipe и проверка 30 PNG.**
 
-#### Семантика, которую нужно сохранить без упрощения
+#### Реализация
 
-1. Inventory ровно один slot, принимает один тип ItemResource и доступна сторонним pipes/hoppers через Fabric Transfer API; block не завязан на Oritech Item Pipe.
-2. Insertion с горизонтальной стороны, если она настроена OUTPUT, запрещена. При insertion через CLOSED side отметка INPUT меняется только при root transaction commit; rollback не меняет blockstate.
-3. Horizontal extraction probe (getResource/extract) автоматически переводит сторону в OUTPUT даже если splitter пуст, item отсутствует или extraction только simulated/rolled back. Vertical sides не становятся outputs.
-4. STRICT: insertion создаёт равные reservations для всех активных outputs; remainder распределяется round-robin по фиксированному порядку NORTH/EAST/SOUTH/WEST. Каждая сторона может извлечь только свою reservation. Изменение output configuration пересчитывает reservations от текущего inventory.
-5. OVERFLOW: изначально та же равная reservation; каждые 5 server ticks проверяются last-progress timestamps; если сторона удерживает reservation без progress OVERFLOW_DELAY=20 ticks, её share возвращается активным сторонам, которые затем делят его равномерно/remainder-cursor.
-6. ROUND_ROBIN: в любой момент только одному active output разрешено extract. Turn advances only on successful committed extraction; simulated extraction/rollback must restore cursor. При blocked current output splitter waits; это не automatic overflow.
-7. Transactions must snapshot reservations, lastProgress, input sides, remainder cursor and round-robin cursor. Root commit applies detected INPUT sides and marks changed; rollback restores all scheduler state.
-8. Right-click a horizontal face toggles OUTPUT ↔ CLOSED; Shift-right-click or vertical-face click cycles STRICT → OVERFLOW → ROUND_ROBIN → STRICT. Player gets translated chat message, block click sound plays. Changing output set rebalances reservations or normalizes current RR cursor.
-9. Breaking block spills both block item and stored inventory stack(s); inventory must not be lost.
-10. Persist mode ordinal, remainderCursor, roundRobinCursor, reservations and per-side lastProgress; clamp invalid mode/cursor values on load.
+- Зарегистрированы оригинальные IDs `oritech:smart_splitter` для Block, BlockEntityType и BlockItem; блок добавлен в Machines creative tab. Используются исходный корпус `IRON_BLOCK`, четыре side properties `north/east/south/west` со значениями `closed/input/output` и общий `FabricPaintableBlock.COLOR`.
+- BlockEntity предоставляет однослотовое `SingleSlotStorage<ItemVariant>` через Fabric Transfer API, sided и unsided views. Публичный `ItemStorage.SIDED.registerForBlockEntity` позволяет сторонним pipes/hoppers/mods находить storage через `ItemStorage.SIDED.find`, без зависимости от Oritech Item Pipe.
+- Один `SnapshotParticipant` атомарно сохраняет stack, reservations, `lastProgress`, pending INPUT sides, mode и оба cursor. Root commit применяет INPUT; root/nested rollback восстанавливает все поля.
+- OUTPUT блокирует insertion, но остаётся доступным для extraction; горизонтальный `getResource()` probe переводит сторону в OUTPUT даже при пустом storage. Вертикальный/unsided probe стороны не меняет.
+- Перенесены STRICT reservations с циклическим remainder cursor, OVERFLOW (проверка каждые 5 тиков, reclaim после 20 тиков без прогресса) и ROUND_ROBIN (один активный выход, turn advances only on committed extraction). Изменение output set перебалансирует reservation/cursor.
+- Сохраняются inventory, mode, reservations, timestamps и оба cursor; некорректные значения clamp-ятся при load. При разрушении block item и stored stack выпадают ровно один раз.
+- Оригинальные interactions: обычный клик по горизонтальной стороне переключает OUTPUT/CLOSED; Shift-клик или клик по вертикальной стороне циклят STRICT/OVERFLOW/ROUND_ROBIN. Используются исходные translation keys и параметры click sound. У оригинального Smart Splitter GUI нет — экран не добавлялся.
+- Восстановлены исходные shaped recipe, recipe-unlock advancement и loot table, проверенные через runtime RecipeManager.
+- Shared paint cartridges поддерживаются непосредственно Smart Splitter: тест подтверждает смену цвета без потери BlockEntity и directional states.
 
-#### Original tests to add in Fabric GameTests
+#### Серверные и интеграционные проверки
 
-- all 6 side states / horizontal vs vertical behavior;
-- insert from CLOSED side changes to INPUT only on transaction root commit; rollback leaves it CLOSED;
-- extract probe auto-configures OUTPUT even when empty and simulated; probe on vertical side does not;
-- closed/input/output insert rules;
-- strict reservations for 2/3/4 outputs including remainders and rotating allocation;
-- output configuration change rebalances current stored items and cursor deterministically;
-- overflow reclaim stale blocked reservation exactly after 20 ticks and no reclaim before it;
-- round-robin one output per turn, advances only after committed extraction; simulated + aborted transactions do not advance;
-- nested/aborted transactions restore reservation/cursor/progress/input sides;
-- serialized reload preserves mode, one-slot inventory, reservations, timers and cursors;
-- break/drops include stored stack exactly once;
-- recipe/advancement/runtime resources and block/item registration.
+- GameTests покрывают CLOSED→INPUT только на root commit, nested/root rollback, horizontal extraction probe, вертикальные стороны, запрет insert на OUTPUT, Strict split/remainders/rebalance, reservation-specific extraction, Round Robin commit/rollback, Overflow 20-tick boundary, NBT round-trip и clamp, recipe/advancement/registration, drops ровно один раз и interaction mode cycling.
+- Actions #455 добавил два integration GameTests: внешний `ItemStorage.SIDED.find` обнаруживает sided single-slot storage; общий Diamond Paint Cartridge перекрашивает Smart Splitter при сохранении BlockEntity, INPUT/OUTPUT properties и остатка stack.
+- Результат #455: `93 GAME TESTS COMPLETE IN 3.461 s`, `All 93 required tests passed`, `BUILD SUCCESSFUL in 1m 3s`.
 
-#### Client visual test plan
+#### Сравнение визуала с NeoForge
 
-- in one fixed world/camera, place Smart Splitter and save frames showing each horizontal side CLOSED / INPUT / OUTPUT; same position/facing for comparison;
-- exercise click/shift-click mode cycling, verify translated chat feedback;
-- render each original paint color and each relevant model overlay (closed/input/output) in comparable scenes; capture sequential screenshots;
-- compare with original 54+ blockstate/model combinations and original textures; open all artifacts;
-- Smart Splitter has no standalone GUI: mode and outputs are configured via right-click interactions, so do not invent a screen.
+- В curated resource allowlist включены все 36 Smart Splitter model JSON и 9 цветовых textures, исходный multipart blockstate, item model, recipe, advancement и loot.
+- Сверены с NeoForge blockstate и base/closed/input/output models; проверенные JSON-файлы совпадают byte-for-byte. Цветовые overlay models наследуют исходные input/output/closed модели и подменяют texture.
+- Client GameTest сохраняет 9 base color frames и 8 side overlay frames: INPUT/OUTPUT для NORTH/EAST/SOUTH/WEST. Перед снимком синхронизируются серверный player и локальная client camera; направление взгляда проверяется dot-product assertion.
+- Все четыре грани просмотрены в contact sheet. Выступающие connector elements в боковых видах присутствуют и в исходных NeoForge `smart_splitter_input.json`/`smart_splitter_output.json`.
+- 30 PNG 854×480 прошли verification в #455: 13 кадров Item Filter/мира и 17 Smart Splitter (9 base colors + 8 side overlays). Client `runClientGameTest`, production `runProductionClientGameTest`, screenshot verification и upload завершились success.
+- Visual artifact `oritech-fabric-client-visual` ID `17395091005`, 13,291,660 bytes, SHA-256 `83231661f52703eef1abed9c3d8cb32bfd974485fe0f80d9a93c904bf2a4c935`.
+
+#### Оставшиеся ограничения
+
+- Headless CI с Xvfb/Mesa проверяет рендер, но не физическое воспроизведение click sound через ALSA/native audio device.
+- Отдельная screenshot matrix для нескольких одновременно открытых сторон не создана; тест снимает каждый directional overlay по отдельности, при этом multipart blockstate загружается Minecraft.
+- Полная окраска связанных controller/multiblock/frame/addon частей всех оригинальных машин остаётся отдельной задачей. Optional FTB Filter System compatibility не реализована.
+
+### Следующий этап
+
+Smart Splitter закрыт как первый полный vertical slice логистики предметов. Продолжать перенос оставшихся оригинальных item-logistics компонентов и интеграций; перед выбором следующей подсистемы сверять Fabric registrations/resources с upstream tree и фиксировать результат по фактическим CI и client screenshots.
 
 ## 8. Непереговорные правила работы
 
