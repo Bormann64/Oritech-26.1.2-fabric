@@ -498,25 +498,44 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 }
                 return null;
             });
-            context.waitTicks(2);
-            context.runOnClient(client -> {
-                if (client.level == null) throw new AssertionError("Client level is unavailable for pipe visual validation");
-                if (!client.level.getBlockState(positions[1]).is(
-                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)) {
-                    throw new AssertionError("The client did not receive the transparent source interface state");
-                }
-                if (!(client.level.getBlockEntity(positions[1]) instanceof ItemPipeBlockEntity pipe)
-                        || pipe.getActiveTransfers().isEmpty()) {
-                    throw new AssertionError("No server-authoritative moving-item payload reached the transparent pipe");
-                }
-                ItemPipeBlockEntity.ActiveTransfer active = pipe.getActiveTransfers().getFirst();
-                if (!active.stack().is(Items.IRON_INGOT) || active.path().size() < 2
-                        || active.pathLength() < 5) {
-                    throw new AssertionError("Moving-item payload did not preserve its stack and full network route");
-                }
-            });
-            publishScreenshot(context.takeScreenshot("oritech-item-pipe-transparent-transport"),
-                    "oritech-item-pipe-transparent-transport");
+            int previousFrameAge = 0;
+            int frameNumber = 1;
+            for (int frameAge : new int[] { 6, 10, 14, 18 }) {
+                context.waitTicks(frameAge - previousFrameAge);
+                previousFrameAge = frameAge;
+                context.runOnClient(client -> {
+                    if (client.level == null) {
+                        throw new AssertionError("Client level is unavailable for pipe visual validation");
+                    }
+                    if (!client.level.getBlockState(positions[1]).is(
+                            OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)) {
+                        throw new AssertionError("The client did not receive the transparent source interface state");
+                    }
+                    if (!(client.level.getBlockEntity(positions[1]) instanceof ItemPipeBlockEntity pipe)
+                            || pipe.getActiveTransfers().isEmpty()) {
+                        throw new AssertionError("No server-authoritative moving-item payload reached the transparent pipe");
+                    }
+                    ItemPipeBlockEntity.ActiveTransfer active = pipe.getActiveTransfers().getFirst();
+                    if (!active.stack().is(Items.IRON_INGOT)
+                            || !active.path().getFirst().equals(positions[0])
+                            || !active.path().getLast().equals(positions[3])) {
+                        throw new AssertionError("Moving-item payload did not preserve its stack and endpoint route");
+                    }
+                    int renderedPathLength = 0;
+                    for (int index = 1; index < active.path().size(); index++) {
+                        renderedPathLength += active.path().get(index - 1).distManhattan(active.path().get(index));
+                    }
+                    if (active.pathLength() != renderedPathLength || active.pathLength() < 5) {
+                        throw new AssertionError("Moving-item payload path length does not match the original edge-distance contract");
+                    }
+                    double elapsed = client.level.getGameTime() - active.startedAt();
+                    if (elapsed < 0 || elapsed >= FabricItemPipeTransferRenderer.calculatePathLength(active.pathLength())) {
+                        throw new AssertionError("Moving item was not active at the expected animation frame");
+                    }
+                });
+                String frameName = "oritech-item-pipe-transparent-transport-frame-" + frameNumber++;
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
+            }
         }
     }
 

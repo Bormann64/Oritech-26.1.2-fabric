@@ -463,19 +463,19 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             List<BlockPos> path = calculateVisualPath(level, sourcePos,
                     transfer.target().machinePos(), network.nodes());
             if (path.isEmpty()) continue;
-            int pathLength = 0;
+            int renderedPathLength = 0;
             for (int index = 1; index < path.size(); index++) {
-                pathLength += path.get(index - 1).distManhattan(path.get(index));
+                renderedPathLength += path.get(index - 1).distManhattan(path.get(index));
             }
-            // The upstream renderer receives the number of raw path nodes (including
-            // source and destination inventories), not only the number of traversed edges.
-            pathLength++;
-            if (pathLength <= 1) continue;
+            if (renderedPathLength <= 1) continue;
+            // The original renderer animates over traversed edges. Its server-side
+            // arrival delay instead uses the uncompressed route node count.
+            int rawPathNodeCount = renderedPathLength + 1;
             long arrivalTime = level.getGameTime()
-                    + (int) calculateVisualDuration(pathLength);
+                    + (int) calculateVisualDuration(rawPathNodeCount);
             VISUAL_BLOCKED_UNTIL.putIfAbsent(transfer.target().machinePos().immutable(), arrivalTime);
             ItemPipeTransferVisualPayload payload = new ItemPipeTransferVisualPayload(
-                    worldPosition, transfer.resource().toStack(transfer.amount()), path, pathLength);
+                    worldPosition, transfer.resource().toStack(transfer.amount()), path, renderedPathLength);
             for (var player : PlayerLookup.tracking(level, worldPosition)) {
                 ServerPlayNetworking.send(player, payload);
             }

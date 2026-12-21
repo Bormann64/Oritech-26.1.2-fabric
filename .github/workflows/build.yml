@@ -109,7 +109,10 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-packaged.png
           test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-daylight.png
           test -s build/client-test-artifacts/screenshots/oritech-big-solar-panel-folded.png
-          test -s build/client-test-artifacts/screenshots/oritech-item-pipe-transparent-transport.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-pipe-transparent-transport-frame-1.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-pipe-transparent-transport-frame-2.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-pipe-transparent-transport-frame-3.png
+          test -s build/client-test-artifacts/screenshots/oritech-item-pipe-transparent-transport-frame-4.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-screen.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-cartridges.png
           test -s build/client-test-artifacts/screenshots/oritech-item-filter-paint-tooltip.png
