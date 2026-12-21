@@ -155,6 +155,11 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
     }
 
     @Override
+    public boolean supportRecoloring() {
+        return true;
+    }
+
+    @Override
     public List<BlockPos> getConnectedPaintableAddons() {
         return List.copyOf(connectedYieldAddons);
     }
