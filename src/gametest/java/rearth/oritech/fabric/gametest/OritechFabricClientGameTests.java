@@ -481,7 +481,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                     ServerLevel level = (ServerLevel) player.level();
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));
                     var hit = new net.minecraft.world.phys.BlockHitResult(
-                            Vec3.atCenterOf(corePos), Direction.UP, corePos, false);
+                            Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
                     var result = paint.useOn(new net.minecraft.world.item.context.UseOnContext(
                             player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
                     if (result != net.minecraft.world.InteractionResult.SUCCESS
