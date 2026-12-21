@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.fabric.BigSolarPanelBlockEntity;
 import rearth.oritech.fabric.FabricPaintableBlock;
+import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
 import rearth.oritech.fabric.ItemFilterMenu;
@@ -402,6 +403,35 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                             + "-" + sideMode.getSerializedName();
                     publishScreenshot(context.takeScreenshot(frameName), frameName);
                 }
+            }
+            // Render every upstream machine-yield-addon color model in the same real client scene.
+            // The blockstate JSON selects one of the shared, original nine colored model variants.
+            for (FabricPaintableBlock.ColorVariant variant : FabricPaintableBlock.ColorVariant.values()) {
+                singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                    ServerLevel level = (ServerLevel) player.level();
+                    BlockState state = OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                            .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
+                            .setValue(FabricPaintableBlock.COLOR, variant);
+                    level.setBlockAndUpdate(modelPos, state);
+                    return true;
+                });
+                context.waitTicks(3);
+                context.runOnClient(minecraft -> {
+                    if (minecraft.level == null) {
+                        throw new AssertionError("Client level is unavailable during machine yield addon render");
+                    }
+                    BlockState state = minecraft.level.getBlockState(modelPos);
+                    if (!state.is(OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK)
+                            || state.getValue(FabricPaintableBlock.COLOR) != variant) {
+                        throw new AssertionError("Client did not receive machine yield addon color "
+                                + variant.getSerializedName());
+                    }
+                });
+                String frameName = "oritech-machine-yield-addon-" + variant.getSerializedName();
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
         }
         runTransparentPipeVisualTest(context);

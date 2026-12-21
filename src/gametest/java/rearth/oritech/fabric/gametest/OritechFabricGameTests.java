@@ -725,6 +725,48 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void allOriginalPaintCartridgesRecolorMachineYieldAddonAndConsumeOneEach(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
+        BlockPos pos = helper.absolutePos(localPos);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+
+        Item[] paints = {
+                OritechFabricContent.ORANGE_PAINT_ITEM,
+                OritechFabricContent.DIAMOND_PAINT_ITEM,
+                OritechFabricContent.CAMO_PAINT_ITEM,
+                OritechFabricContent.FLUXITE_PAINT_ITEM,
+                OritechFabricContent.WHITE_PAINT_ITEM,
+                OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                OritechFabricContent.NETHERITE_PAINT_ITEM,
+                OritechFabricContent.REDSTONE_PAINT_ITEM,
+                OritechFabricContent.SCULK_PAINT_ITEM
+        };
+        FabricPaintableBlock.ColorVariant[] variants = FabricPaintableBlock.ColorVariant.values();
+
+        for (int i = 0; i < paints.length; i++) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
+            InteractionResult applied = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(applied == InteractionResult.SUCCESS
+                            && helper.getLevel().getBlockState(pos).getValue(FabricPaintableBlock.COLOR) == variants[i]
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                    "Applying " + variants[i].getSerializedName()
+                            + " paint must recolor the machine yield addon and consume exactly one cartridge");
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
+            InteractionResult sameColor = paints[i].useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(sameColor == InteractionResult.PASS
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
+                    "Reapplying " + variants[i].getSerializedName()
+                            + " to the yield addon must pass without consuming a cartridge");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void smartSplitterClosedSideBecomesInputOnlyAfterRootTransactionCommit(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
         helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);

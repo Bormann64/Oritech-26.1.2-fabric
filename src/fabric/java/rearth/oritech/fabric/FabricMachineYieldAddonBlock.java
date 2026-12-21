@@ -19,27 +19,16 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import java.util.List;
-import java.util.Locale;
 
 public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDirectionalBlock
-        implements EntityBlock {
+        implements EntityBlock, FabricPaintableBlock {
     public static final MapCodec<FabricMachineYieldAddonBlock> CODEC =
             simpleCodec(FabricMachineYieldAddonBlock::new);
     public static final BooleanProperty ADDON_USED = BooleanProperty.create("addon_used");
-    public static final EnumProperty<AddonColor> COLOR = EnumProperty.create("color", AddonColor.class);
-
-    public enum AddonColor implements StringRepresentable {
-        ORANGE, DIAMOND, CAMO, FLUXITE, WHITE, INDUSTRIAL, NETHERITE, REDSTONE, SCULK;
-
-        @Override
-        public String getSerializedName() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
+    public static final EnumProperty<FabricPaintableBlock.ColorVariant> COLOR = FabricPaintableBlock.COLOR;
 
     private static final List<Vec3iOffset> FORGE_ADDON_POSITIONS = List.of(
             new Vec3iOffset(0, 0, 2),
@@ -55,7 +44,7 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
                 .setValue(ADDON_USED, false)
                 .setValue(FACING, Direction.NORTH)
                 .setValue(FACE, AttachFace.FLOOR)
-                .setValue(COLOR, AddonColor.ORANGE));
+                .setValue(COLOR, FabricPaintableBlock.ColorVariant.ORANGE));
     }
 
     @Override
@@ -73,7 +62,7 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state == null) return null;
-        return state.setValue(ADDON_USED, false).setValue(COLOR, AddonColor.ORANGE);
+        return state.setValue(ADDON_USED, false).setValue(COLOR, FabricPaintableBlock.ColorVariant.ORANGE);
     }
 
     @Nullable
