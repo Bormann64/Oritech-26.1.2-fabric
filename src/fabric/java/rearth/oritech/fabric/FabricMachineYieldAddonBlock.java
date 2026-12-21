@@ -90,7 +90,8 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
                 }
             }
             for (Vec3i relative : FoundryBlockEntity.ADDON_POSITIONS) {
-                BlockPos controllerPos = pos.subtract(rotateOffset(relative, facing));
+                BlockPos controllerPos = pos.subtract(rotateOffset(
+                        new Vec3iOffset(relative.getX(), relative.getY(), relative.getZ()), facing));
                 if (serverLevel.getBlockState(controllerPos).getBlock() instanceof FoundryBlock
                         && serverLevel.getBlockEntity(controllerPos) instanceof FoundryBlockEntity foundry) {
                     serverLevel.getServer().execute(() -> {

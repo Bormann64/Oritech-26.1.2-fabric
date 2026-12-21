@@ -619,7 +619,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
     private static void runFoundryPaintVisualTest(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             BlockPos foundryPos = singleplayer.getServer().computeOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().stream().findFirst()
+                ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst()
                         .orElseThrow(() -> new AssertionError("Foundry visual scene has no player"));
                 ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().relative(Direction.NORTH, 8);
