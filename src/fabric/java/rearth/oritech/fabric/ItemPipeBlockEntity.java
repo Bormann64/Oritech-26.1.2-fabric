@@ -21,7 +21,9 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +43,10 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     public static final int MAX_NETWORK_NODES = ItemPipeNetworkCache.MAX_SEARCH_COUNT;
     private static final int EXTRACTION_WINDOW_THRESHOLD = 16;
     private static final int EXTRACTION_WINDOW_SIZE = 8;
+
+    // Match the upstream visual-arrival gate: a recently delivered item cannot
+    // immediately be extracted again before its transparent-pipe animation ends.
+    private static final Map<BlockPos, Long> VISUAL_BLOCKED_UNTIL = new HashMap<>();
 
     private final SimpleContainer inventory = new SimpleContainer(1) {
         @Override
@@ -206,6 +212,9 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                 if (targets.isEmpty()) break;
 
                 BlockPos sourcePos = worldPosition.relative(side);
+                long blockedTimer = VISUAL_BLOCKED_UNTIL.getOrDefault(sourcePos, 0L);
+                if (gameTime < blockedTimer) continue;
+                if (blockedTimer > 0L) VISUAL_BLOCKED_UNTIL.remove(sourcePos);
                 if (level.getBlockEntity(sourcePos) instanceof ItemPipeBlockEntity) continue;
 
                 Storage<ItemVariant> source = ItemStorage.SIDED.find(
@@ -453,7 +462,13 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             for (int index = 1; index < path.size(); index++) {
                 pathLength += path.get(index - 1).distManhattan(path.get(index));
             }
-            if (pathLength <= 0) continue;
+            // The upstream renderer receives the number of raw path nodes (including
+            // source and destination inventories), not only the number of traversed edges.
+            pathLength++;
+            if (pathLength <= 1) continue;
+            long arrivalTime = level.getGameTime()
+                    + (int) FabricItemPipeTransferRenderer.calculatePathLength(pathLength);
+            VISUAL_BLOCKED_UNTIL.putIfAbsent(transfer.target().machinePos().immutable(), arrivalTime);
             ItemPipeTransferVisualPayload payload = new ItemPipeTransferVisualPayload(
                     worldPosition, transfer.resource().toStack(transfer.amount()), path, pathLength);
             for (var player : PlayerLookup.tracking(level, worldPosition)) {
