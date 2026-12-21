@@ -96,6 +96,11 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         return inventory;
     }
 
+    /** Shared server/client timing formula from the original NeoForge pipe renderer. */
+    public static double calculateVisualDuration(int pathBlocksCount) {
+        return Math.pow(pathBlocksCount * 32.0, 0.6);
+    }
+
     void setConnectedBooster(BlockPos boosterPos) {
         connectedBoosterPos = boosterPos.immutable();
         cachedBooster = null;
@@ -467,7 +472,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             pathLength++;
             if (pathLength <= 1) continue;
             long arrivalTime = level.getGameTime()
-                    + (int) FabricItemPipeTransferRenderer.calculatePathLength(pathLength);
+                    + (int) calculateVisualDuration(pathLength);
             VISUAL_BLOCKED_UNTIL.putIfAbsent(transfer.target().machinePos().immutable(), arrivalTime);
             ItemPipeTransferVisualPayload payload = new ItemPipeTransferVisualPayload(
                     worldPosition, transfer.resource().toStack(transfer.amount()), path, pathLength);
