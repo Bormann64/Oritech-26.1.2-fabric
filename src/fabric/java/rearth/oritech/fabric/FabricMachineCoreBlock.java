@@ -7,6 +7,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -49,32 +50,36 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && state.getValue(USED)
-                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
-            core.notifyControllerCoreBroken();
-        }
+        notifyControllerIfUsed(state, level, pos);
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
+                              BlockEntity blockEntity, ItemStack tool) {
+        notifyControllerIfUsed(state, level, pos);
+        super.playerDestroy(level, player, pos, state, blockEntity, tool);
+    }
+
+    @Override
+    public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
+        notifyControllerIfUsed(state, level, pos);
+        super.destroy(level, pos, state);
     }
 
     @Override
     protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
                                   net.minecraft.world.level.Explosion explosion,
                                   java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
-        if (state.getValue(USED)
-                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
-            core.notifyControllerCoreBroken();
-        }
+        notifyControllerIfUsed(state, level, pos);
         super.onExplosionHit(state, level, pos, explosion, onHit);
     }
 
-    @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
-                                               boolean movedByPiston) {
-        if (state.getValue(USED)
+    private static void notifyControllerIfUsed(BlockState state, LevelAccessor level, BlockPos pos) {
+        if (!level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
             core.notifyControllerCoreBroken();
         }
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 
     @Override

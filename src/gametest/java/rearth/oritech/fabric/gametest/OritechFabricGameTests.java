@@ -891,6 +891,42 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void foundryPlacesThreeCoresFromMainHandBeforeAssemblingOnEmptyHandInteraction(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+        BlockPos foundryPos = helper.absolutePos(localPos);
+        FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
+        List<BlockPos> requiredCores = foundry.getRequiredCorePositions();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 0.5, foundryPos.getZ() + 0.5);
+        player.setItemInHand(InteractionHand.MAIN_HAND,
+                new ItemStack(OritechFabricContent.MACHINE_CORE_BLOCK.asItem(), 3));
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
+
+        for (int i = 0; i < requiredCores.size(); i++) {
+            InteractionResult result = OritechFabricContent.FOUNDRY_BLOCK.useWithoutItem(
+                    helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos, player, hit);
+            helper.assertTrue(result == InteractionResult.SUCCESS
+                            && helper.getLevel().getBlockState(requiredCores.get(i)).getBlock()
+                            == OritechFabricContent.MACHINE_CORE_BLOCK
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2 - i,
+                    "Empty-hand Foundry interaction must place and consume one held core into socket " + i);
+            helper.assertTrue(!helper.getBlockState(localPos).getValue(FoundryBlock.ASSEMBLED),
+                    "Foundry must remain unassembled while its final core is being placed");
+        }
+
+        helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
+                "The third core placement must empty the consumed main-hand stack");
+        InteractionResult assembled = OritechFabricContent.FOUNDRY_BLOCK.useWithoutItem(
+                helper.getLevel().getBlockState(foundryPos), helper.getLevel(), foundryPos, player, hit);
+        helper.assertTrue(assembled == InteractionResult.SUCCESS
+                        && helper.getLevel().getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
+                        && foundry.getConnectedCorePositions().equals(requiredCores),
+                "The next empty-hand interaction must assemble the complete three-core Foundry");
+        helper.succeed();
+    }
+
+    @GameTest
     public void foundryRejectsIncompleteStructureWithoutMutatingAnyCore(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
         helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());

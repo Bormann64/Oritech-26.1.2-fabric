@@ -7,8 +7,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -63,28 +63,6 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
     }
 
     @Override
-    public InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                       Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (!(level instanceof ServerLevel serverLevel)
-                || !(level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry)) {
-            return InteractionResult.PASS;
-        }
-
-        if (!state.getValue(ASSEMBLED)) {
-            if (stack.getItem() instanceof BlockItem blockItem
-                    && blockItem.getBlock() instanceof FabricMachineCoreBlock
-                    && foundry.placeNextCore(serverLevel, stack, player)) {
-                player.sendOverlayMessage(Component.literal("Foundry machine core placed"));
-                return InteractionResult.SUCCESS;
-            }
-            return InteractionResult.PASS;
-        }
-
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
-    }
-
-    @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                             Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
@@ -94,6 +72,11 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
         }
 
         if (!state.getValue(ASSEMBLED)) {
+            // Upstream MultiblockMachine first places a held Machine Core, then attempts assembly.
+            if (foundry.placeNextCore(player)) {
+                player.sendOverlayMessage(Component.literal("Foundry machine core placed"));
+                return InteractionResult.SUCCESS;
+            }
             if (foundry.assembleMultiblock(serverLevel)) {
                 player.sendOverlayMessage(Component.literal("Foundry assembled"));
             } else {
@@ -107,28 +90,35 @@ public final class FoundryBlock extends FabricRecipeMachineBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
-            foundry.onControllerBroken();
-        }
+        resetMultiblock(state, level, pos);
         return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
+                              BlockEntity blockEntity, ItemStack tool) {
+        resetMultiblock(state, level, pos);
+        super.playerDestroy(level, player, pos, state, blockEntity, tool);
+    }
+
+    @Override
+    public void destroy(LevelAccessor level, BlockPos pos, BlockState state) {
+        resetMultiblock(state, level, pos);
+        super.destroy(level, pos, state);
     }
 
     @Override
     protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
                                   net.minecraft.world.level.Explosion explosion,
                                   java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
-        if (level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
-            foundry.onControllerBroken();
-        }
+        resetMultiblock(state, level, pos);
         super.onExplosionHit(state, level, pos, explosion, onHit);
     }
 
-    @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
-                                               boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
+    private static void resetMultiblock(BlockState state, LevelAccessor level, BlockPos pos) {
+        if (!level.isClientSide() && state.getValue(ASSEMBLED)
+                && level.getBlockEntity(pos) instanceof FoundryBlockEntity foundry) {
             foundry.onControllerBroken();
         }
-        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
     }
 }

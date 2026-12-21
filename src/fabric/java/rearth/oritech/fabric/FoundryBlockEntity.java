@@ -57,13 +57,24 @@ public final class FoundryBlockEntity extends FabricRecipeMachineBlockEntity imp
                 .toList();
     }
 
-    public boolean placeNextCore(ServerLevel serverLevel, ItemStack heldStack, Player player) {
-        if (heldStack.isEmpty() || getBlockState().getValue(FoundryBlock.ASSEMBLED)) return false;
+    public boolean placeNextCore(Player player) {
+        ItemStack heldStack = player.getMainHandItem();
+        if (heldStack.isEmpty() || getBlockState().getValue(FoundryBlock.ASSEMBLED)
+                || !(heldStack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)
+                || !(blockItem.getBlock() instanceof FabricMachineCoreBlock)
+                || !(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+
+        // Keep the original core-socket ordering and skip occupied, non-replaceable positions.
         for (BlockPos target : getRequiredCorePositions()) {
             BlockState targetState = serverLevel.getBlockState(target);
             if (!targetState.isAir() && !targetState.canBeReplaced()) continue;
-            serverLevel.setBlockAndUpdate(target, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
-            if (!player.isCreative()) heldStack.shrink(1);
+            serverLevel.setBlockAndUpdate(target, blockItem.getBlock().defaultBlockState());
+            if (!player.isCreative()) {
+                heldStack.shrink(1);
+                if (heldStack.isEmpty()) player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            }
             return true;
         }
         return false;
