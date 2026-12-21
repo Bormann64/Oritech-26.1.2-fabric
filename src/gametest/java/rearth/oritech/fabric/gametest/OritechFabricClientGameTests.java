@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
+import rearth.oritech.fabric.BigSolarPanelBlockEntity;
 import rearth.oritech.fabric.FabricPaintableBlock;
 import rearth.oritech.fabric.ItemFilterBlock;
 import rearth.oritech.fabric.ItemFilterBlockEntity;
@@ -39,6 +40,65 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             singleplayer.getClientLevel().waitForChunksRender();
             publishScreenshot(context.takeScreenshot("oritech-world-runtime"), "oritech-world-runtime");
+
+            // Render the original Big Solar Panel GeckoLib model in all meaningful
+            // controller states: packaged, deployed/idle in daylight, and folded at night.
+            // The original NeoForge asset defines these exact animation names and timing.
+            BlockPos solarPos = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
+                ServerLevel level = (ServerLevel) player.level();
+                BlockPos pos = player.blockPosition().offset(0, 0, 5);
+                level.setDayTime(6000L);
+                level.setBlockAndUpdate(pos, OritechFabricContent.BIG_SOLAR_PANEL_BLOCK.defaultBlockState());
+                return pos;
+            });
+            context.runOnClient(client -> {
+                if (client.player == null) throw new AssertionError("Solar panel visual scene has no client player");
+                client.player.setPos(solarPos.getX() + 0.5, solarPos.getY() + 2.0, solarPos.getZ() + 6.0);
+                client.player.setYRot(180.0F);
+                client.player.setYHeadRot(180.0F);
+                client.player.setXRot(12.0F);
+                client.player.setOldPosAndRot();
+            });
+            context.waitTicks(8);
+            publishScreenshot(context.takeScreenshot("oritech-big-solar-panel-packaged"),
+                    "oritech-big-solar-panel-packaged");
+
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel level = (ServerLevel) server.getPlayerList().getPlayers().getFirst().level();
+                BigSolarPanelBlockEntity panel = (BigSolarPanelBlockEntity) level.getBlockEntity(solarPos);
+                for (var offset : BigSolarPanelBlockEntity.CORE_POSITIONS) {
+                    BlockPos corePos = solarPos.offset(offset);
+                    level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+                }
+                if (!panel.assembleMultiblock(level)) {
+                    throw new AssertionError("Big Solar Panel could not assemble its 15 original machine cores");
+                }
+                level.setDayTime(6000L);
+                return null;
+            });
+            context.waitTicks(50);
+            publishScreenshot(context.takeScreenshot("oritech-big-solar-panel-daylight"),
+                    "oritech-big-solar-panel-daylight");
+
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel level = (ServerLevel) server.getPlayerList().getPlayers().getFirst().level();
+                level.setDayTime(18000L);
+                return null;
+            });
+            context.waitTicks(50);
+            publishScreenshot(context.takeScreenshot("oritech-big-solar-panel-folded"),
+                    "oritech-big-solar-panel-folded");
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerLevel level = (ServerLevel) server.getPlayerList().getPlayers().getFirst().level();
+                if (!level.getBlockState(solarPos).getValue(rearth.oritech.fabric.BigSolarPanelBlock.ASSEMBLED)
+                        || !((BigSolarPanelBlockEntity) level.getBlockEntity(solarPos)).isFolded()) {
+                    throw new AssertionError("Big Solar Panel did not enter its folded night state");
+                }
+                return null;
+            });
 
             BlockPos filterPos = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().stream()
