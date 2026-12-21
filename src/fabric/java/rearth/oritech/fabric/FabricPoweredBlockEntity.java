@@ -124,7 +124,7 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
         super.loadAdditional(input);
         storedEnergy = Math.max(0, Math.min(energyCapacity, input.getLongOr("OritechEnergy", 0L)));
         working = input.getBooleanOr("OritechWorking", false);
-        short savedColor = input.getShortOr("color", (short) 0);
+        int savedColor = input.getShortOr("color", 0);
         FabricPaintableBlock.ColorVariant[] variants = FabricPaintableBlock.ColorVariant.values();
         currentColor = variants[Math.max(0, Math.min(savedColor, variants.length - 1))];
     }

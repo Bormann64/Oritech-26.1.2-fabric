@@ -1,13 +1,22 @@
 package rearth.oritech.fabric;
 
 import com.geckolib.animatable.GeoAnimatable;
+import com.geckolib.model.DefaultedBlockGeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import net.minecraft.resources.Identifier;
 
 /** Uses the original per-machine textures/models/colored/<machine>_<color>.png convention. */
-public final class FabricColorableMachineGeoModel<T extends GeoAnimatable> extends OritechFabricBlockGeoModel<T> {
+public final class FabricColorableMachineGeoModel<T extends GeoAnimatable> extends DefaultedBlockGeoModel<T> {
     public FabricColorableMachineGeoModel(Identifier assetSubpath) {
         super(assetSubpath);
+    }
+
+    @Override
+    public Identifier buildFormattedTexturePath(Identifier basePath) {
+        if (basePath.getPath().startsWith("models/")) {
+            return basePath.withPath("textures/" + basePath.getPath() + ".png");
+        }
+        return super.buildFormattedTexturePath(basePath);
     }
 
     @Override
