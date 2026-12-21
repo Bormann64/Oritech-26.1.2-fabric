@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -33,6 +34,12 @@ public final class FabricItemPipeTransferRenderer implements
     @Override
     public boolean shouldRenderOffScreen() {
         return true;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(ItemPipeBlockEntity blockEntity) {
+        // The moving item can travel far beyond the interface BE that owns its packet.
+        return AABB.INFINITE;
     }
 
     @Override

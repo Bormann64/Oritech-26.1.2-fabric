@@ -429,21 +429,24 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 level.setBlockAndUpdate(sourceMachine, Blocks.BARREL.defaultBlockState());
                 level.setBlockAndUpdate(destinationMachine, Blocks.BARREL.defaultBlockState());
                 ItemPipeBlock transparentPipe = (ItemPipeBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK;
-                ItemPipeBlock normalPipe = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
                 level.setBlockAndUpdate(sourcePipePos,
                         transparentPipe.getPlacementState(level, sourcePipePos));
                 level.setBlockAndUpdate(firstMiddlePipe,
-                        normalPipe.getPlacementState(level, firstMiddlePipe));
+                        transparentPipe.getPlacementState(level, firstMiddlePipe));
                 level.setBlockAndUpdate(secondMiddlePipe,
-                        normalPipe.getPlacementState(level, secondMiddlePipe));
+                        transparentPipe.getPlacementState(level, secondMiddlePipe));
                 level.setBlockAndUpdate(destinationPipePos,
-                        normalPipe.getPlacementState(level, destinationPipePos));
+                        transparentPipe.getPlacementState(level, destinationPipePos));
 
                 if (!level.getBlockState(sourcePipePos).is(
                         OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)
+                        || !level.getBlockState(firstMiddlePipe).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK)
+                        || !level.getBlockState(secondMiddlePipe).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK)
                         || !level.getBlockState(destinationPipePos).is(
-                        OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK)) {
-                    throw new AssertionError("Pipe endpoints did not promote to their original interface variants");
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)) {
+                    throw new AssertionError("The complete animation route did not promote to transparent pipe variants");
                 }
                 if (!(level.getBlockEntity(sourceMachine) instanceof BarrelBlockEntity source)
                         || !(level.getBlockEntity(destinationMachine) instanceof BarrelBlockEntity destination)
