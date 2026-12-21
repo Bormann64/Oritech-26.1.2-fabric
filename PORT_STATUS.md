@@ -1,5 +1,16 @@
 # Oritech → Fabric 26.1.2 — контрольная точка
 
+## Текущий статус — Foundry multiblock (21.12.2026)
+
+- **Кодовый коммит:** [b320d7ac28d8aca4eb2808979f0920712dfd8b98](https://github.com/Bormann64/Oritech-26.1.2-fabric/commit/b320d7ac28d8aca4eb2808979f0920712dfd8b98).
+- **Actions:** [#50802408151](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50802408151). Build успешен; **101/101 обязательных серверных GameTests пройдены**, включая последовательную установку трёх Machine Core и сборку Foundry.
+- Причина предыдущего отказа #50786482663: тест использовал `makeMockServerPlayerInLevel()`, который в Minecraft 26.1.2 создаёт Creative-игрока. Проверка расхода предметов была неверной для Creative. Исправлено только тестовое окружение: теперь используется `makeMockPlayer(GameType.SURVIVAL)`; производственная логика размещения ядер не менялась.
+- **Клиентская визуальная проверка:** job `client-runtime-visual` ещё выполняется. Его обязательные проверки включают настоящие Minecraft Client GameTests, production-remapped client smoke test и наличие девяти Foundry-кадров. До завершения job визуальный этап не считать подтверждённым.
+- **Следующее действие:** получить итог клиентского job #50802408151, проверить Foundry screenshots из artifact и только затем отметить multiblock visual slice завершённым или разобрать точный отказ.
+
+> Последняя подтверждённая контрольная точка до текущего этапа — Foundry ColorableMachine visual slice (21.12.2026).
+
+
 > **Последняя подтверждённая контрольная точка — Foundry ColorableMachine visual slice (21.12.2026).**
 > **Code HEAD:** e724aa83b5b81a3fcf8e7ee6f9e107e519e6277c в fabric-port/mc-26.1.2-recipes. Документационный commit этой записи будет следующим HEAD.
 > **GitHub Actions:** [#50779785206](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50779785206), точный code HEAD e724aa8, overall **success**. Build job 156702914507: BUILD SUCCESSFUL in 54s; 97 GAME TESTS COMPLETE IN 4.383 s; **97/97 required server tests passed**. Client job 156703806048: actual Minecraft client GameTests, production-remapped client smoke test, screenshot verification и artifact upload — все success. Xvfb/Mesa llvmpipe successful.
