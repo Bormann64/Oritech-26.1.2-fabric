@@ -154,6 +154,13 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
     }
 
     /**
+     * Returns the world positions of the machine cores linked by the last successful assembly.
+     */
+    public List<BlockPos> getConnectedCorePositions() {
+        return List.copyOf(connectedCores);
+    }
+
+    /**
      * Rebuild the Fragment Forge's fixed addon links using the same five
      * positions as the original multiblock. The excluded position is used
      * when an attached addon is being removed.

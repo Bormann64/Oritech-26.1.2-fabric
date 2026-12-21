@@ -807,6 +807,73 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void fragmentForgeCoreAndYieldAddonControllerLinksSurviveSaveLoad(GameTestHelper helper) {
+        BlockPos forgeLocalPos = new BlockPos(1, 1, 1);
+        BlockPos addonLocalPos = forgeLocalPos.offset(2, 0, 0);
+        helper.setBlock(forgeLocalPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
+        helper.setBlock(addonLocalPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.FLUXITE));
+
+        BlockPos forgePos = helper.absolutePos(forgeLocalPos);
+        BlockPos addonPos = helper.absolutePos(addonLocalPos);
+        FragmentForgeBlockEntity forge = helper.getBlockEntity(forgeLocalPos, FragmentForgeBlockEntity.class);
+        List<BlockPos> requiredCores = forge.getRequiredCorePositions();
+        helper.assertTrue(requiredCores.size() == 7,
+                "Fragment Forge must define seven original multiblock core positions");
+        for (BlockPos corePos : requiredCores) {
+            helper.getLevel().setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        helper.assertTrue(forge.assembleMultiblock(helper.getLevel()),
+                "The persistence fixture must assemble using the normal Fragment Forge lifecycle");
+
+        List<BlockPos> connectedCores = forge.getConnectedCorePositions();
+        List<BlockPos> connectedAddons = forge.getConnectedPaintableAddons();
+        helper.assertTrue(connectedCores.equals(requiredCores)
+                        && connectedAddons.equals(List.of(addonPos)),
+                "The live controller must own all seven core links and the discovered Yield Addon link");
+
+        BlockPos corePos = forgePos.above();
+        FabricMachineCoreBlockEntity core = (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(corePos);
+        FabricMachineYieldAddonBlockEntity addon =
+                (FabricMachineYieldAddonBlockEntity) helper.getLevel().getBlockEntity(addonPos);
+        helper.assertTrue(core != null && addon != null
+                        && core.getControllerPos().equals(forgePos)
+                        && addon.getControllerPos().equals(forgePos),
+                "The live core and addon must both point to the Fragment Forge controller");
+
+        var forgeTag = forge.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredForgeEntity = BlockEntity.loadStatic(
+                forgePos, forge.getBlockState(), forgeTag, helper.getLevel().registryAccess());
+        helper.assertTrue(restoredForgeEntity instanceof FragmentForgeBlockEntity,
+                "Full metadata must recreate the Fragment Forge controller");
+        FragmentForgeBlockEntity restoredForge = (FragmentForgeBlockEntity) restoredForgeEntity;
+        helper.assertTrue(restoredForge.getConnectedCorePositions().equals(connectedCores)
+                        && restoredForge.getConnectedPaintableAddons().equals(connectedAddons),
+                "Fragment Forge must restore all seven connected cores and the paintable addon list");
+
+        for (BlockPos connectedCorePos : connectedCores) {
+            FabricMachineCoreBlockEntity originalCore = (FabricMachineCoreBlockEntity)
+                    helper.getLevel().getBlockEntity(connectedCorePos);
+            var coreTag = originalCore.saveWithFullMetadata(helper.getLevel().registryAccess());
+            BlockEntity restoredCoreEntity = BlockEntity.loadStatic(
+                    connectedCorePos, originalCore.getBlockState(), coreTag, helper.getLevel().registryAccess());
+            helper.assertTrue(restoredCoreEntity instanceof FabricMachineCoreBlockEntity
+                            && ((FabricMachineCoreBlockEntity) restoredCoreEntity).getControllerPos().equals(forgePos),
+                    "Every Machine Core must restore its controller offset after save/load");
+        }
+
+        var addonTag = addon.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredAddonEntity = BlockEntity.loadStatic(
+                addonPos, addon.getBlockState(), addonTag, helper.getLevel().registryAccess());
+        helper.assertTrue(restoredAddonEntity instanceof FabricMachineYieldAddonBlockEntity
+                        && ((FabricMachineYieldAddonBlockEntity) restoredAddonEntity).getControllerPos().equals(forgePos),
+                "Yield Addon must restore its controller offset after save/load");
+        helper.assertTrue(((FabricMachineYieldAddonBlockEntity) restoredAddonEntity).getBlockPos().equals(addonPos),
+                "Restored addon position must remain the original world position");
+        helper.succeed();
+    }
+
+    @GameTest
     public void smartSplitterClosedSideBecomesInputOnlyAfterRootTransactionCommit(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
         helper.setBlock(localPos, OritechFabricContent.SMART_SPLITTER_BLOCK);
