@@ -453,7 +453,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                         || !level.getBlockState(interactionCorePos).getValue(FabricMachineCoreBlock.USED)) {
                     throw new AssertionError("The assembled Machine Core did not receive its persisted controller link");
                 }
-                if (!forge.getConnectedPaintableAddons().contains(addonPos)) {
+                if (!forge.getConnectedPaintableAddons().contains(socket)) {
                     throw new AssertionError("Fragment Forge did not discover the connected Yield Addon");
                 }
                 return socket;
