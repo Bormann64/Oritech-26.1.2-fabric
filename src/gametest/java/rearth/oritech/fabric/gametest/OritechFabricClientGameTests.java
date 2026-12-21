@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import rearth.oritech.fabric.BigSolarPanelBlockEntity;
 import rearth.oritech.fabric.FragmentForgeBlockEntity;
 import rearth.oritech.fabric.FoundryBlock;
+import rearth.oritech.fabric.FoundryBlock;
 import rearth.oritech.fabric.FoundryBlockEntity;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FabricPaintableBlock;

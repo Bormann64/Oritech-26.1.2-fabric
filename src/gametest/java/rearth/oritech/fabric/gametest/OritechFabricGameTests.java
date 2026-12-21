@@ -98,6 +98,7 @@ import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
 import rearth.oritech.fabric.FragmentForgeBlockEntity;
 import rearth.oritech.fabric.FragmentForgeBlock;
 import rearth.oritech.fabric.FoundryBlock;
+import rearth.oritech.fabric.FoundryBlock;
 import rearth.oritech.fabric.FoundryBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
