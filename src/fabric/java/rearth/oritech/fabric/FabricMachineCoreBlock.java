@@ -45,24 +45,15 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
         return new FabricMachineCoreBlockEntity(pos, state);
     }
 
-    @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && state.getValue(USED)
-                && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
-            core.notifyControllerCoreBroken();
-        }
-        return super.playerWillDestroy(level, pos, state, player);
-    }
+
 
     @Override
-    protected void onExplosionHit(BlockState state, ServerLevel level, BlockPos pos,
-                                  net.minecraft.world.level.Explosion explosion,
-                                  java.util.function.BiConsumer<ItemStack, BlockPos> onHit) {
-        if (state.getValue(USED)
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (state.getBlock() != newState.getBlock() && !level.isClientSide() && state.getValue(USED)
                 && level.getBlockEntity(pos) instanceof FabricMachineCoreBlockEntity core) {
             core.notifyControllerCoreBroken();
         }
-        super.onExplosionHit(state, level, pos, explosion, onHit);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override
@@ -81,6 +72,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             }
             if (controllerState.getBlock() instanceof FragmentForgeBlock forgeBlock) {
                 return forgeBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
+            }
+            if (controllerState.getBlock() instanceof FoundryBlock foundryBlock) {
+                return foundryBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
             }
             if (controllerState.getBlock() instanceof RefineryBlock refineryBlock) {
                 return refineryBlock.useWithoutItem(controllerState, level, controllerPos, player, forwarded);
@@ -114,6 +108,9 @@ public final class FabricMachineCoreBlock extends Block implements EntityBlock {
             }
             if (controllerState.getBlock() instanceof FragmentForgeBlock forgeBlock) {
                 return forgeBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
+            }
+            if (controllerState.getBlock() instanceof FoundryBlock foundryBlock) {
+                return foundryBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);
             }
             if (controllerState.getBlock() instanceof RefineryBlock refineryBlock) {
                 return refineryBlock.useItemOn(stack, controllerState, level, controllerPos, player, hand, forwarded);

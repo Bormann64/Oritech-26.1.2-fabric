@@ -12,6 +12,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 public final class FabricMachineCoreBlockEntity extends BlockEntity {
     private BlockPos controllerOffset = BlockPos.ZERO;
+    private boolean controllerBreakNotified;
 
     public FabricMachineCoreBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.MACHINE_CORE_TYPE, pos, state);
@@ -32,6 +33,7 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
         BlockPos offset = controllerPos.subtract(worldPosition);
         if (controllerOffset.equals(offset)) return;
         controllerOffset = offset;
+        controllerBreakNotified = false;
         setChanged();
         sync();
     }
@@ -50,10 +52,13 @@ public final class FabricMachineCoreBlockEntity extends BlockEntity {
     }
 
     public void notifyControllerCoreBroken() {
-        if (level == null || level.isClientSide()) return;
+        if (level == null || level.isClientSide() || controllerBreakNotified) return;
+        controllerBreakNotified = true;
         BlockEntity controller = level.getBlockEntity(getControllerPos());
         if (controller instanceof FragmentForgeBlockEntity forge) {
             forge.onCoreBroken(worldPosition);
+        } else if (controller instanceof FoundryBlockEntity foundry) {
+            foundry.onCoreBroken(worldPosition);
         } else if (controller instanceof RefineryBlockEntity refinery) {
             refinery.onCoreBroken(worldPosition);
         } else if (controller instanceof RefineryChamberModuleBlockEntity module) {

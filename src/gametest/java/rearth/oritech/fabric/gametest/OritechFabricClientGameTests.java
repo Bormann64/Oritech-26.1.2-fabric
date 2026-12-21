@@ -619,8 +619,8 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
     private static void runFoundryPaintVisualTest(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             BlockPos foundryPos = singleplayer.getServer().computeOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().stream()
-                        .findFirst().orElseThrow(() -> new AssertionError("Foundry visual scene has no player"));
+                ServerPlayer player = server.getPlayerList().stream().findFirst()
+                        .orElseThrow(() -> new AssertionError("Foundry visual scene has no player"));
                 ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().relative(Direction.NORTH, 8);
                 level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
@@ -629,8 +629,22 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 if (foundry == null || !foundry.supportRecoloring()) {
                     throw new AssertionError("Foundry is missing its colorable BlockEntity contract");
                 }
-                // Start away from orange so all nine cartridges cause a real state transition.
                 foundry.assignColor(FabricPaintableBlock.ColorVariant.SCULK);
+
+                for (BlockPos corePos : foundry.getRequiredCorePositions()) {
+                    level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+                }
+                BlockPos addonPos = foundry.getPotentialYieldAddonPositions().get(0);
+                level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState());
+                if (!foundry.assembleMultiblock(level)) {
+                    throw new AssertionError("Foundry visual scene could not assemble its original three Machine Cores");
+                }
+                if (foundry.getConnectedCorePositions().size() != 3
+                        || foundry.getConnectedPaintableAddons().size() != 1
+                        || !level.getBlockState(addonPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED)) {
+                    throw new AssertionError("Foundry visual scene did not link its cores and Yield Addon");
+                }
+
                 var source = server.createCommandSourceStack().withLevel(level);
                 server.getCommands().performPrefixedCommand(source, "time set 6000");
                 server.getCommands().performPrefixedCommand(source, "weather clear");
@@ -642,12 +656,20 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 player.setOldPosAndRot();
                 return pos;
             });
+            BlockPos interactionCorePos = foundryPos.offset(1, 0, 0);
+            BlockPos addonPos = foundryPos.offset(-1, 0, 0);
             singleplayer.getClientLevel().waitForChunksRender();
             context.waitTicks(8);
             context.runOnClient(minecraft -> {
                 if (minecraft.player == null || minecraft.level == null
-                        || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity)) {
-                    throw new AssertionError("Foundry renderer/BlockEntity is unavailable in the real client");
+                        || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity foundry)
+                        || !minecraft.level.getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
+                        || foundry.getConnectedCorePositions().size() != 3
+                        || foundry.getConnectedPaintableAddons().size() != 1) {
+                    throw new AssertionError("Assembled Foundry controller links are unavailable in the real client");
+                }
+                if (!minecraft.level.getBlockState(interactionCorePos).getValue(FabricMachineCoreBlock.USED)) {
+                    throw new AssertionError("The Foundry interaction core did not synchronize as USED");
                 }
                 Vec3 toFoundry = Vec3.atCenterOf(foundryPos)
                         .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
@@ -667,20 +689,22 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 Item paint = paints[i];
                 FabricPaintableBlock.ColorVariant variant = FabricPaintableBlock.ColorVariant.values()[i];
                 singleplayer.getServer().computeOnServer(server -> {
-                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
-                            .findFirst().orElseThrow(() -> new AssertionError("Foundry visual player disappeared"));
+                    ServerPlayer player = server.getPlayerList().stream().findFirst()
+                            .orElseThrow(() -> new AssertionError("Foundry visual player disappeared"));
                     ServerLevel level = (ServerLevel) player.level();
                     player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));
                     var hit = new net.minecraft.world.phys.BlockHitResult(
-                            Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
+                            Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
                     var result = paint.useOn(new net.minecraft.world.item.context.UseOnContext(
                             player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
                     FoundryBlockEntity foundry = (FoundryBlockEntity) level.getBlockEntity(foundryPos);
+                    BlockState addonState = level.getBlockState(addonPos);
                     if (result != net.minecraft.world.InteractionResult.SUCCESS
                             || foundry.getCurrentColor() != variant
+                            || addonState.getValue(FabricPaintableBlock.COLOR) != variant
                             || player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).getCount() != 1) {
-                        throw new AssertionError("Foundry Color Cartridge did not apply "
-                                + variant.getSerializedName());
+                        throw new AssertionError("Painting the USED Foundry core did not propagate "
+                                + variant.getSerializedName() + " to the machine and addon");
                     }
                     return null;
                 });
@@ -688,12 +712,11 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 context.runOnClient(minecraft -> {
                     if (minecraft.level == null
                             || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity foundry)
-                            || foundry.getCurrentColor() != variant) {
-                        throw new AssertionError("Client did not receive Foundry color "
-                                + variant.getSerializedName());
+                            || foundry.getCurrentColor() != variant
+                            || minecraft.level.getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) != variant) {
+                        throw new AssertionError("Client did not receive Foundry/addon color " + variant.getSerializedName());
                     }
                 });
-                // Keep each comparison frame clear of transient cartridge particles and HUD toasts.
                 context.waitTicks(30);
                 context.runOnClient(minecraft -> minecraft.getToastManager().clear());
                 String frameName = "oritech-foundry-machine-" + variant.getSerializedName();

@@ -3,6 +3,7 @@ package rearth.oritech.fabric;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -82,7 +83,19 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
                 BlockPos controllerPos = pos.subtract(rotateOffset(relative, facing));
                 if (serverLevel.getBlockState(controllerPos).getBlock() instanceof FragmentForgeBlock
                         && serverLevel.getBlockEntity(controllerPos) instanceof FragmentForgeBlockEntity forge) {
-                    serverLevel.getServer().execute(() -> forge.refreshYieldAddons(null));
+                    serverLevel.getServer().execute(() -> {
+                        if (!forge.isRemoved()) forge.refreshYieldAddons(null);
+                    });
+                    return;
+                }
+            }
+            for (Vec3i relative : FoundryBlockEntity.ADDON_POSITIONS) {
+                BlockPos controllerPos = pos.subtract(rotateOffset(relative, facing));
+                if (serverLevel.getBlockState(controllerPos).getBlock() instanceof FoundryBlock
+                        && serverLevel.getBlockEntity(controllerPos) instanceof FoundryBlockEntity foundry) {
+                    serverLevel.getServer().execute(() -> {
+                        if (!foundry.isRemoved()) foundry.refreshYieldAddons(null);
+                    });
                     return;
                 }
             }
@@ -96,6 +109,8 @@ public final class FabricMachineYieldAddonBlock extends FaceAttachedHorizontalDi
             BlockPos controllerPos = addon.getControllerPos();
             if (level.getBlockEntity(controllerPos) instanceof FragmentForgeBlockEntity forge) {
                 forge.refreshYieldAddons(pos);
+            } else if (level.getBlockEntity(controllerPos) instanceof FoundryBlockEntity foundry) {
+                foundry.refreshYieldAddons(pos);
             }
         }
         return super.playerWillDestroy(level, pos, state, player);

@@ -70,6 +70,10 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
         return super.receiveEnergy(Math.min(maxReceive, MAX_INSERTION_PER_TICK));
     }
 
+    protected boolean canOperate() {
+        return true;
+    }
+
     public int getProgress() {
         return progress;
     }
@@ -79,7 +83,7 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
     }
 
     public boolean insertInput(ServerLevel level, ItemStack heldStack) {
-        if (heldStack.isEmpty()) return false;
+        if (!canOperate() || heldStack.isEmpty()) return false;
 
         for (int slot = 0; slot < machineKind.inputSlots; slot++) {
             ItemStack existing = inventory.getItem(slot);
@@ -129,6 +133,15 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
     }
 
     public void serverTick(ServerLevel level) {
+        if (!canOperate()) {
+            if (progress != 0) {
+                progress = 0;
+                activeRecipeId = "";
+                setChanged();
+            }
+            setWorking(false);
+            return;
+        }
         RecipeMatch match = findRecipe(level);
         if (match == null || storedEnergy < ENERGY_PER_TICK) {
             setWorking(false);
@@ -266,7 +279,7 @@ public abstract class FabricRecipeMachineBlockEntity extends FabricPoweredBlockE
 
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
-            return slot >= 0 && slot < machineKind.inputSlots && !stack.isEmpty();
+            return canOperate() && slot >= 0 && slot < machineKind.inputSlots && !stack.isEmpty();
         }
 
         @Override

@@ -731,19 +731,40 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
-    public void allOriginalPaintCartridgesRecolorFoundryAndPersistMachineColor(GameTestHelper helper) {
+    public void allOriginalPaintCartridgesRecolorAssembledFoundryThroughMachineCoreAndPersistLinks(GameTestHelper helper) {
         BlockPos localPos = new BlockPos(1, 1, 1);
         helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
         BlockPos foundryPos = helper.absolutePos(localPos);
         FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
         helper.assertTrue(foundry.supportRecoloring(),
                 "Foundry must opt into the upstream ColorableMachine contract");
-        // Begin away from orange so each cartridge in the nine-color matrix changes the machine.
-        foundry.assignColor(FabricPaintableBlock.ColorVariant.SCULK);
 
+        List<BlockPos> requiredCores = foundry.getRequiredCorePositions();
+        for (BlockPos corePos : requiredCores) {
+            helper.getLevel().setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        BlockPos addonPos = foundry.getPotentialYieldAddonPositions().get(0);
+        helper.getLevel().setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState());
+        helper.assertTrue(foundry.assembleMultiblock(helper.getLevel()),
+                "Foundry must assemble from all three original Machine Core positions");
+        helper.assertTrue(foundry.getConnectedCorePositions().equals(requiredCores)
+                        && foundry.getConnectedPaintableAddons().equals(List.of(addonPos)),
+                "Foundry must own its three cores and discover the first original addon socket");
+
+        for (BlockPos corePos : requiredCores) {
+            BlockState coreState = helper.getLevel().getBlockState(corePos);
+            FabricMachineCoreBlockEntity core =
+                    (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(corePos);
+            helper.assertTrue(coreState.getValue(FabricMachineCoreBlock.USED)
+                            && core.getControllerPos().equals(foundryPos),
+                    "Every assembled Foundry core must be USED and linked to the controller");
+        }
+
+        foundry.assignColor(FabricPaintableBlock.ColorVariant.SCULK);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 0.5, foundryPos.getZ() + 0.5);
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
+        BlockPos interactionCorePos = requiredCores.get(0);
+        player.setPos(interactionCorePos.getX() + 0.5, interactionCorePos.getY() + 0.5, interactionCorePos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
         Item[] paints = {
                 OritechFabricContent.ORANGE_PAINT_ITEM,
                 OritechFabricContent.DIAMOND_PAINT_ITEM,
@@ -763,9 +784,10 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                     new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
             helper.assertTrue(applied == InteractionResult.SUCCESS
                             && foundry.getCurrentColor() == variants[i]
+                            && helper.getLevel().getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) == variants[i]
                             && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
-                    "Foundry must accept " + variants[i].getSerializedName()
-                            + " paint and consume exactly one cartridge");
+                    "Painting through a USED Foundry core must recolor the machine and its linked Yield Addon to "
+                            + variants[i].getSerializedName());
 
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
             InteractionResult sameColor = paints[i].useOn(
@@ -780,9 +802,10 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         BlockEntity restoredEntity = BlockEntity.loadStatic(
                 foundryPos, foundry.getBlockState(), saved, helper.getLevel().registryAccess());
         helper.assertTrue(restoredEntity instanceof FoundryBlockEntity
-                        && ((FoundryBlockEntity) restoredEntity).getCurrentColor()
-                        == FabricPaintableBlock.ColorVariant.SCULK,
-                "Foundry must preserve its final machine color through full BlockEntity save/load");
+                        && ((FoundryBlockEntity) restoredEntity).getCurrentColor() == FabricPaintableBlock.ColorVariant.SCULK
+                        && ((FoundryBlockEntity) restoredEntity).getConnectedCorePositions().equals(requiredCores)
+                        && ((FoundryBlockEntity) restoredEntity).getConnectedPaintableAddons().equals(List.of(addonPos)),
+                "Foundry must persist color, three core links and the Yield Addon link");
         helper.succeed();
     }
 
@@ -862,6 +885,130 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                             && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
                     "Reapplying the current color through the assembled core must pass without consuming a cartridge");
         }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void foundryRejectsIncompleteStructureWithoutMutatingAnyCore(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+        BlockPos foundryPos = helper.absolutePos(localPos);
+        FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
+        List<BlockPos> cores = foundry.getRequiredCorePositions();
+
+        for (int i = 0; i < cores.size() - 1; i++) {
+            helper.getLevel().setBlockAndUpdate(cores.get(i), OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        helper.assertTrue(!foundry.assembleMultiblock(helper.getLevel()),
+                "Foundry assembly must reject a structure missing any original core");
+        helper.assertTrue(!helper.getBlockState(localPos).getValue(FoundryBlock.ASSEMBLED)
+                        && foundry.getConnectedCorePositions().isEmpty(),
+                "Rejected assembly must not mark the controller assembled or record partial links");
+        for (int i = 0; i < cores.size() - 1; i++) {
+            BlockState state = helper.getLevel().getBlockState(cores.get(i));
+            FabricMachineCoreBlockEntity core =
+                    (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(cores.get(i));
+            helper.assertTrue(!state.getValue(FabricMachineCoreBlock.USED)
+                            && core.getControllerPos().equals(cores.get(i)),
+                    "Rejected assembly must leave each existing Machine Core untouched");
+        }
+
+        helper.getLevel().setBlockAndUpdate(cores.getLast(), OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        helper.assertTrue(foundry.assembleMultiblock(helper.getLevel())
+                        && helper.getBlockState(localPos).getValue(FoundryBlock.ASSEMBLED)
+                        && foundry.getConnectedCorePositions().equals(cores),
+                "Adding the final core must allow complete Foundry assembly");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void foundryCoreAndAddonSocketsRotateForAllHorizontalFacings(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+        BlockPos foundryPos = helper.absolutePos(localPos);
+        FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
+
+        Direction[] facings = {Direction.NORTH, Direction.WEST, Direction.SOUTH, Direction.EAST};
+        List<List<BlockPos>> expectedCores = List.of(
+                List.of(new BlockPos(1, 0, 0), new BlockPos(0, 1, 0), new BlockPos(1, 1, 0)),
+                List.of(new BlockPos(0, 0, -1), new BlockPos(0, 1, 0), new BlockPos(0, 1, -1)),
+                List.of(new BlockPos(-1, 0, 0), new BlockPos(0, 1, 0), new BlockPos(-1, 1, 0)),
+                List.of(new BlockPos(0, 0, 1), new BlockPos(0, 1, 0), new BlockPos(0, 1, 1))
+        );
+        List<List<BlockPos>> expectedAddons = List.of(
+                List.of(new BlockPos(-1, 0, 0), new BlockPos(2, 0, 0)),
+                List.of(new BlockPos(0, 0, 1), new BlockPos(0, 0, -2)),
+                List.of(new BlockPos(1, 0, 0), new BlockPos(-2, 0, 0)),
+                List.of(new BlockPos(0, 0, -1), new BlockPos(0, 0, 2))
+        );
+
+        for (int i = 0; i < facings.length; i++) {
+            BlockState state = helper.getLevel().getBlockState(foundryPos)
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, facings[i]);
+            helper.getLevel().setBlockAndUpdate(foundryPos, state);
+            helper.assertTrue(foundry.getRequiredCorePositions().equals(
+                            expectedCores.get(i).stream().map(foundryPos::offset).toList()),
+                    "Foundry's three original core offsets must rotate correctly for " + facings[i]);
+            helper.assertTrue(foundry.getPotentialYieldAddonPositions().equals(
+                            expectedAddons.get(i).stream().map(foundryPos::offset).toList()),
+                    "Foundry's two original addon offsets must rotate correctly for " + facings[i]);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void foundryBrokenCoreAndControllerReleaseAllRemainingLinks(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+        BlockPos foundryPos = helper.absolutePos(localPos);
+        FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
+        List<BlockPos> cores = foundry.getRequiredCorePositions();
+        BlockPos addonPos = foundry.getPotentialYieldAddonPositions().get(0);
+        for (BlockPos corePos : cores) {
+            helper.getLevel().setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        }
+        helper.getLevel().setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState());
+        helper.assertTrue(foundry.assembleMultiblock(helper.getLevel()),
+                "Teardown fixture must assemble the complete Foundry");
+        helper.assertTrue(helper.getLevel().getBlockState(addonPos)
+                        .getValue(FabricMachineYieldAddonBlock.ADDON_USED),
+                "Foundry assembly must link the Yield Addon in its original socket");
+
+        helper.getLevel().destroyBlock(cores.get(0), false);
+        helper.assertTrue(!helper.getLevel().getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
+                        && foundry.getConnectedCorePositions().isEmpty()
+                        && foundry.getConnectedPaintableAddons().isEmpty(),
+                "Breaking one used core must disassemble the Foundry and clear both controller link lists");
+        for (int i = 1; i < cores.size(); i++) {
+            BlockPos corePos = cores.get(i);
+            BlockState state = helper.getLevel().getBlockState(corePos);
+            FabricMachineCoreBlockEntity core =
+                    (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(corePos);
+            helper.assertTrue(!state.getValue(FabricMachineCoreBlock.USED)
+                            && core.getControllerPos().equals(corePos),
+                    "Breaking one core must release every surviving core");
+        }
+        FabricMachineYieldAddonBlockEntity addon =
+                (FabricMachineYieldAddonBlockEntity) helper.getLevel().getBlockEntity(addonPos);
+        helper.assertTrue(!helper.getLevel().getBlockState(addonPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED)
+                        && addon.getControllerPos().equals(addonPos),
+                "Core break teardown must release the attached Yield Addon");
+
+        helper.getLevel().setBlockAndUpdate(cores.get(0), OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+        helper.assertTrue(foundry.assembleMultiblock(helper.getLevel()),
+                "Foundry must be reassemblable after all prior links were released");
+        helper.getLevel().destroyBlock(foundryPos, false);
+        for (BlockPos corePos : cores) {
+            BlockState state = helper.getLevel().getBlockState(corePos);
+            FabricMachineCoreBlockEntity core =
+                    (FabricMachineCoreBlockEntity) helper.getLevel().getBlockEntity(corePos);
+            helper.assertTrue(!state.getValue(FabricMachineCoreBlock.USED)
+                            && core.getControllerPos().equals(corePos),
+                    "Breaking the controller must release every remaining Machine Core");
+        }
+        helper.assertTrue(!helper.getLevel().getBlockState(addonPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED)
+                        && addon.getControllerPos().equals(addonPos),
+                "Breaking the controller must also release its linked Yield Addon");
         helper.succeed();
     }
 

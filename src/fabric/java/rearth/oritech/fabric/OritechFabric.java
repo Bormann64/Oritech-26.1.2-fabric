@@ -1,6 +1,7 @@
 package rearth.oritech.fabric;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -48,6 +49,15 @@ public final class OritechFabric implements ModInitializer {
         });
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             for (var player : level.players()) FabricZiplineHandler.onPlayerTick(player);
+        });
+        ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, world) -> {
+            if (blockEntity instanceof FoundryBlockEntity foundry) {
+                world.getServer().execute(() -> {
+                    if (!foundry.isRemoved() && foundry.getLevel() == world) {
+                        foundry.rescanMultiblock();
+                    }
+                });
+            }
         });
         // Runtime network snapshots are rebuilt whenever a chunk enters or leaves the server world.
         ServerChunkEvents.CHUNK_LOAD.register((world, chunk, generated) -> EnergyPipeNetworkCache.invalidate(world));
