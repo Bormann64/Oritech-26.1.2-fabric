@@ -529,6 +529,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             currentNode = next;
         }
         compact.add(route.getLast());
+        if (compact.size() > 256) return List.of();
         return List.copyOf(compact);
     }
 
