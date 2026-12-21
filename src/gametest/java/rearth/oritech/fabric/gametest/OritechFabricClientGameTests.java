@@ -538,16 +538,20 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 server.getCommands().performPrefixedCommand(source, "time set 6000");
                 server.getCommands().performPrefixedCommand(source, "weather clear");
                 player.setPos(forgePos.getX() + 0.5, forgePos.getY() + 1.2, forgePos.getZ() + 5.5);
-                player.setYRot(180.0F);
-                player.setYHeadRot(180.0F);
-                player.yHeadRotO = 180.0F;
-                player.setXRot(23.0F);
+                // Keep the full machine in frame while aiming just off the core selection outline.
+                player.setYRot(175.0F);
+                player.setYHeadRot(175.0F);
+                player.yHeadRotO = 175.0F;
+                player.setXRot(15.0F);
                 player.setOldPosAndRot();
                 return new BlockPos[] { forgePos, forgePos.above(), addonPos };
             });
             BlockPos forgePos = positions[0];
             BlockPos interactionCorePos = positions[1];
             BlockPos addonPos = positions[2];
+            singleplayer.getClientLevel().waitForChunksRender();
+            // Let the initial recipe toast expire before the nine-color comparison series.
+            context.waitTicks(100);
             singleplayer.getClientLevel().waitForChunksRender();
             context.waitTicks(8);
             context.runOnClient(minecraft -> {
@@ -557,7 +561,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 }
                 Vec3 toForge = Vec3.atCenterOf(forgePos)
                         .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
-                if (minecraft.player.getViewVector(1.0F).normalize().dot(toForge) < 0.97) {
+                    if (minecraft.player.getViewVector(1.0F).normalize().dot(toForge) < 0.97) {
                     throw new AssertionError("Fragment Forge visual camera is not aimed at the machine");
                 }
             });
@@ -602,6 +606,9 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                                 + variant.getSerializedName());
                     }
                 });
+                // GUST particles are part of the original cartridge effect; let them clear so the
+                // comparison frame measures the baked machine texture rather than transient FX.
+                context.waitTicks(30);
                 String frameName = "oritech-fragment-forge-machine-" + variant.getSerializedName();
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
