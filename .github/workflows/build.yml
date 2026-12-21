@@ -151,6 +151,15 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-netherite.png
           test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-redstone.png
           test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-sculk.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-orange.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-diamond.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-camo.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-fluxite.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-white.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-industrial.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-netherite.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-redstone.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-sculk.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()

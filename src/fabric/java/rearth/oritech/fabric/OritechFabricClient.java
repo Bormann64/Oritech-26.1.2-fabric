@@ -49,9 +49,10 @@ public final class OritechFabricClient implements ClientModInitializer {
                 context -> new GeoBlockRenderer<>(context,
                         new OritechFabricBlockGeoModel<>(OritechFabric.id("models/powered_furnace"))));
 
+        // Use the original MachineRenderer color texture override for Foundry.
         BlockEntityRenderers.register(OritechFabricContent.FOUNDRY_TYPE,
-                context -> new GeoBlockRenderer<>(context,
-                        new OritechFabricBlockGeoModel<>(OritechFabric.id("models/foundry"))));
+                context -> new FabricColorableMachineGeoRenderer<>(context,
+                        OritechFabric.id("models/foundry")));
 
         // Match the original MachineRenderer with its saved paint-color texture override.
         BlockEntityRenderers.register(OritechFabricContent.FRAGMENT_FORGE_TYPE,

@@ -97,6 +97,7 @@ import rearth.oritech.fabric.FabricMachineYieldAddonBlockEntity;
 import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
 import rearth.oritech.fabric.FragmentForgeBlockEntity;
 import rearth.oritech.fabric.FragmentForgeBlock;
+import rearth.oritech.fabric.FoundryBlockEntity;
 import rearth.oritech.fabric.ItemFilterStorage;
 import rearth.oritech.fabric.ItemFilterMenu;
 import rearth.oritech.fabric.FabricPaintableBlock;
@@ -725,6 +726,63 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(unsupported == InteractionResult.PASS
                         && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
                 "Paint cartridges must pass through on blocks without the shared paintable state property");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void allOriginalPaintCartridgesRecolorFoundryAndPersistMachineColor(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+        BlockPos foundryPos = helper.absolutePos(localPos);
+        FoundryBlockEntity foundry = helper.getBlockEntity(localPos, FoundryBlockEntity.class);
+        helper.assertTrue(foundry.supportRecoloring(),
+                "Foundry must opt into the upstream ColorableMachine contract");
+        // Begin away from orange so each cartridge in the nine-color matrix changes the machine.
+        foundry.assignColor(FabricPaintableBlock.ColorVariant.SCULK);
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 0.5, foundryPos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
+        Item[] paints = {
+                OritechFabricContent.ORANGE_PAINT_ITEM,
+                OritechFabricContent.DIAMOND_PAINT_ITEM,
+                OritechFabricContent.CAMO_PAINT_ITEM,
+                OritechFabricContent.FLUXITE_PAINT_ITEM,
+                OritechFabricContent.WHITE_PAINT_ITEM,
+                OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                OritechFabricContent.NETHERITE_PAINT_ITEM,
+                OritechFabricContent.REDSTONE_PAINT_ITEM,
+                OritechFabricContent.SCULK_PAINT_ITEM
+        };
+        FabricPaintableBlock.ColorVariant[] variants = FabricPaintableBlock.ColorVariant.values();
+
+        for (int i = 0; i < paints.length; i++) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
+            InteractionResult applied = paints[i].useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(applied == InteractionResult.SUCCESS
+                            && foundry.getCurrentColor() == variants[i]
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
+                    "Foundry must accept " + variants[i].getSerializedName()
+                            + " paint and consume exactly one cartridge");
+
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(paints[i], 2));
+            InteractionResult sameColor = paints[i].useOn(
+                    new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            helper.assertTrue(sameColor == InteractionResult.PASS
+                            && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 2,
+                    "Reapplying Foundry's current " + variants[i].getSerializedName()
+                            + " color must not consume a cartridge");
+        }
+
+        var saved = foundry.saveWithFullMetadata(helper.getLevel().registryAccess());
+        BlockEntity restoredEntity = BlockEntity.loadStatic(
+                foundryPos, foundry.getBlockState(), saved, helper.getLevel().registryAccess());
+        helper.assertTrue(restoredEntity instanceof FoundryBlockEntity
+                        && ((FoundryBlockEntity) restoredEntity).getCurrentColor()
+                        == FabricPaintableBlock.ColorVariant.SCULK,
+                "Foundry must preserve its final machine color through full BlockEntity save/load");
         helper.succeed();
     }
 

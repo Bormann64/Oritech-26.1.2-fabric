@@ -7,4 +7,9 @@ public final class FoundryBlockEntity extends FabricRecipeMachineBlockEntity {
     public FoundryBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.FOUNDRY_TYPE, pos, state, MachineKind.FOUNDRY);
     }
+
+    @Override
+    public boolean supportRecoloring() {
+        return true;
+    }
 }

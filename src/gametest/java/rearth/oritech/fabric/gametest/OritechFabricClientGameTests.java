@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.fabric.BigSolarPanelBlockEntity;
 import rearth.oritech.fabric.FragmentForgeBlockEntity;
+import rearth.oritech.fabric.FoundryBlockEntity;
 import rearth.oritech.fabric.FabricMachineCoreBlockEntity;
 import rearth.oritech.fabric.FabricPaintableBlock;
 import rearth.oritech.fabric.FabricMachineYieldAddonBlock;
@@ -510,6 +511,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
         }
         runTransparentPipeVisualTest(context);
         runFragmentForgePaintVisualTest(context);
+        runFoundryPaintVisualTest(context);
     }
 
 
@@ -608,6 +610,93 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 context.waitTicks(30);
                 context.runOnClient(minecraft -> minecraft.getToastManager().clear());
                 String frameName = "oritech-fragment-forge-machine-" + variant.getSerializedName();
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
+            }
+        }
+    }
+
+
+    private static void runFoundryPaintVisualTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            BlockPos foundryPos = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst().orElseThrow(() -> new AssertionError("Foundry visual scene has no player"));
+                ServerLevel level = (ServerLevel) player.level();
+                BlockPos pos = player.blockPosition().relative(Direction.NORTH, 8);
+                level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(pos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+                FoundryBlockEntity foundry = (FoundryBlockEntity) level.getBlockEntity(pos);
+                if (foundry == null || !foundry.supportRecoloring()) {
+                    throw new AssertionError("Foundry is missing its colorable BlockEntity contract");
+                }
+                // Start away from orange so all nine cartridges cause a real state transition.
+                foundry.assignColor(FabricPaintableBlock.ColorVariant.SCULK);
+                var source = server.createCommandSourceStack().withLevel(level);
+                server.getCommands().performPrefixedCommand(source, "time set 6000");
+                server.getCommands().performPrefixedCommand(source, "weather clear");
+                player.setPos(pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 5.5);
+                player.setYRot(175.0F);
+                player.setYHeadRot(175.0F);
+                player.yHeadRotO = 175.0F;
+                player.setXRot(15.0F);
+                player.setOldPosAndRot();
+                return pos;
+            });
+            singleplayer.getClientLevel().waitForChunksRender();
+            context.waitTicks(8);
+            context.runOnClient(minecraft -> {
+                if (minecraft.player == null || minecraft.level == null
+                        || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity)) {
+                    throw new AssertionError("Foundry renderer/BlockEntity is unavailable in the real client");
+                }
+                Vec3 toFoundry = Vec3.atCenterOf(foundryPos)
+                        .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
+                if (minecraft.player.getViewVector(1.0F).normalize().dot(toFoundry) < 0.97) {
+                    throw new AssertionError("Foundry visual camera is not aimed at the machine model");
+                }
+            });
+
+            Item[] paints = {
+                    OritechFabricContent.ORANGE_PAINT_ITEM, OritechFabricContent.DIAMOND_PAINT_ITEM,
+                    OritechFabricContent.CAMO_PAINT_ITEM, OritechFabricContent.FLUXITE_PAINT_ITEM,
+                    OritechFabricContent.WHITE_PAINT_ITEM, OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                    OritechFabricContent.NETHERITE_PAINT_ITEM, OritechFabricContent.REDSTONE_PAINT_ITEM,
+                    OritechFabricContent.SCULK_PAINT_ITEM
+            };
+            for (int i = 0; i < paints.length; i++) {
+                Item paint = paints[i];
+                FabricPaintableBlock.ColorVariant variant = FabricPaintableBlock.ColorVariant.values()[i];
+                singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                            .findFirst().orElseThrow(() -> new AssertionError("Foundry visual player disappeared"));
+                    ServerLevel level = (ServerLevel) player.level();
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));
+                    var hit = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(foundryPos), Direction.UP, foundryPos, false);
+                    var result = paint.useOn(new net.minecraft.world.item.context.UseOnContext(
+                            player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                    FoundryBlockEntity foundry = (FoundryBlockEntity) level.getBlockEntity(foundryPos);
+                    if (result != net.minecraft.world.InteractionResult.SUCCESS
+                            || foundry.getCurrentColor() != variant
+                            || player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).getCount() != 1) {
+                        throw new AssertionError("Foundry Color Cartridge did not apply "
+                                + variant.getSerializedName());
+                    }
+                    return null;
+                });
+                context.waitTicks(6);
+                context.runOnClient(minecraft -> {
+                    if (minecraft.level == null
+                            || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity foundry)
+                            || foundry.getCurrentColor() != variant) {
+                        throw new AssertionError("Client did not receive Foundry color "
+                                + variant.getSerializedName());
+                    }
+                });
+                // Keep each comparison frame clear of transient cartridge particles and HUD toasts.
+                context.waitTicks(30);
+                context.runOnClient(minecraft -> minecraft.getToastManager().clear());
+                String frameName = "oritech-foundry-machine-" + variant.getSerializedName();
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
         }
