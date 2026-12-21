@@ -16,6 +16,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import rearth.oritech.fabric.ItemPipeBlock;
+import rearth.oritech.fabric.ItemPipeBlockEntity;
+import rearth.oritech.fabric.ItemPipeConnectionBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -399,6 +403,92 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                     publishScreenshot(context.takeScreenshot(frameName), frameName);
                 }
             }
+        }
+        runTransparentPipeVisualTest(context);
+    }
+
+    private static void runTransparentPipeVisualTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext pipeScene = context.worldBuilder().create()) {
+            pipeScene.getClientLevel().waitForChunksRender();
+            BlockPos[] positions = pipeScene.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                ServerLevel level = (ServerLevel) player.level();
+                BlockPos sourceMachine = player.blockPosition().offset(-4, 0, 0);
+                BlockPos sourcePipePos = sourceMachine.east();
+                BlockPos firstMiddlePipe = sourceMachine.offset(2, 0, 0);
+                BlockPos secondMiddlePipe = sourceMachine.offset(3, 0, 0);
+                BlockPos destinationPipePos = sourceMachine.offset(4, 0, 0);
+                BlockPos destinationMachine = sourceMachine.offset(5, 0, 0);
+
+                level.setBlockAndUpdate(sourceMachine, Blocks.BARREL.defaultBlockState());
+                level.setBlockAndUpdate(destinationMachine, Blocks.BARREL.defaultBlockState());
+                ItemPipeBlock transparentPipe = (ItemPipeBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_BLOCK;
+                ItemPipeBlock normalPipe = (ItemPipeBlock) OritechFabricContent.ITEM_PIPE_BLOCK;
+                level.setBlockAndUpdate(sourcePipePos,
+                        transparentPipe.getPlacementState(level, sourcePipePos));
+                level.setBlockAndUpdate(firstMiddlePipe,
+                        normalPipe.getPlacementState(level, firstMiddlePipe));
+                level.setBlockAndUpdate(secondMiddlePipe,
+                        normalPipe.getPlacementState(level, secondMiddlePipe));
+                level.setBlockAndUpdate(destinationPipePos,
+                        normalPipe.getPlacementState(level, destinationPipePos));
+
+                if (!level.getBlockState(sourcePipePos).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)
+                        || !level.getBlockState(destinationPipePos).is(
+                        OritechFabricContent.ITEM_PIPE_CONNECTION_BLOCK)) {
+                    throw new AssertionError("Pipe endpoints did not promote to their original interface variants");
+                }
+                if (!(level.getBlockEntity(sourceMachine) instanceof BarrelBlockEntity source)
+                        || !(level.getBlockEntity(destinationMachine) instanceof BarrelBlockEntity destination)
+                        || !(level.getBlockEntity(sourcePipePos) instanceof ItemPipeBlockEntity sourcePipe)) {
+                    throw new AssertionError("Transparent Item Pipe visual scene is missing an inventory or source interface");
+                }
+
+                ItemPipeConnectionBlock transparentInterface =
+                        (ItemPipeConnectionBlock) OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK;
+                if (!transparentInterface.toggleExtractSide(level, sourcePipePos, Direction.WEST)) {
+                    throw new AssertionError("Could not set the transparent source interface to EXTRACT");
+                }
+                source.setItem(0, new ItemStack(Items.IRON_INGOT, 8));
+                long cycleTime = Math.floorMod(sourcePipePos.hashCode(),
+                        ItemPipeBlockEntity.TRANSFER_INTERVAL_TICKS);
+                sourcePipe.serverTick(level, cycleTime);
+
+                if (!source.getItem(0).isEmpty() || destination.getItem(0).getCount() != 8) {
+                    throw new AssertionError("The real pipe transaction did not deliver eight iron ingots");
+                }
+                return new BlockPos[] { sourceMachine, sourcePipePos, destinationPipePos, destinationMachine };
+            });
+
+            context.runOnClient(client -> {
+                if (client.player == null) throw new AssertionError("Transparent Item Pipe scene has no client player");
+                BlockPos pipe = positions[1];
+                client.player.setPos(pipe.getX() + 2.5, pipe.getY() + 1.5, pipe.getZ() + 6.5);
+                client.player.setYRot(180.0F);
+                client.player.setYHeadRot(180.0F);
+                client.player.setXRot(23.0F);
+                client.player.setOldPosAndRot();
+            });
+            context.waitTicks(10);
+            context.runOnClient(client -> {
+                if (client.level == null) throw new AssertionError("Client level is unavailable for pipe visual validation");
+                if (!client.level.getBlockState(positions[1]).is(
+                        OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)) {
+                    throw new AssertionError("The client did not receive the transparent source interface state");
+                }
+                if (!(client.level.getBlockEntity(positions[1]) instanceof ItemPipeBlockEntity pipe)
+                        || pipe.getActiveTransfers().isEmpty()) {
+                    throw new AssertionError("No server-authoritative moving-item payload reached the transparent pipe");
+                }
+                ItemPipeBlockEntity.ActiveTransfer active = pipe.getActiveTransfers().getFirst();
+                if (!active.stack().is(Items.IRON_INGOT) || active.path().size() < 2
+                        || active.pathLength() < 5) {
+                    throw new AssertionError("Moving-item payload did not preserve its stack and full network route");
+                }
+            });
+            publishScreenshot(context.takeScreenshot("oritech-item-pipe-transparent-transport"),
+                    "oritech-item-pipe-transparent-transport");
         }
     }
 
