@@ -1,5 +1,7 @@
 package rearth.oritech.fabric;
 
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -17,8 +19,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 
@@ -53,7 +57,28 @@ public final class ItemPipeBlockEntity extends BlockEntity {
     private long cachedNetworkGeneration = Long.MIN_VALUE;
     private List<ItemPipeNetworkCache.Target> cachedOrderedTargets = List.of();
 
-    private record SourceTransferResult(long moved, boolean handlerMisbehaved) {}
+    private record VisualTransfer(ItemVariant resource, int amount, ItemPipeNetworkCache.Target target) {}
+    private record SourceTransferResult(long moved, boolean handlerMisbehaved,
+                                        List<VisualTransfer> visualTransfers) {}
+
+    /** One client-side item currently travelling through a transparent pipe network. */
+    public record ActiveTransfer(ItemStack stack, List<BlockPos> path, long startedAt, int pathLength) {}
+
+    private final List<ActiveTransfer> activeTransfers = new ArrayList<>();
+
+    public List<ActiveTransfer> getActiveTransfers() {
+        return activeTransfers;
+    }
+
+    public void addActiveTransfer(ItemStack stack, List<BlockPos> path, int pathLength) {
+        if (level == null || !level.isClientSide() || stack.isEmpty() || path.isEmpty()) return;
+        activeTransfers.add(new ActiveTransfer(stack.copy(), path.stream().map(BlockPos::immutable).toList(),
+                level.getGameTime(), pathLength));
+    }
+
+    public void removeActiveTransfers(List<ActiveTransfer> completed) {
+        activeTransfers.removeAll(completed);
+    }
 
     public ItemPipeBlockEntity(BlockPos pos, BlockState state) {
         super(OritechFabricContent.ITEM_PIPE_TYPE, pos, state);
@@ -200,6 +225,9 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                 if (result.moved() > 0L) {
                     transferred = true;
                     setChanged();
+                    if (interfaceState.is(OritechFabricContent.TRANSPARENT_ITEM_PIPE_CONNECTION_BLOCK)) {
+                        sendVisualTransfers(level, sourcePos, result.visualTransfers());
+                    }
                     if (boosted) activeBooster.consumeBoost();
                 }
             }
@@ -238,7 +266,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         // windows and the upstream source-side extraction behavior are preserved.
         if (source instanceof ItemFilterStorage filterStorage) {
             source = filterStorage.getBackingStorage();
-            if (source == null) return new SourceTransferResult(0L, false);
+            if (source == null) return new SourceTransferResult(0L, false, List.of());
         }
 
         if (source instanceof SlottedStorage<?> rawSlottedSource) {
@@ -277,6 +305,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
         }
 
         long totalMoved = 0L;
+        List<VisualTransfer> visualTransfers = new ArrayList<>();
         try (Transaction transaction = Transaction.openOuter()) {
             int machineMoveCapacity = transferAmount;
 
@@ -295,7 +324,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                     OritechFabric.LOGGER.warn(
                             "Item Pipe source simulation violated extraction bounds at {}: available {}, requested {}. Pipe: {}",
                             sourcePos, available, machineMoveCapacity, worldPosition);
-                    return new SourceTransferResult(0L, true);
+                    return new SourceTransferResult(0L, true, List.of());
                 }
                 if (available == 0L) continue;
 
@@ -311,7 +340,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         OritechFabric.LOGGER.warn(
                                 "Item Pipe target handler violated insertion bounds at {}: inserted {}, requested {}. Source: {}",
                                 target.machinePos(), inserted, remaining, sourcePos);
-                        return new SourceTransferResult(0L, true);
+                        return new SourceTransferResult(0L, true, List.of());
                     }
                     if (inserted <= 0L) continue;
 
@@ -320,9 +349,10 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         OritechFabric.LOGGER.warn(
                                 "Item Pipe source handler misbehaved at {}: targets accepted {}, source extracted {}. Pipe: {}",
                                 sourcePos, inserted, extracted, worldPosition);
-                        return new SourceTransferResult(0L, true);
+                        return new SourceTransferResult(0L, true, List.of());
                     }
 
+                    visualTransfers.add(new VisualTransfer(resource, (int) inserted, target));
                     remaining -= inserted;
                     machineMoveCapacity -= (int) inserted;
                     totalMoved += inserted;
@@ -339,7 +369,8 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                     sourceSide, lastSlot >= slotCount ? 0 : lastSlot);
         }
 
-        return new SourceTransferResult(totalMoved, false);
+        return new SourceTransferResult(totalMoved, false,
+                totalMoved > 0L ? List.copyOf(visualTransfers) : List.of());
     }
 
     private SourceTransferResult transferAggregateSource(
@@ -350,6 +381,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             int transferAmount
     ) {
         long totalMoved = 0L;
+        List<VisualTransfer> visualTransfers = new ArrayList<>();
         try (Transaction transaction = Transaction.openOuter()) {
             int machineMoveCapacity = transferAmount;
             Set<ItemVariant> visitedResources = new HashSet<>();
@@ -367,7 +399,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                     OritechFabric.LOGGER.warn(
                             "Item Pipe aggregate source simulation violated extraction bounds at {}: available {}, requested {}. Pipe: {}",
                             sourcePos, available, machineMoveCapacity, worldPosition);
-                    return new SourceTransferResult(0L, true);
+                    return new SourceTransferResult(0L, true, List.of());
                 }
                 if (available == 0L) continue;
 
@@ -383,7 +415,7 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         OritechFabric.LOGGER.warn(
                                 "Item Pipe target handler violated insertion bounds at {}: inserted {}, requested {}. Source: {}",
                                 target.machinePos(), inserted, remaining, sourcePos);
-                        return new SourceTransferResult(0L, true);
+                        return new SourceTransferResult(0L, true, List.of());
                     }
                     if (inserted <= 0L) continue;
 
@@ -392,9 +424,10 @@ public final class ItemPipeBlockEntity extends BlockEntity {
                         OritechFabric.LOGGER.warn(
                                 "Item Pipe source handler misbehaved at {}: targets accepted {}, source extracted {}. Pipe: {}",
                                 sourcePos, inserted, extracted, worldPosition);
-                        return new SourceTransferResult(0L, true);
+                        return new SourceTransferResult(0L, true, List.of());
                     }
 
+                    visualTransfers.add(new VisualTransfer(resource, (int) inserted, target));
                     remaining -= inserted;
                     machineMoveCapacity -= (int) inserted;
                     totalMoved += inserted;
@@ -404,7 +437,94 @@ public final class ItemPipeBlockEntity extends BlockEntity {
             if (totalMoved > 0L) transaction.commit();
         }
 
-        return new SourceTransferResult(totalMoved, false);
+        return new SourceTransferResult(totalMoved, false,
+                totalMoved > 0L ? List.copyOf(visualTransfers) : List.of());
+    }
+
+    private void sendVisualTransfers(ServerLevel level, BlockPos sourcePos, List<VisualTransfer> transfers) {
+        if (transfers.isEmpty()) return;
+        ItemPipeNetworkCache.NetworkSnapshot network =
+                ItemPipeNetworkCache.getNetworkSnapshot(level, worldPosition);
+        for (VisualTransfer transfer : transfers) {
+            List<BlockPos> path = calculateVisualPath(level, sourcePos,
+                    transfer.target().machinePos(), network.nodes());
+            if (path.isEmpty()) continue;
+            ItemPipeTransferVisualPayload payload = new ItemPipeTransferVisualPayload(
+                    worldPosition, transfer.resource().toStack(transfer.amount()), path, path.size());
+            for (var player : PlayerLookup.tracking(level, worldPosition)) {
+                ServerPlayNetworking.send(player, payload);
+            }
+        }
+    }
+
+    /**
+     * Mirrors the upstream ItemPipeInterfaceEntity greedy route walk and corner
+     * compaction. The raw path includes both endpoint inventories for matching travel time.
+     */
+    private List<BlockPos> calculateVisualPath(
+            ServerLevel level, BlockPos sourcePos, BlockPos destinationPos, Set<BlockPos> network) {
+        if (network.isEmpty() || !network.contains(worldPosition)) return List.of();
+
+        LinkedList<BlockPos> route = new LinkedList<>();
+        route.add(worldPosition);
+        Set<BlockPos> visited = new HashSet<>();
+        for (int step = 0; step < network.size() * 3; step++) {
+            BlockPos current = route.peekLast();
+            if (current == null || current.distManhattan(destinationPos) == 1) break;
+            visited.add(current);
+            BlockState currentState = level.getBlockState(current);
+            boolean currentIsDuct = currentState.getBlock() instanceof ItemPipeDuctBlock;
+            if (!currentIsDuct && !(currentState.getBlock() instanceof ItemPipeBlock)) break;
+
+            List<BlockPos> openEdges = new ArrayList<>();
+            for (Direction direction : new Direction[] {
+                    Direction.DOWN, Direction.UP, Direction.NORTH,
+                    Direction.EAST, Direction.SOUTH, Direction.WEST
+            }) {
+                BlockPos candidate = current.relative(direction);
+                if (!network.contains(candidate) || visited.contains(candidate)) continue;
+                BlockState candidateState = level.getBlockState(candidate);
+                boolean candidateIsDuct = candidateState.getBlock() instanceof ItemPipeDuctBlock;
+                boolean candidateIsPipe = candidateState.getBlock() instanceof ItemPipeBlock;
+                if (!candidateIsDuct && !candidateIsPipe) continue;
+
+                if (!currentIsDuct) {
+                    if (currentState.getValue(ItemPipeBlock.property(direction)) == 0) continue;
+                    if (candidateIsPipe
+                            && candidateState.getValue(ItemPipeBlock.property(direction.getOpposite())) == 0) {
+                        continue;
+                    }
+                } else if (candidateIsPipe
+                        && candidateState.getValue(ItemPipeBlock.property(direction.getOpposite())) == 0) {
+                    continue;
+                }
+                openEdges.add(candidate);
+            }
+            openEdges.sort(Comparator.comparingInt(pos -> pos.distManhattan(destinationPos)));
+            if (openEdges.isEmpty()) route.pollLast();
+            else route.addLast(openEdges.getFirst());
+        }
+
+        if (route.isEmpty() || route.getLast().distManhattan(destinationPos) != 1) return List.of();
+        route.addFirst(sourcePos);
+        route.addLast(destinationPos);
+        if (route.size() < 3 || route.size() > 4096) return List.of();
+
+        List<BlockPos> compact = new ArrayList<>();
+        compact.add(route.getFirst());
+        BlockPos currentNode = route.get(1);
+        BlockPos direction = currentNode.subtract(route.getFirst());
+        for (int index = 2; index < route.size(); index++) {
+            BlockPos next = route.get(index);
+            BlockPos nextDirection = next.subtract(currentNode);
+            if (!nextDirection.equals(direction)) {
+                compact.add(currentNode);
+                direction = nextDirection;
+            }
+            currentNode = next;
+        }
+        compact.add(route.getLast());
+        return List.copyOf(compact);
     }
 
     @Override
