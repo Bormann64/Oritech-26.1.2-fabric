@@ -142,6 +142,15 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-south-output.png
           test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-west-input.png
           test -s build/client-test-artifacts/screenshots/oritech-smart-splitter-side-west-output.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-orange.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-diamond.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-camo.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-fluxite.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-white.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-industrial.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-netherite.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-redstone.png
+          test -s build/client-test-artifacts/screenshots/oritech-fragment-forge-machine-sculk.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()

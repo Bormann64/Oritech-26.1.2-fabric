@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-public abstract class FabricPoweredBlockEntity extends BlockEntity implements GeoBlockEntity, FabricEnergyReceiver {
+public abstract class FabricPoweredBlockEntity extends BlockEntity implements GeoBlockEntity, FabricEnergyReceiver, FabricColorableMachine {
     protected static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     protected static final RawAnimation WORKING = RawAnimation.begin().thenLoop("working");
 
@@ -24,6 +24,7 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
     protected long storedEnergy;
     protected final long energyCapacity;
     protected boolean working;
+    private FabricPaintableBlock.ColorVariant currentColor = FabricPaintableBlock.ColorVariant.ORANGE;
     private final FabricEnergyStorageAdapter energyStorage;
 
     private final AnimationController<FabricPoweredBlockEntity> animationController =
@@ -82,6 +83,21 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
         return energyCapacity;
     }
 
+    @Override
+    public FabricPaintableBlock.ColorVariant getCurrentColor() {
+        return currentColor;
+    }
+
+    @Override
+    public void assignColor(FabricPaintableBlock.ColorVariant color) {
+        if (color == null || color == currentColor) return;
+        currentColor = color;
+        setChanged();
+        if (level != null && !level.isClientSide()) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
     public boolean isWorking() {
         return working;
     }
@@ -100,6 +116,7 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
         super.saveAdditional(output);
         output.putLong("OritechEnergy", storedEnergy);
         output.putBoolean("OritechWorking", working);
+        output.putShort("color", (short) currentColor.ordinal());
     }
 
     @Override
@@ -107,6 +124,9 @@ public abstract class FabricPoweredBlockEntity extends BlockEntity implements Ge
         super.loadAdditional(input);
         storedEnergy = Math.max(0, Math.min(energyCapacity, input.getLongOr("OritechEnergy", 0L)));
         working = input.getBooleanOr("OritechWorking", false);
+        short savedColor = input.getShortOr("color", (short) 0);
+        FabricPaintableBlock.ColorVariant[] variants = FabricPaintableBlock.ColorVariant.values();
+        currentColor = variants[Math.max(0, Math.min(savedColor, variants.length - 1))];
     }
 
     @Override

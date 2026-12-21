@@ -14,13 +14,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 
+import java.util.LinkedHashSet;
 import java.util.function.Consumer;
 
-/**
- * Fabric-side equivalent of the original ColorCartridgeItem for blocks exposing
- * the shared paint color property and connected addon positions exposed by
- * explicitly supported Fabric machine controllers.
- */
+/** Fabric equivalent of the original ColorCartridgeItem for ported paintable targets/controllers. */
 public final class FabricColorCartridgeItem extends Item {
     private final FabricPaintableBlock.ColorVariant variant;
 
@@ -52,43 +49,57 @@ public final class FabricColorCartridgeItem extends Item {
         var level = context.getLevel();
         BlockPos clickedPos = context.getClickedPos();
         var clickedState = level.getBlockState(clickedPos);
-        java.util.LinkedHashSet<BlockPos> candidates = new java.util.LinkedHashSet<>();
 
-        if (clickedState.hasProperty(FabricPaintableBlock.COLOR)) {
-            candidates.add(clickedPos);
-        }
-
-        BlockPos controllerPos = clickedPos;
+        // A used Machine Core is an interaction surface. Resolve its persisted controller offset.
+        BlockPos targetPos = clickedPos;
         if (clickedState.getBlock() instanceof FabricMachineCoreBlock
                 && clickedState.getValue(FabricMachineCoreBlock.USED)
                 && level.getBlockEntity(clickedPos) instanceof FabricMachineCoreBlockEntity core) {
-            controllerPos = core.getControllerPos();
+            targetPos = core.getControllerPos();
         }
 
-        if (level.getBlockEntity(controllerPos) instanceof FabricMachineAddonController controller) {
-            candidates.addAll(controller.getConnectedPaintableAddons());
+        var targetState = level.getBlockState(targetPos);
+        var targetEntity = level.getBlockEntity(targetPos);
+        FabricColorableMachine colorableMachine =
+                targetEntity instanceof FabricColorableMachine machine && machine.supportRecoloring()
+                        ? machine : null;
+        FabricMachineAddonController controller =
+                targetEntity instanceof FabricMachineAddonController value ? value : null;
+
+        boolean machineNeedsColor = colorableMachine != null && colorableMachine.getCurrentColor() != variant;
+        boolean targetBlockNeedsColor = targetState.hasProperty(FabricPaintableBlock.COLOR)
+                && targetState.getValue(FabricPaintableBlock.COLOR) != variant;
+
+        LinkedHashSet<BlockPos> addonPositions = new LinkedHashSet<>();
+        if (controller != null) {
+            for (BlockPos addonPos : controller.getConnectedPaintableAddons()) {
+                if (!level.hasChunkAt(addonPos)) continue;
+                var addonState = level.getBlockState(addonPos);
+                if (addonState.hasProperty(FabricPaintableBlock.COLOR)
+                        && addonState.getValue(FabricPaintableBlock.COLOR) != variant) {
+                    addonPositions.add(addonPos);
+                }
+            }
         }
 
-        java.util.List<BlockPos> changedPositions = candidates.stream()
-                .filter(level::hasChunkAt)
-                .filter(target -> {
-                    var state = level.getBlockState(target);
-                    return state.hasProperty(FabricPaintableBlock.COLOR)
-                            && state.getValue(FabricPaintableBlock.COLOR) != variant;
-                })
-                .toList();
-        if (changedPositions.isEmpty()) {
+        if (!machineNeedsColor && !targetBlockNeedsColor && addonPositions.isEmpty()) {
             return InteractionResult.PASS;
         }
 
-        // Match vanilla prediction: the client predicts success; the server owns mutation/consumption.
+        // The client predicts success; persistent mutation and item consumption are server-owned.
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
 
-        for (BlockPos target : changedPositions) {
-            var state = level.getBlockState(target);
-            level.setBlockAndUpdate(target, state.setValue(FabricPaintableBlock.COLOR, variant));
+        if (machineNeedsColor) {
+            colorableMachine.assignColor(variant);
+        }
+        if (targetBlockNeedsColor) {
+            level.setBlockAndUpdate(targetPos, targetState.setValue(FabricPaintableBlock.COLOR, variant));
+        }
+        for (BlockPos addonPos : addonPositions) {
+            var state = level.getBlockState(addonPos);
+            level.setBlockAndUpdate(addonPos, state.setValue(FabricPaintableBlock.COLOR, variant));
         }
 
         ItemStack stack = context.getItemInHand();
@@ -97,11 +108,18 @@ public final class FabricColorCartridgeItem extends Item {
             context.getPlayer().setItemInHand(context.getHand(), stack);
         }
 
-        level.playSound(null, clickedPos, SoundEvents.AXOLOTL_SPLASH, SoundSource.PLAYERS, 1.0f, 0.6f);
+        level.playSound(null, targetPos, SoundEvents.AXOLOTL_SPLASH, SoundSource.PLAYERS, 1.0f, 0.6f);
         if (level instanceof ServerLevel serverLevel) {
-            for (BlockPos target : changedPositions) {
+            LinkedHashSet<BlockPos> particleTargets = new LinkedHashSet<>();
+            particleTargets.add(targetPos);
+            if (controller != null) {
+                particleTargets.addAll(controller.getConnectedPaintableAddons());
+                particleTargets.addAll(controller.getConnectedCorePositions());
+            }
+            for (BlockPos particlePos : particleTargets) {
+                if (!level.hasChunkAt(particlePos)) continue;
                 var random = level.getRandom();
-                var at = target.getCenter().add(
+                var at = particlePos.getCenter().add(
                         random.nextFloat() * 0.1,
                         random.nextFloat() * 0.1,
                         random.nextFloat() * 0.1);

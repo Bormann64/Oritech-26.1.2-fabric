@@ -10,4 +10,9 @@ import java.util.List;
  */
 public interface FabricMachineAddonController {
     List<BlockPos> getConnectedPaintableAddons();
+
+    /** Server-authoritative multiblock cores associated with this controller. */
+    default List<BlockPos> getConnectedCorePositions() {
+        return List.of();
+    }
 }

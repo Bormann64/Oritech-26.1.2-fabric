@@ -792,7 +792,8 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
             InteractionResult applied = paints[i].useOn(
                     new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
             helper.assertTrue(applied == InteractionResult.SUCCESS
-                            && helper.getLevel().getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) == variants[i]
+                            && forge.getCurrentColor() == variants[i]
+                    && helper.getLevel().getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) == variants[i]
                             && player.getItemInHand(InteractionHand.MAIN_HAND).getCount() == 1,
                     "Painting through an assembled Machine Core must recolor the connected addon and consume one cartridge");
 
@@ -825,6 +826,7 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
         }
         helper.assertTrue(forge.assembleMultiblock(helper.getLevel()),
                 "The persistence fixture must assemble using the normal Fragment Forge lifecycle");
+        forge.assignColor(FabricPaintableBlock.ColorVariant.FLUXITE);
 
         List<BlockPos> connectedCores = forge.getConnectedCorePositions();
         List<BlockPos> connectedAddons = forge.getConnectedPaintableAddons();
@@ -848,8 +850,9 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Full metadata must recreate the Fragment Forge controller");
         FragmentForgeBlockEntity restoredForge = (FragmentForgeBlockEntity) restoredForgeEntity;
         helper.assertTrue(restoredForge.getConnectedCorePositions().equals(connectedCores)
-                        && restoredForge.getConnectedPaintableAddons().equals(connectedAddons),
-                "Fragment Forge must restore all seven connected cores and the paintable addon list");
+                        && restoredForge.getConnectedPaintableAddons().equals(connectedAddons)
+                        && restoredForge.getCurrentColor() == FabricPaintableBlock.ColorVariant.FLUXITE,
+                "Fragment Forge must restore core/addon links and its serialized machine color");
 
         for (BlockPos connectedCorePos : connectedCores) {
             FabricMachineCoreBlockEntity originalCore = (FabricMachineCoreBlockEntity)

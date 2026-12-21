@@ -162,6 +162,7 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
     /**
      * Returns the world positions of the machine cores linked by the last successful assembly.
      */
+    @Override
     public List<BlockPos> getConnectedCorePositions() {
         return List.copyOf(connectedCores);
     }

@@ -509,6 +509,103 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             }
         }
         runTransparentPipeVisualTest(context);
+        runFragmentForgePaintVisualTest(context);
+    }
+
+
+    private static void runFragmentForgePaintVisualTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            BlockPos[] positions = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                        .findFirst().orElseThrow(() -> new AssertionError("Fragment Forge visual scene has no player"));
+                ServerLevel level = (ServerLevel) player.level();
+                BlockPos forgePos = player.blockPosition().relative(Direction.NORTH, 8);
+                level.setBlockAndUpdate(forgePos.below(), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(forgePos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState()
+                        .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+                FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
+                BlockPos addonPos = forge.getPotentialYieldAddonPositions().get(2);
+                level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                        .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
+                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
+                for (BlockPos corePos : forge.getRequiredCorePositions()) {
+                    level.setBlockAndUpdate(corePos, OritechFabricContent.MACHINE_CORE_BLOCK.defaultBlockState());
+                }
+                if (!forge.assembleMultiblock(level)) {
+                    throw new AssertionError("Fragment Forge visual scene failed to assemble its seven original cores");
+                }
+                var source = server.createCommandSourceStack().withLevel(level);
+                server.getCommands().performPrefixedCommand(source, "time set 6000");
+                server.getCommands().performPrefixedCommand(source, "weather clear");
+                player.setPos(forgePos.getX() + 0.5, forgePos.getY() + 1.2, forgePos.getZ() + 5.5);
+                player.setYRot(180.0F);
+                player.setYHeadRot(180.0F);
+                player.yHeadRotO = 180.0F;
+                player.setXRot(23.0F);
+                player.setOldPosAndRot();
+                return new BlockPos[] { forgePos, forgePos.above(), addonPos };
+            });
+            BlockPos forgePos = positions[0];
+            BlockPos interactionCorePos = positions[1];
+            BlockPos addonPos = positions[2];
+            singleplayer.getClientLevel().waitForChunksRender();
+            context.waitTicks(8);
+            context.runOnClient(minecraft -> {
+                if (minecraft.player == null || minecraft.level == null
+                        || !(minecraft.level.getBlockEntity(forgePos) instanceof FragmentForgeBlockEntity)) {
+                    throw new AssertionError("Fragment Forge renderer/BlockEntity is unavailable in the actual client");
+                }
+                Vec3 toForge = Vec3.atCenterOf(forgePos)
+                        .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
+                if (minecraft.player.getViewVector(1.0F).normalize().dot(toForge) < 0.97) {
+                    throw new AssertionError("Fragment Forge visual camera is not aimed at the machine");
+                }
+            });
+
+            Item[] paints = {
+                    OritechFabricContent.ORANGE_PAINT_ITEM, OritechFabricContent.DIAMOND_PAINT_ITEM,
+                    OritechFabricContent.CAMO_PAINT_ITEM, OritechFabricContent.FLUXITE_PAINT_ITEM,
+                    OritechFabricContent.WHITE_PAINT_ITEM, OritechFabricContent.INDUSTRIAL_PAINT_ITEM,
+                    OritechFabricContent.NETHERITE_PAINT_ITEM, OritechFabricContent.REDSTONE_PAINT_ITEM,
+                    OritechFabricContent.SCULK_PAINT_ITEM
+            };
+            for (int i = 0; i < paints.length; i++) {
+                Item paint = paints[i];
+                FabricPaintableBlock.ColorVariant variant = FabricPaintableBlock.ColorVariant.values()[i];
+                singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().stream()
+                            .findFirst().orElseThrow(() -> new AssertionError("Fragment Forge client player disappeared"));
+                    ServerLevel level = (ServerLevel) player.level();
+                    player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(paint, 2));
+                    var hit = new net.minecraft.world.phys.BlockHitResult(
+                            Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
+                    var result = paint.useOn(new net.minecraft.world.item.context.UseOnContext(
+                            player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                    FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
+                    if (result != net.minecraft.world.InteractionResult.SUCCESS
+                            || forge.getCurrentColor() != variant
+                            || level.getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) != variant
+                            || player.getItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND).getCount() != 1) {
+                        throw new AssertionError("Cartridge did not paint both Fragment Forge and connected Yield Addon: "
+                                + variant.getSerializedName());
+                    }
+                    return null;
+                });
+                context.waitTicks(6);
+                context.runOnClient(minecraft -> {
+                    if (minecraft.level == null
+                            || !(minecraft.level.getBlockEntity(forgePos) instanceof FragmentForgeBlockEntity forge)
+                            || forge.getCurrentColor() != variant
+                            || !minecraft.level.getBlockState(addonPos).is(OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK)
+                            || minecraft.level.getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR) != variant) {
+                        throw new AssertionError("Client did not receive Fragment Forge/addon color "
+                                + variant.getSerializedName());
+                    }
+                });
+                String frameName = "oritech-fragment-forge-machine-" + variant.getSerializedName();
+                publishScreenshot(context.takeScreenshot(frameName), frameName);
+            }
+        }
     }
 
     private static void runTransparentPipeVisualTest(ClientGameTestContext context) {
