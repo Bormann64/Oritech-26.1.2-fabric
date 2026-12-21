@@ -427,17 +427,17 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             // Build the real seven-core Fragment Forge structure through its normal assembly lifecycle.
             BlockPos forgePos = modelPos.west(2);
             BlockPos interactionCorePos = forgePos.above();
-            BlockPos addonPos = modelPos;
-            singleplayer.getServer().computeOnServer(server -> {
+            BlockPos addonPos = singleplayer.getServer().computeOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().stream()
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("Singleplayer client has no server player"));
                 ServerLevel level = (ServerLevel) player.level();
                 level.setBlockAndUpdate(forgePos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
-                level.setBlockAndUpdate(addonPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
+                BlockPos socket = forge.getPotentialYieldAddonPositions().get(2);
+                level.setBlockAndUpdate(socket, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
                         .setValue(FabricMachineYieldAddonBlock.FACING, Direction.WEST)
                         .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
-                FragmentForgeBlockEntity forge = (FragmentForgeBlockEntity) level.getBlockEntity(forgePos);
                 List<BlockPos> requiredCorePositions = forge.getRequiredCorePositions();
                 if (requiredCorePositions.size() != 7) {
                     throw new AssertionError("Fragment Forge did not expose exactly seven core positions");
@@ -456,7 +456,7 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 if (!forge.getConnectedPaintableAddons().contains(addonPos)) {
                     throw new AssertionError("Fragment Forge did not discover the connected Yield Addon");
                 }
-                return null;
+                return socket;
             });
             singleplayer.getClientLevel().waitForChunksRender();
 

@@ -731,14 +731,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void allOriginalPaintCartridgesRecolorConnectedYieldAddonThroughMachineCore(GameTestHelper helper) {
         BlockPos forgeLocalPos = new BlockPos(1, 1, 1);
-        BlockPos addonLocalPos = forgeLocalPos.offset(2, 0, 0);
         helper.setBlock(forgeLocalPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
-        helper.setBlock(addonLocalPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
-                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
 
         BlockPos forgePos = helper.absolutePos(forgeLocalPos);
-        BlockPos addonPos = helper.absolutePos(addonLocalPos);
         FragmentForgeBlockEntity forge = helper.getBlockEntity(forgeLocalPos, FragmentForgeBlockEntity.class);
+        BlockPos addonPos = forge.getPotentialYieldAddonPositions().get(2);
+        helper.getLevel().setBlockAndUpdate(addonPos,
+                OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.SCULK));
         List<BlockPos> requiredCorePositions = forge.getRequiredCorePositions();
         helper.assertTrue(requiredCorePositions.size() == 7,
                 "Fragment Forge must expose exactly seven orientation-adjusted core positions");
@@ -765,10 +765,10 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
 
         helper.assertTrue(forge.getConnectedPaintableAddons().equals(List.of(addonPos)),
                 "The assembled Fragment Forge must discover its connected paintable Yield Addon");
-        FabricMachineYieldAddonBlockEntity addon = helper.getBlockEntity(
-                addonLocalPos, FabricMachineYieldAddonBlockEntity.class);
+        FabricMachineYieldAddonBlockEntity addon = (FabricMachineYieldAddonBlockEntity)
+                helper.getLevel().getBlockEntity(addonPos);
         helper.assertTrue(addon.getControllerPos().equals(forgePos)
-                        && helper.getBlockState(addonLocalPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED),
+                        && helper.getLevel().getBlockState(addonPos).getValue(FabricMachineYieldAddonBlock.ADDON_USED),
                 "Assembly must persist the addon-to-controller link and mark the addon as used");
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -809,14 +809,14 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void fragmentForgeCoreAndYieldAddonControllerLinksSurviveSaveLoad(GameTestHelper helper) {
         BlockPos forgeLocalPos = new BlockPos(1, 1, 1);
-        BlockPos addonLocalPos = forgeLocalPos.offset(2, 0, 0);
         helper.setBlock(forgeLocalPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
-        helper.setBlock(addonLocalPos, OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
-                .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.FLUXITE));
 
         BlockPos forgePos = helper.absolutePos(forgeLocalPos);
-        BlockPos addonPos = helper.absolutePos(addonLocalPos);
         FragmentForgeBlockEntity forge = helper.getBlockEntity(forgeLocalPos, FragmentForgeBlockEntity.class);
+        BlockPos addonPos = forge.getPotentialYieldAddonPositions().get(2);
+        helper.getLevel().setBlockAndUpdate(addonPos,
+                OritechFabricContent.MACHINE_YIELD_ADDON_BLOCK.defaultBlockState()
+                        .setValue(FabricPaintableBlock.COLOR, FabricPaintableBlock.ColorVariant.FLUXITE));
         List<BlockPos> requiredCores = forge.getRequiredCorePositions();
         helper.assertTrue(requiredCores.size() == 7,
                 "Fragment Forge must define seven original multiblock core positions");
@@ -870,6 +870,53 @@ public final class OritechFabricGameTests implements CustomTestMethodInvoker {
                 "Yield Addon must restore its controller offset after save/load");
         helper.assertTrue(((FabricMachineYieldAddonBlockEntity) restoredAddonEntity).getBlockPos().equals(addonPos),
                 "Restored addon position must remain the original world position");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fragmentForgeCoreAndAddonSocketsRotateForAllHorizontalFacings(GameTestHelper helper) {
+        BlockPos localPos = new BlockPos(1, 1, 1);
+        helper.setBlock(localPos, OritechFabricContent.FRAGMENT_FORGE_BLOCK.defaultBlockState());
+        BlockPos forgePos = helper.absolutePos(localPos);
+        FragmentForgeBlockEntity forge = helper.getBlockEntity(localPos, FragmentForgeBlockEntity.class);
+
+        Direction[] facings = { Direction.NORTH, Direction.WEST, Direction.SOUTH, Direction.EAST };
+        List<List<BlockPos>> expectedAddonOffsets = List.of(
+                List.of(new BlockPos(2, 0, 0), new BlockPos(2, 0, 1), new BlockPos(0, 0, 2),
+                        new BlockPos(-1, 0, 1), new BlockPos(1, 0, -1)),
+                List.of(new BlockPos(0, 0, -2), new BlockPos(1, 0, -2), new BlockPos(2, 0, 0),
+                        new BlockPos(1, 0, 1), new BlockPos(-1, 0, -1)),
+                List.of(new BlockPos(-2, 0, 0), new BlockPos(-2, 0, -1), new BlockPos(0, 0, -2),
+                        new BlockPos(1, 0, -1), new BlockPos(-1, 0, 1)),
+                List.of(new BlockPos(0, 0, 2), new BlockPos(-1, 0, 2), new BlockPos(-2, 0, 0),
+                        new BlockPos(-1, 0, -1), new BlockPos(1, 0, 1))
+        );
+        List<List<BlockPos>> expectedCoreOffsets = List.of(
+                List.of(new BlockPos(0, 1, 0), new BlockPos(1, 0, 0), new BlockPos(1, 1, 0),
+                        new BlockPos(1, 0, 1), new BlockPos(1, 1, 1), new BlockPos(0, 0, 1),
+                        new BlockPos(0, 1, 1)),
+                List.of(new BlockPos(0, 1, 0), new BlockPos(0, 0, -1), new BlockPos(0, 1, -1),
+                        new BlockPos(1, 0, -1), new BlockPos(1, 1, -1), new BlockPos(1, 0, 0),
+                        new BlockPos(1, 1, 0)),
+                List.of(new BlockPos(0, 1, 0), new BlockPos(-1, 0, 0), new BlockPos(-1, 1, 0),
+                        new BlockPos(-1, 0, -1), new BlockPos(-1, 1, -1), new BlockPos(0, 0, -1),
+                        new BlockPos(0, 1, -1)),
+                List.of(new BlockPos(0, 1, 0), new BlockPos(0, 0, 1), new BlockPos(0, 1, 1),
+                        new BlockPos(-1, 0, 1), new BlockPos(-1, 1, 1), new BlockPos(-1, 0, 0),
+                        new BlockPos(-1, 1, 0))
+        );
+
+        for (int i = 0; i < facings.length; i++) {
+            BlockState oriented = helper.getLevel().getBlockState(forgePos)
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, facings[i]);
+            helper.getLevel().setBlockAndUpdate(forgePos, oriented);
+            List<BlockPos> expectedAddons = expectedAddonOffsets.get(i).stream().map(forgePos::offset).toList();
+            List<BlockPos> expectedCores = expectedCoreOffsets.get(i).stream().map(forgePos::offset).toList();
+            helper.assertTrue(forge.getPotentialYieldAddonPositions().equals(expectedAddons),
+                    "Fragment Forge addon sockets must match original " + facings[i] + " geometry");
+            helper.assertTrue(forge.getRequiredCorePositions().equals(expectedCores),
+                    "Fragment Forge cores must match original " + facings[i] + " geometry");
+        }
         helper.succeed();
     }
 

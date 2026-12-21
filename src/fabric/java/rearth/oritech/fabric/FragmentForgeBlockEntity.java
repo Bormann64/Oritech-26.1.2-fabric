@@ -92,9 +92,7 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
 
     public boolean placeNextCore(ServerLevel serverLevel, ItemStack heldStack, FabricMachineCoreBlock coreBlock) {
         if (heldStack.isEmpty() || getBlockState().getValue(FragmentForgeBlock.ASSEMBLED)) return false;
-        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
-        for (Vec3i offset : CORE_POSITIONS) {
-            BlockPos target = worldPosition.offset(rotatePosition(offset, facing));
+        for (BlockPos target : getRequiredCorePositions()) {
             BlockState targetState = serverLevel.getBlockState(target);
             if (!targetState.isAir() && !targetState.canBeReplaced()) continue;
             serverLevel.setBlockAndUpdate(target, coreBlock.defaultBlockState());
@@ -115,12 +113,20 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
                 .toList();
     }
 
+    /**
+     * Returns the five world-space addon sockets using the controller's current facing.
+     */
+    public List<BlockPos> getPotentialYieldAddonPositions() {
+        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
+        return ADDON_POSITIONS.stream()
+                .map(offset -> worldPosition.offset(rotatePosition(offset, facing)))
+                .toList();
+    }
+
     public boolean assembleMultiblock(ServerLevel serverLevel) {
         if (getBlockState().getValue(FragmentForgeBlock.ASSEMBLED)) return true;
-        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
         List<BlockPos> found = new ArrayList<>(CORE_POSITIONS.size());
-        for (Vec3i offset : CORE_POSITIONS) {
-            BlockPos corePos = worldPosition.offset(rotatePosition(offset, facing));
+        for (BlockPos corePos : getRequiredCorePositions()) {
             BlockState state = serverLevel.getBlockState(corePos);
             if (!(state.getBlock() instanceof FabricMachineCoreBlock)
                     || state.getValue(FabricMachineCoreBlock.USED)
@@ -168,10 +174,8 @@ public final class FragmentForgeBlockEntity extends FabricPoweredBlockEntity imp
     public void refreshYieldAddons(BlockPos excludedPosition) {
         if (!(level instanceof ServerLevel serverLevel)) return;
 
-        Direction facing = getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING);
         List<BlockPos> found = new ArrayList<>();
-        for (Vec3i offset : ADDON_POSITIONS) {
-            BlockPos addonPos = worldPosition.offset(rotatePosition(offset, facing));
+        for (BlockPos addonPos : getPotentialYieldAddonPositions()) {
             if (addonPos.equals(excludedPosition)) continue;
 
             BlockState addonState = serverLevel.getBlockState(addonPos);
