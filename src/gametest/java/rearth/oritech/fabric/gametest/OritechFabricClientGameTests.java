@@ -753,29 +753,40 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             float yaw,
             String frameName
     ) {
-        singleplayer.getServer().computeOnServer(server -> {
+        double[] cameraPose = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst()
                     .orElseThrow(() -> new AssertionError("Foundry oblique camera player disappeared"));
-            player.setPos(cameraX, foundryPos.getY() + 1.2, cameraZ);
+            double cameraY = foundryPos.getY() + 1.2;
+            player.setPos(cameraX, cameraY, cameraZ);
             player.setYRot(yaw);
             player.setYHeadRot(yaw);
             player.yHeadRotO = yaw;
             player.setXRot(15.0F);
             player.setOldPosAndRot();
-            return null;
+            return new double[] {cameraX, cameraY, cameraZ, yaw};
         });
-        singleplayer.getClientLevel().waitForChunksRender();
-        context.waitTicks(10);
+        // Match the proven Smart Splitter visual-test path: update the authoritative
+        // player pose, then place the integrated client's camera at the same pose.
+        // Updating only ServerPlayer leaves the TestSingleplayerContext camera fixed.
         context.runOnClient(minecraft -> {
             if (minecraft.player == null || minecraft.level == null) {
                 throw new AssertionError("Foundry oblique camera has no client world/player");
             }
+            var cameraPlayer = minecraft.player;
+            cameraPlayer.setPos(cameraPose[0], cameraPose[1], cameraPose[2]);
+            cameraPlayer.setYRot((float) cameraPose[3]);
+            cameraPlayer.setYHeadRot((float) cameraPose[3]);
+            cameraPlayer.yHeadRotO = (float) cameraPose[3];
+            cameraPlayer.setXRot(15.0F);
+            cameraPlayer.setOldPosAndRot();
             Vec3 toFoundry = Vec3.atCenterOf(foundryPos)
-                    .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
-            if (minecraft.player.getViewVector(1.0F).normalize().dot(toFoundry) < 0.97) {
+                    .subtract(cameraPlayer.getEyePosition(1.0F)).normalize();
+            if (cameraPlayer.getViewVector(1.0F).normalize().dot(toFoundry) < 0.97) {
                 throw new AssertionError("Foundry oblique camera is not aimed at the machine: " + frameName);
             }
         });
+        singleplayer.getClientLevel().waitForChunksRender();
+        context.waitTicks(10);
         publishScreenshot(context.takeScreenshot(frameName), frameName);
     }
 
