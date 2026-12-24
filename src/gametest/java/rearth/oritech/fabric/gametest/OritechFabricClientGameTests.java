@@ -732,17 +732,45 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
 
-            // The tonelle cuboid has zero X thickness (a YZ plane). Capture both
-            // oblique sides from server-authoritative player positions so its front
-            // and reverse texture faces can be compared without camera rubber-banding.
-            // Stay in front of the SOUTH-facing machine and offset only slightly left/right.
-            // The 45-degree side views hide the thin upper tonelle behind the corner posts.
+            // The paint loop ends on SCULK. Restore ORANGE before comparing the
+            // tonelle faces so both oblique diagnostic frames match the reference.
+            singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst()
+                        .orElseThrow(() -> new AssertionError("Foundry visual player disappeared before tonelle capture"));
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        new ItemStack(OritechFabricContent.ORANGE_PAINT_ITEM, 1));
+                var hit = new net.minecraft.world.phys.BlockHitResult(
+                        Vec3.atCenterOf(interactionCorePos), Direction.UP, interactionCorePos, false);
+                var result = OritechFabricContent.ORANGE_PAINT_ITEM.useOn(
+                        new net.minecraft.world.item.context.UseOnContext(
+                                player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+                FoundryBlockEntity foundry = (FoundryBlockEntity) player.level().getBlockEntity(foundryPos);
+                if (result != net.minecraft.world.InteractionResult.SUCCESS
+                        || foundry.getCurrentColor() != FabricPaintableBlock.ColorVariant.ORANGE) {
+                    throw new AssertionError("Could not restore orange Foundry before tonelle diagnostic");
+                }
+                return null;
+            });
+            context.waitTicks(8);
+            context.runOnClient(minecraft -> {
+                if (minecraft.level == null
+                        || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity foundry)
+                        || foundry.getCurrentColor() != FabricPaintableBlock.ColorVariant.ORANGE
+                        || minecraft.level.getBlockState(addonPos).getValue(FabricPaintableBlock.COLOR)
+                                != FabricPaintableBlock.ColorVariant.ORANGE) {
+                    throw new AssertionError("Orange Foundry/addon state did not synchronize before tonelle captures");
+                }
+                minecraft.getToastManager().clear();
+            });
+
+            // Tonelle is a zero-X-thickness YZ plane. Capture close 3/4 views from
+            // both sides with the same orange finish as the reference screenshot.
             captureFoundryObliqueView(singleplayer, context, foundryPos,
-                    foundryPos.getX() + 2.0, foundryPos.getZ() + 5.5,
-                    160.0F, "oritech-foundry-tonelle-south-east");
+                    foundryPos.getX() + 1.2, foundryPos.getZ() + 4.0,
+                    163.0F, "oritech-foundry-tonelle-south-east");
             captureFoundryObliqueView(singleplayer, context, foundryPos,
-                    foundryPos.getX() - 2.0, foundryPos.getZ() + 5.5,
-                    -160.0F, "oritech-foundry-tonelle-south-west");
+                    foundryPos.getX() - 1.2, foundryPos.getZ() + 4.0,
+                    -163.0F, "oritech-foundry-tonelle-south-west");
         }
     }
 
