@@ -158,6 +158,8 @@ jobs:
           test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-netherite.png
           test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-redstone.png
           test -s build/client-test-artifacts/screenshots/oritech-foundry-machine-sculk.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-tonelle-south-east.png
+          test -s build/client-test-artifacts/screenshots/oritech-foundry-tonelle-south-west.png
           file build/client-test-artifacts/screenshots/*.png
       - name: Upload client runtime and visual artifacts
         if: always()

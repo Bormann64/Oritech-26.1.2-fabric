@@ -732,7 +732,51 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
 
+            // The tonelle cuboid has zero X thickness (a YZ plane). Capture both
+            // oblique sides from server-authoritative player positions so its front
+            // and reverse texture faces can be compared without camera rubber-banding.
+            captureFoundryObliqueView(singleplayer, context, foundryPos,
+                    foundryPos.getX() + 5.5, foundryPos.getZ() + 5.5,
+                    135.0F, "oritech-foundry-tonelle-south-east");
+            captureFoundryObliqueView(singleplayer, context, foundryPos,
+                    foundryPos.getX() - 5.5, foundryPos.getZ() + 5.5,
+                    -135.0F, "oritech-foundry-tonelle-south-west");
         }
+    }
+
+    private static void captureFoundryObliqueView(
+            TestSingleplayerContext singleplayer,
+            ClientGameTestContext context,
+            BlockPos foundryPos,
+            double cameraX,
+            double cameraZ,
+            float yaw,
+            String frameName
+    ) {
+        singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().stream().findFirst()
+                    .orElseThrow(() -> new AssertionError("Foundry oblique camera player disappeared"));
+            player.setPos(cameraX, foundryPos.getY() + 1.2, cameraZ);
+            player.setYRot(yaw);
+            player.setYHeadRot(yaw);
+            player.yHeadRotO = yaw;
+            player.setXRot(15.0F);
+            player.setOldPosAndRot();
+            return null;
+        });
+        singleplayer.getClientLevel().waitForChunksRender();
+        context.waitTicks(10);
+        context.runOnClient(minecraft -> {
+            if (minecraft.player == null || minecraft.level == null) {
+                throw new AssertionError("Foundry oblique camera has no client world/player");
+            }
+            Vec3 toFoundry = Vec3.atCenterOf(foundryPos)
+                    .subtract(minecraft.player.getEyePosition(1.0F)).normalize();
+            if (minecraft.player.getViewVector(1.0F).normalize().dot(toFoundry) < 0.97) {
+                throw new AssertionError("Foundry oblique camera is not aimed at the machine: " + frameName);
+            }
+        });
+        publishScreenshot(context.takeScreenshot(frameName), frameName);
     }
 
     private static void runTransparentPipeVisualTest(ClientGameTestContext context) {
