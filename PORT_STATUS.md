@@ -1,15 +1,14 @@
 # Oritech → Fabric 26.1.2 — контрольная точка
 
-## Текущий статус — Foundry multiblock (21.12.2026)
+## Текущий статус — Foundry tonelle visual parity (24.12.2026)
 
-- **Кодовый коммит:** [b320d7ac28d8aca4eb2808979f0920712dfd8b98](https://github.com/Bormann64/Oritech-26.1.2-fabric/commit/b320d7ac28d8aca4eb2808979f0920712dfd8b98).
-- **Actions:** [#50802408151](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50802408151). Build успешен; **101/101 обязательных серверных GameTests пройдены**, включая последовательную установку трёх Machine Core и сборку Foundry.
-- Причина предыдущего отказа #50786482663: тест использовал `makeMockServerPlayerInLevel()`, который в Minecraft 26.1.2 создаёт Creative-игрока. Проверка расхода предметов была неверной для Creative. Исправлено только тестовое окружение: теперь используется `makeMockPlayer(GameType.SURVIVAL)`; производственная логика размещения ядер не менялась.
-- **Клиентская визуальная проверка:** job `client-runtime-visual` #156780411362 завершился **success**. Успешны настоящий Minecraft Client GameTest, production-remapped client smoke test, проверка llvmpipe и обязательная проверка скриншотов.
-- **Визуальный artifact:** `oritech-fabric-client-visual`, ID `17438542848`, 29,688,310 bytes, SHA-256 `95746892b21d541fbcfd582cab51a9383cb3942550f8e5b6ad3a456cd8db6b10`. Все девять Foundry PNG 854×480 присутствуют. Кадры извлечены и просмотрены вручную в контактном листе: все девять отделок различимы, Foundry и присоединённый боковой Yield Addon отображаются, очевидных missing-model/missing-texture заглушек нет.
-- **Общий Actions result:** [#50802408151](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/50802408151) — overall **success** для кода `b320d7a`; build/server GameTests и весь client runtime/visual job успешны.
-- **Границы результата:** подтверждены три исходных Foundry core sockets, сборка контроллера, USED links, один подключённый Yield Addon, client sync и окраска через USED core. Проверены серверные тесты и реальный клиент с программным llvmpipe renderer. Отдельный side-by-side запуск NeoForge в той же сцене, hardware-GPU pixel parity и весь набор возможных addon families этим запуском не подтверждены; не заявлять полную визуальную/механическую parity всего Oritech.
-- **Следующее действие:** продолжить Foundry parity с teardown/persistence и проверкой всех четырёх горизонтальных facing, затем расширять addon/controller поведение по оригинальному NeoForge коду.
+- **Последний кодовый коммит:** [a5dbc37f25b0d89c3d483f49240d74cea613ae73](https://github.com/Bormann64/Oritech-26.1.2-fabric/commit/a5dbc37f25b0d89c3d483f49240d74cea613ae73).
+- **Причина визуального расхождения:** предыдущая скриншотная сцена создавала Foundry через defaultBlockState() (HORIZONTAL_FACING=NORTH), но ставила камеру с юга. Обычный MachineBlock при установке разворачивается лицом к игроку (ctx.getHorizontalDirection().getOpposite()). Поэтому сравнительный кадр показывал заднюю сторону нулевой толщины кости tonelle, и тонкая тяга выглядела тёмной. Геометрия и UV исходника не менялись.
+- Диагностический commit [f6e9508](https://github.com/Bormann64/Oritech-26.1.2-fabric/commit/f6e9508d3d72fe08863c238bcb308e1c55106dd9) добавил отдельную попытку reverse-side кадра, но этот кадр не показал машину и признан непригодным для сравнения.
+- **Исправление тестовой сцены в a5dbc37:** Foundry теперь создаётся с HORIZONTAL_FACING=SOUTH, лицом к камере, стоящей с юга и смотрящей на север. Смещения первого core и addon обновлены под SOUTH-facing геометрию: core west, addon east. Добавлена проверка facing на клиенте. Невалидный reverse-camera кадр удалён. Производственные модель, текстура и анимация не менялись.
+- **GitHub Actions:** [#51603986567](https://github.com/Bormann64/Oritech-26.1.2-fabric/actions/runs/51603986567), HEAD a5dbc37. На момент записи запуск ещё выполняет Gradle build; серверные и клиентские тесты нового SHA пока не подтверждены.
+- **Следующее действие:** дождаться результата #51603986567. Если build/server/client GameTests успешны — скачать новый oritech-foundry-machine-orange.png, визуально проверить tonelle и приложить свежий кадр. Если тест падает — исправить точную ошибку из job logs. Не трогать геометрию tonelle, пока фронтальный кадр не проверен.
+- Все предыдущие подтверждённые результаты Foundry multiblock и исторические контрольные точки сохранены ниже без удаления.
 
 > Последняя подтверждённая контрольная точка до текущего этапа — Foundry ColorableMachine visual slice (21.12.2026).
 
