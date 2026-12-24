@@ -98,8 +98,6 @@ jobs:
         run: chmod +x ./gradlew
       - name: Run actual Minecraft client GameTests
         run: ./gradlew runClientGameTest --stacktrace
-      - name: Smoke-test production remapped Minecraft client
-        run: ./gradlew runProductionClientGameTest --stacktrace
       - name: Verify client screenshots
         if: always()
         shell: bash
@@ -171,3 +169,6 @@ jobs:
             build/run/clientGameTest/**
             run/**
           if-no-files-found: warn
+      - name: Smoke-test production remapped Minecraft client
+        timeout-minutes: 10
+        run: ./gradlew runProductionClientGameTest --stacktrace
