@@ -724,6 +724,23 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 String frameName = "oritech-foundry-machine-" + variant.getSerializedName();
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
+
+            // tonelle is a zero-width plane: capture its reverse side to distinguish
+            // a backface/camera-side difference from a missing or incorrectly animated bone.
+            context.runOnClient(minecraft -> {
+                if (minecraft.player == null) {
+                    throw new AssertionError("Foundry reverse-side camera has no client player");
+                }
+                minecraft.player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 1.2, foundryPos.getZ() - 5.5);
+                minecraft.player.setYRot(0.0F);
+                minecraft.player.setYHeadRot(0.0F);
+                minecraft.player.yHeadRotO = 0.0F;
+                minecraft.player.setXRot(15.0F);
+                minecraft.player.setOldPosAndRot();
+            });
+            context.waitTicks(12);
+            String reverseFrame = "oritech-foundry-machine-tonelle-reverse";
+            publishScreenshot(context.takeScreenshot(reverseFrame), reverseFrame);
         }
     }
 
