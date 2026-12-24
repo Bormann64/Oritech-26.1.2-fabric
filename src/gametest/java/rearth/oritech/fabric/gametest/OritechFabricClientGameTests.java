@@ -735,12 +735,14 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
             // The tonelle cuboid has zero X thickness (a YZ plane). Capture both
             // oblique sides from server-authoritative player positions so its front
             // and reverse texture faces can be compared without camera rubber-banding.
+            // Stay in front of the SOUTH-facing machine and offset only slightly left/right.
+            // The 45-degree side views hide the thin upper tonelle behind the corner posts.
             captureFoundryObliqueView(singleplayer, context, foundryPos,
-                    foundryPos.getX() + 5.5, foundryPos.getZ() + 5.5,
-                    135.0F, "oritech-foundry-tonelle-south-east");
+                    foundryPos.getX() + 2.0, foundryPos.getZ() + 5.5,
+                    160.0F, "oritech-foundry-tonelle-south-east");
             captureFoundryObliqueView(singleplayer, context, foundryPos,
-                    foundryPos.getX() - 5.5, foundryPos.getZ() + 5.5,
-                    -135.0F, "oritech-foundry-tonelle-south-west");
+                    foundryPos.getX() - 2.0, foundryPos.getZ() + 5.5,
+                    -160.0F, "oritech-foundry-tonelle-south-west");
         }
     }
 
