@@ -626,7 +626,10 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 ServerLevel level = (ServerLevel) player.level();
                 BlockPos pos = player.blockPosition().relative(Direction.NORTH, 8);
                 level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-                level.setBlockAndUpdate(pos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState());
+                // Match normal placement: the Foundry's front faces the player standing south of it.
+                level.setBlockAndUpdate(pos, OritechFabricContent.FOUNDRY_BLOCK.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,
+                                Direction.SOUTH));
                 FoundryBlockEntity foundry = (FoundryBlockEntity) level.getBlockEntity(pos);
                 if (foundry == null || !foundry.supportRecoloring()) {
                     throw new AssertionError("Foundry is missing its colorable BlockEntity contract");
@@ -658,14 +661,18 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 player.setOldPosAndRot();
                 return pos;
             });
-            BlockPos interactionCorePos = foundryPos.offset(1, 0, 0);
-            BlockPos addonPos = foundryPos.offset(-1, 0, 0);
+            // SOUTH-facing Foundry: first core socket is west, first addon socket is east.
+            BlockPos interactionCorePos = foundryPos.offset(-1, 0, 0);
+            BlockPos addonPos = foundryPos.offset(1, 0, 0);
             singleplayer.getClientLevel().waitForChunksRender();
             context.waitTicks(8);
             context.runOnClient(minecraft -> {
                 if (minecraft.player == null || minecraft.level == null
                         || !(minecraft.level.getBlockEntity(foundryPos) instanceof FoundryBlockEntity foundry)
                         || !minecraft.level.getBlockState(foundryPos).getValue(FoundryBlock.ASSEMBLED)
+                        || minecraft.level.getBlockState(foundryPos).getValue(
+                                net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                                != Direction.SOUTH
                         || foundry.getConnectedCorePositions().size() != 3
                         || foundry.getConnectedPaintableAddons().size() != 1) {
                     throw new AssertionError("Assembled Foundry controller links are unavailable in the real client");
@@ -725,22 +732,6 @@ public final class OritechFabricClientGameTests implements FabricClientGameTest 
                 publishScreenshot(context.takeScreenshot(frameName), frameName);
             }
 
-            // tonelle is a zero-width plane: capture its reverse side to distinguish
-            // a backface/camera-side difference from a missing or incorrectly animated bone.
-            context.runOnClient(minecraft -> {
-                if (minecraft.player == null) {
-                    throw new AssertionError("Foundry reverse-side camera has no client player");
-                }
-                minecraft.player.setPos(foundryPos.getX() + 0.5, foundryPos.getY() + 1.2, foundryPos.getZ() - 5.5);
-                minecraft.player.setYRot(0.0F);
-                minecraft.player.setYHeadRot(0.0F);
-                minecraft.player.yHeadRotO = 0.0F;
-                minecraft.player.setXRot(15.0F);
-                minecraft.player.setOldPosAndRot();
-            });
-            context.waitTicks(12);
-            String reverseFrame = "oritech-foundry-machine-tonelle-reverse";
-            publishScreenshot(context.takeScreenshot(reverseFrame), reverseFrame);
         }
     }
 
